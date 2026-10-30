@@ -1,0 +1,185 @@
+import Foundation
+
+// MARK: - Rehearsal coach domain (pure, deterministic, off-main safe)
+//
+// The coach's senses and judgment, split from its mouth and ears:
+//   TaktSpeechTranscriber (ears, Services) → TaktCoverageTracker (did you say the thing?)
+//   → TaktCoachPolicy (is it worth interrupting?) → TaktCoachAnnouncing (mouth, Services).
+//
+// Coverage uses deterministic keyword matching today (cheap, 1 Hz-safe). Semantic
+// retrieval lives in the dedicated `TaktRAGStore` — not here. The policy does not
+// change when either the tracker or the embedder is upgraded. See docs/ARCHITECTURE.md.
+
+/// One recognized-speech fragment from the transcriber. Partials arrive as the speaker
+/// talks; `isFinal` marks the end of an utterance.
+struct TaktTranscriptChunk: Equatable, Sendable {
+    var text: String
+    var isFinal: Bool
+
+    init(text: String, isFinal: Bool) {
+        self.text = text
+        self.isFinal = isFinal
+    }
+}
+
+/// How much of one slide's pitch has actually been said.
+struct TaktSlideCoverage: Equatable, Sendable {
+    var slideIndex: Int
+    var coveredPoints: [Bool]
+    var coveredFraction: Double
+    /// The first talking point not yet covered — what a coach would nudge about.
+    var firstUncoveredPoint: String?
+}
+
+/// Tracks which talking points the rehearsal has covered, per slide. Monotone within a
+/// run (once covered, a point stays covered) — keyword heuristics tolerate noise better
+/// that way; a semantic tracker may choose to be non-monotone.
+struct TaktCoverageTracker: Sendable {
+    private let points: [[String]]
+    private let salientTokens: [[Set<String>]]
+    private var seenTokens: [Set<String>]
+
+    init(deck: TaktPitchDeck) {
+        points = deck.slides.map { $0.talkingPoints }
+        salientTokens = deck.slides.map { slide in
+            slide.talkingPoints.map { Self.salientTokens(of: $0) }
+        }
+        seenTokens = [[Set<String>]](repeating: [], count: deck.slides.count)
+    }
+
+    /// Ingests recognized speech attributed to `slideIndex` (the segment live when heard).
+    mutating func ingest(transcript: String, slideIndex: Int) {
+        guard seenTokens.indices.contains(slideIndex) else { return }
+        seenTokens[slideIndex].formUnion(Self.tokens(of: transcript))
+    }
+
+    func coverage(for slideIndex: Int) -> TaktSlideCoverage {
+        guard points.indices.contains(slideIndex) else {
+            return TaktSlideCoverage(slideIndex: slideIndex, coveredPoints: [], coveredFraction: 1, firstUncoveredPoint: nil)
+        }
+        let seen = seenTokens[slideIndex]
+        let covered: [Bool] = points[slideIndex].indices.map { pointIndex in
+            let salient = salientTokens[slideIndex][pointIndex]
+            guard !salient.isEmpty else { return true } // nothing checkable → not a nag source
+            let matched = salient.filter { Self.matches($0, in: seen) }.count
+            return Double(matched) / Double(salient.count) >= 0.5
+        }
+        let coveredCount = covered.filter { $0 }.count
+        let fraction = covered.isEmpty ? 1 : Double(coveredCount) / Double(covered.count)
+        let firstUncovered = covered.firstIndex(of: false).map { points[slideIndex][$0] }
+        return TaktSlideCoverage(
+            slideIndex: slideIndex,
+            coveredPoints: covered,
+            coveredFraction: fraction,
+            firstUncoveredPoint: firstUncovered
+        )
+    }
+
+    // MARK: - Tokens
+
+    static func tokens(of text: String) -> Set<String> {
+        TaktTextTokens.uniqueTokens(of: text)
+    }
+
+    static func salientTokens(of point: String) -> Set<String> {
+        TaktTextTokens.uniqueTokens(of: point)
+    }
+
+    static func matches(_ needle: String, in haystack: Set<String>) -> Bool {
+        TaktTextTokens.matches(needle, in: haystack)
+    }
+}
+
+// MARK: - Policy (when is an interruption worth it?)
+
+/// A coach that interrupts constantly gets fired. The budget knobs live here.
+struct TaktCoachConfiguration: Equatable, Sendable {
+    /// Never interrupt the first seconds of a slide — let the speaker settle.
+    var graceSeconds: TimeInterval = 5
+    /// Minimum gap between interventions (engine-relative seconds).
+    var cooldownSeconds: TimeInterval = 20
+    /// Final window of a slide where wrap-up logic applies.
+    var wrapUpWindowSeconds: TimeInterval = 10
+    /// "Behind": this much of the slide's time used…
+    var behindTimeFraction: Double = 0.6
+    /// …with less than this much of its content covered.
+    var behindCoverageFraction: Double = 0.4
+    /// "Ahead": content done with this much time still in hand.
+    var aheadTimeFraction: Double = 0.35
+    var aheadCoverageFraction: Double = 0.95
+}
+
+/// What the coach may say. Sparse by design — see `TaktCoachPolicy`.
+enum TaktCoachIntervention: Equatable, Sendable {
+    /// Past the time threshold with most content unsaid.
+    case paceBehind(coveredFraction: Double)
+    /// Slide is ending and a specific point never landed.
+    case missedPoint(String)
+    /// Everything covered and the slide is ending — exit cleanly.
+    case wrapUp
+    /// All content said very early — coach depth over speed.
+    case paceAhead
+}
+
+/// Policy inputs — engine-relative timing plus coverage. Pure in, pure out.
+struct TaktCoachInput: Equatable, Sendable {
+    var segmentElapsed: TimeInterval
+    var segmentDuration: TimeInterval
+    var coverage: TaktSlideCoverage
+    /// Engine-relative elapsed of the previous intervention on any slide (for cooldown).
+    var elapsedAtLastIntervention: TimeInterval?
+}
+
+enum TaktCoachPolicy {
+    static func evaluate(
+        _ input: TaktCoachInput,
+        configuration config: TaktCoachConfiguration = .init()
+    ) -> TaktCoachIntervention? {
+        let duration = input.segmentDuration
+        guard duration > 0 else { return nil }
+        let elapsed = input.segmentElapsed
+
+        guard elapsed >= config.graceSeconds else { return nil }
+        if let last = input.elapsedAtLastIntervention, elapsed - last < config.cooldownSeconds {
+            return nil
+        }
+
+        let remaining = duration - elapsed
+        let fraction = input.coverage.coveredFraction
+
+        if remaining <= config.wrapUpWindowSeconds {
+            if fraction < 0.999, let point = input.coverage.firstUncoveredPoint {
+                return .missedPoint(point)
+            }
+            if fraction >= 0.999 {
+                return .wrapUp
+            }
+            return nil
+        }
+
+        let timeFraction = elapsed / duration
+        if timeFraction >= config.behindTimeFraction, fraction < config.behindCoverageFraction {
+            return .paceBehind(coveredFraction: fraction)
+        }
+        if timeFraction <= config.aheadTimeFraction, fraction >= config.aheadCoverageFraction {
+            return .paceAhead
+        }
+        return nil
+    }
+}
+
+/// Spoken phrasing for interventions (pure — the announcer only performs them).
+enum TaktCoachPhrases {
+    static func phrase(for intervention: TaktCoachIntervention) -> String {
+        switch intervention {
+        case .paceBehind:
+            return "Time check — most of this slide's time is gone and key points are still unsaid. Pick up the pace."
+        case .missedPoint(let point):
+            return "Before you move on, land this: \(point)"
+        case .wrapUp:
+            return "All points covered. Wrap up cleanly and move on."
+        case .paceAhead:
+            return "You're ahead of the clock. Slow down — give the proof, not just the headline."
+        }
+    }
+}

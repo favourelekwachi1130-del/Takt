@@ -44,6 +44,16 @@ planned Core ML / Neural Engine engine conforms to the same protocols and swaps 
 one call site. `Preset(pitchDeck:)` turns a deck into a runnable preset with each slide's
 hook as the live speaker note.
 
+**Vocal coach:** on-device speech recognition listens while you rehearse; a coverage
+tracker decides if you are on point; a sparse policy interrupts like a coach (grace,
+cooldown, wrap-up); the timer is always in the loop. Audio never leaves the phone.
+
+**On-device RAG:** a dedicated `TaktRAGStore` indexes the deck (title, hook, talking
+points, one transcript slot per slide). Retrieval is budgeted (`topK` ≤ 16) and is
+*never* called from the 1 Hz timer beat — only when the coach actually speaks. The
+shipping embedder is hashed lexical vectors; a Neural Engine embedder swaps in behind
+`TaktRAGEmbedder`.
+
 ## Build & test
 
 Open `PresentationTimer.xcodeproj` in Xcode and run the **PresentationTimer** scheme, or

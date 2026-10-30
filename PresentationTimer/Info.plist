@@ -15,5 +15,9 @@
 			</array>
 		</dict>
 	</array>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>Takt listens while you rehearse so the coach can track which talking points you have covered. Audio is transcribed on-device and never leaves your iPhone.</string>
+	<key>NSSpeechRecognitionUsageDescription</key>
+	<string>Takt transcribes your rehearsal on-device so the vocal coach can tell whether you are on track and nudge you at the right moment.</string>
 </dict>
 </plist>

@@ -13,17 +13,21 @@ the territory. When they disagree, fix one of them.
 │ Application (orchestration, @MainActor)                          │
 │  PresetStore  SessionStats  TaktWidgetSyncService                │
 │  NotificationCueScheduler  TaktICloudSyncService                 │
+│  TaktRehearsalCoach (conductor: ears → judgment → mouth)         │
 │  — coordinates domain ↔ infrastructure, coalesces side effects   │
 ├──────────────────────────────────────────────────────────────────┤
 │ Domain (pure Swift, no SwiftUI / no I/O / deterministic)         │
 │  TimerEngine (+ injected clock)                                  │
 │  TaktPitchPacingEngine  TaktPitchWriterEngine  PitchDeckComposer │
+│  TaktCoverageTracker  TaktCoachPolicy  TaktCoachPhrases          │
+│  TaktRAGStore  TaktRAGEmbedder  TaktTextTokens                   │
 │  Models/Preset  Services/TaktPresetURL  TaktPresetMermaid        │
 │  — fully unit-testable without a simulator                       │
 ├──────────────────────────────────────────────────────────────────┤
 │ Infrastructure                                                   │
 │  App Group defaults (TaktAppGroup)  CloudKit  ActivityKit        │
 │  AVAudioSession  UserNotifications  WidgetKit (extension target) │
+│  Speech (on-device SFSpeechRecognizer)  AVSpeechSynthesizer      │
 └──────────────────────────────────────────────────────────────────┘
 Dependencies point DOWN only. Domain never imports SwiftUI or talks to the system.
 ```
@@ -45,6 +49,11 @@ Dependencies point DOWN only. Domain never imports SwiftUI or talks to the syste
    debounce window never loses data.
 5. **Deterministic domain.** The engine takes a `nowProvider` clock; the pacing engine is
    pure. Everything in the domain layer is testable without sleeping or a simulator.
+6. **Rehearsal audio never leaves the device.** The coach's transcriber sets
+   `requiresOnDeviceRecognition = true` whenever the hardware supports it and *fails
+   loudly* (`onDeviceRecognitionUnsupported`) when it doesn't — server fallback is an
+   explicit constructor opt-out, never a silent default. An unreleased pitch is
+   confidential; a coach that uploads it is a liability, not a feature.
 
 ## The pitch agent seam (neural engine ready)
 
@@ -85,6 +94,74 @@ coverage or throw `.slideCoverageMismatch` via the composer); honor
 `minimumSecondsPerSlide`; stay deterministic for identical inputs (seed any sampling);
 degrade to the template writer rather than failing the whole compose.
 
+## Rehearsal coach (ears → judgment → mouth)
+
+The vocal interface is four objects with one job each. Mixing them is how this becomes
+slop: a view that transcribes, a policy that embeds, a synthesizer that tracks time.
+
+```
+SFSpeechRecognizer (on-device)          AVSpeechSynthesizer
+        │                                        ▲
+        ▼                                        │
+TaktSpeechTranscriber ──ingest──► TaktCoverageTracker
+        │                                  │
+        │ upsert transcript slot           │ coverage fraction
+        ▼                                  ▼
+ TaktRAGStore (dedicated)          TaktCoachPolicy.evaluate
+        ▲                                  │
+        │ retrieve only on intervention    ▼
+        └────────────── TaktRehearsalCoach ──► TaktCoachAnnouncing
+                              ▲
+                    1 Hz beat reads TimerEngine
+                    (no embed, no retrieve, no speech)
+```
+
+- **Ears** (`TaktSpeechTranscriber`): streaming on-device STT. Fails closed if the
+  device cannot recognize on-device.
+- **Coverage** (`TaktCoverageTracker`): cheap keyword/stem match, monotone. Runs on
+  every transcript chunk. Not RAG.
+- **Policy** (`TaktCoachPolicy`): pure. Grace 5 s, cooldown 20 s, wrap-up window 10 s.
+  A coach that talks constantly gets fired.
+- **Mouth** (`TaktCoachAnnouncing`): performs a phrase. Hush on slide change / stop.
+- **Conductor** (`TaktRehearsalCoach`): owns the 1 Hz beat *only* to read engine
+  timing and call `evaluate`. Retrieval happens iff an intervention actually fires.
+
+## On-device RAG (dedicated interface)
+
+Retrieval is a first-class domain module (`Engine/TaktRAG.swift`), not a helper
+sprinkled through the coach. The store is the only type allowed to hold vectors.
+
+```swift
+protocol TaktRAGEmbedder: Sendable {
+    var dimensions: Int { get }
+    func embed(_ text: String) -> [Float]
+}
+protocol TaktRAGStore: Sendable {
+    mutating func upsert(_ chunk: TaktRAGChunk)
+    func retrieve(_ query: TaktRAGQuery) -> TaktRAGResult
+}
+```
+
+- **Today:** `TaktHashedLexicalEmbedder` (48-dim feature-hashed bag of tokens, L2
+  normalized) + `TaktInMemoryRAGStore` (cosine linear scan). Deck-scale index:
+  one chunk per title/hook/talking-point/transition, plus **one** transcript slot
+  per slide. Partials replace; they never append. Identical `contentHash` is a no-op
+  (no re-embed).
+- **Tomorrow:** a Neural Engine embedder conforms to `TaktRAGEmbedder` and is passed
+  into the store's `init`. Query shape (`topK` capped at 16, `minScore`, optional
+  slide/kind filters) does not change.
+- **Shared tokenizer** (`TaktTextTokens`) is used by coverage *and* RAG so "on point"
+  and "retrieved" cannot drift into two vocabularies.
+
+Rules that keep this fast:
+
+1. Never embed or retrieve on the 1 Hz beat.
+2. Never index the whole recap history into a live rehearsal — session store, reset
+   on `startCoaching`.
+3. Linear scan is correct at tens of chunks. Do not add a graph, ANN, or SQLite
+   until a corpus is actually large.
+4. `topK` is a hard cap, not a suggestion.
+
 ## The agent loop & the niche
 
 The niche is **owning your time on stage**. Takt is not a slide tool and not a notes
@@ -99,8 +176,9 @@ app — it is the only artifact that closes this loop on-device:
           │                + pacing plan (per-slide secs,   │
           │                  talk average)                  │
           ▼                                                 │
-  Preset(pitchDeck:) ──► timed rehearsal (cues, haptics,    │
-          │               Live Activity, speaker notes)     │
+  Preset(pitchDeck:) ──► timed rehearsal + vocal coach      │
+          │               (cues, haptics, Live Activity,    │
+          │                speaker notes, on-device RAG)    │
           ▼                                                 │
   recap: planned vs actual per segment ─────────────────────┘
         (next deck starts from real pace data)
@@ -135,6 +213,7 @@ Why this grows the app and stays in niche:
 | App Group snapshot writes | 60 / min | ~3 / min | ~20× |
 | Editor disk writes | Full encode + 2 writes per keystroke | One per 250 ms quiet window | 10–50× while typing |
 | AVAudioSession queries | 60 / min poll | Route-change notifications only | ~∞ |
+| Coach RAG embed/retrieve | n/a | Deck ingest once + 1 transcript slot/slide; retrieve only on intervention | never on the 1 Hz path |
 
 Throughput baselines live in `PresentationTimerTests/TaktPerformanceTests.swift`
 (`measure`-based; set baselines in Xcode and let CI flag regressions).
@@ -156,7 +235,8 @@ bg    → scenePhase .background → flushSaves() + notification reschedule + sy
 
 - **Domain:** exhaustive unit tests, no simulator — engine cue timing (manual clock),
   URL round-trips, pacing-plan invariants (exact sums, floors, determinism), sync
-  fingerprint decisions.
+  fingerprint decisions, coach policy (grace/cooldown/behind/ahead), RAG (dedup,
+  slide filter, topK cap, deterministic embeddings).
 - **Application:** exercised through domain tests + fingerprints; persistence coalescing
   is intentionally thin (logic is "cancel + reschedule + flush").
 - **Presentation:** previews per view; UI behavior verified on device.

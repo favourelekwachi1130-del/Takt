@@ -67,6 +67,14 @@ objects = {
 		A10000000000000000000033 /* TaktPresetMermaid.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000034 /* TaktPresetMermaid.swift */; };
 		A10000000000000000000034 /* PresetGanttTimelineView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000035 /* PresetGanttTimelineView.swift */; };
 		A10000000000000000000035 /* TaktShareTransferables.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000036 /* TaktShareTransferables.swift */; };
+		A10000000000000000000051 /* TaktCoach.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000052 /* TaktCoach.swift */; };
+		A10000000000000000000053 /* TaktSpeechTranscriber.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000054 /* TaktSpeechTranscriber.swift */; };
+		A10000000000000000000055 /* TaktCoachAnnouncer.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000056 /* TaktCoachAnnouncer.swift */; };
+		A10000000000000000000057 /* TaktRehearsalCoach.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000058 /* TaktRehearsalCoach.swift */; };
+		A10000000000000000000059 /* TaktCoachTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000060 /* TaktCoachTests.swift */; };
+		A10000000000000000000061 /* TaktTextTokens.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000062 /* TaktTextTokens.swift */; };
+		A10000000000000000000063 /* TaktRAG.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000064 /* TaktRAG.swift */; };
+		A10000000000000000000065 /* TaktRAGTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000066 /* TaktRAGTests.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -106,6 +114,14 @@ objects = {
 		B10000000000000000000034 /* TaktPresetMermaid.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TaktPresetMermaid.swift; sourceTree = "<group>"; };
 		B10000000000000000000035 /* PresetGanttTimelineView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PresetGanttTimelineView.swift; sourceTree = "<group>"; };
 		B10000000000000000000036 /* TaktShareTransferables.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TaktShareTransferables.swift; sourceTree = "<group>"; };
+		B10000000000000000000052 /* TaktCoach.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TaktCoach.swift; sourceTree = "<group>"; };
+		B10000000000000000000054 /* TaktSpeechTranscriber.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TaktSpeechTranscriber.swift; sourceTree = "<group>"; };
+		B10000000000000000000056 /* TaktCoachAnnouncer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TaktCoachAnnouncer.swift; sourceTree = "<group>"; };
+		B10000000000000000000058 /* TaktRehearsalCoach.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TaktRehearsalCoach.swift; sourceTree = "<group>"; };
+		B10000000000000000000060 /* TaktCoachTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TaktCoachTests.swift; sourceTree = "<group>"; };
+		B10000000000000000000062 /* TaktTextTokens.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TaktTextTokens.swift; sourceTree = "<group>"; };
+		B10000000000000000000064 /* TaktRAG.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TaktRAG.swift; sourceTree = "<group>"; };
+		B10000000000000000000066 /* TaktRAGTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TaktRAGTests.swift; sourceTree = "<group>"; };
 		B10000000000000000000012 /* SessionStats.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SessionStats.swift; sourceTree = "<group>"; };
 		B10000000000000000000013 /* MiniTimerBar.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MiniTimerBar.swift; sourceTree = "<group>"; };
 		B10000000000000000000014 /* TaktHomeView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TaktHomeView.swift; sourceTree = "<group>"; };
@@ -224,6 +240,9 @@ objects = {
 				B10000000000000000000004 /* TimerEngine.swift */,
 				B10000000000000000000042 /* TaktPitchPacing.swift */,
 				B10000000000000000000048 /* TaktPitchWriter.swift */,
+				B10000000000000000000052 /* TaktCoach.swift */,
+				B10000000000000000000062 /* TaktTextTokens.swift */,
+				B10000000000000000000064 /* TaktRAG.swift */,
 			);
 			path = Engine;
 			sourceTree = "<group>";
@@ -247,6 +266,9 @@ objects = {
 				B10000000000000000000031 /* TaktPresetURL.swift */,
 				B10000000000000000000034 /* TaktPresetMermaid.swift */,
 				B10000000000000000000036 /* TaktShareTransferables.swift */,
+				B10000000000000000000054 /* TaktSpeechTranscriber.swift */,
+				B10000000000000000000056 /* TaktCoachAnnouncer.swift */,
+				B10000000000000000000058 /* TaktRehearsalCoach.swift */,
 			);
 			path = Services;
 			sourceTree = "<group>";
@@ -301,6 +323,8 @@ objects = {
 				B10000000000000000000044 /* TaktPitchPacingTests.swift */,
 				B10000000000000000000046 /* TaktPerformanceTests.swift */,
 				B10000000000000000000050 /* TaktPitchWriterTests.swift */,
+				B10000000000000000000060 /* TaktCoachTests.swift */,
+				B10000000000000000000066 /* TaktRAGTests.swift */,
 			);
 			path = PresentationTimerTests;
 			sourceTree = "<group>";
@@ -489,6 +513,12 @@ objects = {
 				A10000000000000000000033 /* TaktPresetMermaid.swift in Sources */,
 				A10000000000000000000034 /* PresetGanttTimelineView.swift in Sources */,
 				A10000000000000000000035 /* TaktShareTransferables.swift in Sources */,
+				A10000000000000000000051 /* TaktCoach.swift in Sources */,
+				A10000000000000000000053 /* TaktSpeechTranscriber.swift in Sources */,
+				A10000000000000000000055 /* TaktCoachAnnouncer.swift in Sources */,
+				A10000000000000000000057 /* TaktRehearsalCoach.swift in Sources */,
+				A10000000000000000000061 /* TaktTextTokens.swift in Sources */,
+				A10000000000000000000063 /* TaktRAG.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -502,6 +532,8 @@ objects = {
 				A10000000000000000000043 /* TaktPitchPacingTests.swift in Sources */,
 				A10000000000000000000045 /* TaktPerformanceTests.swift in Sources */,
 				A10000000000000000000049 /* TaktPitchWriterTests.swift in Sources */,
+				A10000000000000000000059 /* TaktCoachTests.swift in Sources */,
+				A10000000000000000000065 /* TaktRAGTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
