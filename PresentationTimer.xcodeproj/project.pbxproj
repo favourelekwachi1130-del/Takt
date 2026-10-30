@@ -1,5 +1,6 @@
 // !$*UTF8*$!
-archiveVersion = 1;
+{
+	archiveVersion = 1;
 classes = {
 };
 objectVersion = 56;
@@ -23,6 +24,7 @@ objects = {
 		A1000000000000000000002F /* LaunchScreen.storyboard in Resources */ = {isa = PBXBuildFile; fileRef = B1000000000000000000002F /* LaunchScreen.storyboard */; };
 		A1000000000000000000000F /* TimerEngineTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B1000000000000000000000F /* TimerEngineTests.swift */; };
 		A10000000000000000000037 /* TaktPresetURLTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000038 /* TaktPresetURLTests.swift */; };
+		A10000000000000000000039 /* TaktWidgetSyncTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000040 /* TaktWidgetSyncTests.swift */; };
 		A10000000000000000000010 /* PresentationEnvironment.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000010 /* PresentationEnvironment.swift */; };
 		A10000000000000000000011 /* TaktTheme.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000011 /* TaktTheme.swift */; };
 		A1000000000000000000002B /* TaktAccentPalette.swift in Sources */ = {isa = PBXBuildFile; fileRef = B1000000000000000000002B /* TaktAccentPalette.swift */; };
@@ -80,6 +82,7 @@ objects = {
 		B1000000000000000000002F /* LaunchScreen.storyboard */ = {isa = PBXFileReference; lastKnownFileType = file.storyboard; path = LaunchScreen.storyboard; sourceTree = "<group>"; };
 		B1000000000000000000000F /* TimerEngineTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TimerEngineTests.swift; sourceTree = "<group>"; };
 		B10000000000000000000038 /* TaktPresetURLTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TaktPresetURLTests.swift; sourceTree = "<group>"; };
+		B10000000000000000000040 /* TaktWidgetSyncTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TaktWidgetSyncTests.swift; sourceTree = "<group>"; };
 		B10000000000000000000010 /* PresentationEnvironment.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PresentationEnvironment.swift; sourceTree = "<group>"; };
 		B10000000000000000000011 /* TaktTheme.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TaktTheme.swift; sourceTree = "<group>"; };
 		B1000000000000000000002B /* TaktAccentPalette.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TaktAccentPalette.swift; sourceTree = "<group>"; };
@@ -282,6 +285,7 @@ objects = {
 			children = (
 				B1000000000000000000000F /* TimerEngineTests.swift */,
 				B10000000000000000000038 /* TaktPresetURLTests.swift */,
+				B10000000000000000000040 /* TaktWidgetSyncTests.swift */,
 			);
 			path = PresentationTimerTests;
 			sourceTree = "<group>";
@@ -477,6 +481,7 @@ objects = {
 			files = (
 				A1000000000000000000000F /* TimerEngineTests.swift in Sources */,
 				A10000000000000000000037 /* TaktPresetURLTests.swift in Sources */,
+				A10000000000000000000039 /* TaktWidgetSyncTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
