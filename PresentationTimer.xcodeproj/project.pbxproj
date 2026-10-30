@@ -11,6 +11,9 @@ objects = {
 		A10000000000000000000002 /* ContentView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000002 /* ContentView.swift */; };
 		A10000000000000000000003 /* Preset.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000003 /* Preset.swift */; };
 		A10000000000000000000004 /* TimerEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000004 /* TimerEngine.swift */; };
+		A10000000000000000000041 /* TaktPitchPacing.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000042 /* TaktPitchPacing.swift */; };
+		A10000000000000000000043 /* TaktPitchPacingTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000044 /* TaktPitchPacingTests.swift */; };
+		A10000000000000000000045 /* TaktPerformanceTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000046 /* TaktPerformanceTests.swift */; };
 		A10000000000000000000005 /* PresetStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000005 /* PresetStore.swift */; };
 		A10000000000000000000006 /* HapticsService.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000006 /* HapticsService.swift */; };
 		A10000000000000000000007 /* NotificationCueScheduler.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000007 /* NotificationCueScheduler.swift */; };
@@ -69,6 +72,9 @@ objects = {
 		B10000000000000000000002 /* ContentView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContentView.swift; sourceTree = "<group>"; };
 		B10000000000000000000003 /* Preset.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Preset.swift; sourceTree = "<group>"; };
 		B10000000000000000000004 /* TimerEngine.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TimerEngine.swift; sourceTree = "<group>"; };
+		B10000000000000000000042 /* TaktPitchPacing.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TaktPitchPacing.swift; sourceTree = "<group>"; };
+		B10000000000000000000044 /* TaktPitchPacingTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TaktPitchPacingTests.swift; sourceTree = "<group>"; };
+		B10000000000000000000046 /* TaktPerformanceTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TaktPerformanceTests.swift; sourceTree = "<group>"; };
 		B10000000000000000000005 /* PresetStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PresetStore.swift; sourceTree = "<group>"; };
 		B10000000000000000000006 /* HapticsService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HapticsService.swift; sourceTree = "<group>"; };
 		B10000000000000000000007 /* NotificationCueScheduler.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NotificationCueScheduler.swift; sourceTree = "<group>"; };
@@ -212,6 +218,7 @@ objects = {
 			isa = PBXGroup;
 			children = (
 				B10000000000000000000004 /* TimerEngine.swift */,
+				B10000000000000000000042 /* TaktPitchPacing.swift */,
 			);
 			path = Engine;
 			sourceTree = "<group>";
@@ -286,6 +293,8 @@ objects = {
 				B1000000000000000000000F /* TimerEngineTests.swift */,
 				B10000000000000000000038 /* TaktPresetURLTests.swift */,
 				B10000000000000000000040 /* TaktWidgetSyncTests.swift */,
+				B10000000000000000000044 /* TaktPitchPacingTests.swift */,
+				B10000000000000000000046 /* TaktPerformanceTests.swift */,
 			);
 			path = PresentationTimerTests;
 			sourceTree = "<group>";
@@ -433,6 +442,7 @@ objects = {
 				A10000000000000000000002 /* ContentView.swift in Sources */,
 				A10000000000000000000003 /* Preset.swift in Sources */,
 				A10000000000000000000004 /* TimerEngine.swift in Sources */,
+				A10000000000000000000041 /* TaktPitchPacing.swift in Sources */,
 				A10000000000000000000005 /* PresetStore.swift in Sources */,
 				A10000000000000000000006 /* HapticsService.swift in Sources */,
 				A10000000000000000000007 /* NotificationCueScheduler.swift in Sources */,
@@ -482,6 +492,8 @@ objects = {
 				A1000000000000000000000F /* TimerEngineTests.swift in Sources */,
 				A10000000000000000000037 /* TaktPresetURLTests.swift in Sources */,
 				A10000000000000000000039 /* TaktWidgetSyncTests.swift in Sources */,
+				A10000000000000000000043 /* TaktPitchPacingTests.swift in Sources */,
+				A10000000000000000000045 /* TaktPerformanceTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
