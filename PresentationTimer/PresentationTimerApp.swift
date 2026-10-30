@@ -10,7 +10,7 @@ struct PresentationTimerApp: App {
     var body: some Scene {
         WindowGroup {
             ZStack {
-                ContentView()
+                ContentView(timerEngine: timerEngine)
                     .environmentObject(presetStore)
                     .environmentObject(timerEngine)
                     .environmentObject(sessionStats)

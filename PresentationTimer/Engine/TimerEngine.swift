@@ -24,7 +24,11 @@ final class TimerEngine: ObservableObject {
     @Published private(set) var runState: TimerRunState = .idle
     @Published private(set) var currentSegmentIndex: Int = 0
     /// Elapsed time within the current segment (may exceed duration until processed).
-    @Published private(set) var elapsedInCurrentSegment: TimeInterval = 0
+    ///
+    /// Deliberately **not** `@Published`: it changes every tick (1 Hz) and would invalidate every
+    /// view observing the engine. Countdown UI refreshes from its own 1 Hz beat instead; only
+    /// semantic transitions (`runState`, `currentSegmentIndex`) are published.
+    private(set) var elapsedInCurrentSegment: TimeInterval = 0
     /// Monotonic segment durations from the active preset.
     private(set) var segments: [Segment] = []
     /// First pacing cue threshold (fraction of segment length). From Settings.

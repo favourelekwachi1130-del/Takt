@@ -1,13 +1,16 @@
 import SwiftUI
 
 struct ContentView: View {
+    /// Plain reference (not `@EnvironmentObject`): the engine publishes on every segment
+    /// transition, and subscribing here would re-render the entire TabView shell each time.
+    /// Live 1 Hz UI lives in `MiniTimerOverlay` / `RunSessionView`, which opt in locally.
+    let timerEngine: TimerEngine
+
     @EnvironmentObject private var presetStore: PresetStore
-    @EnvironmentObject private var timerEngine: TimerEngine
     @EnvironmentObject private var sessionStats: SessionStats
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.taktLaunchSplashDismissed) private var launchSplashDismissed
-
     @AppStorage("taktAppearance") private var appearanceRaw = "dark"
     @AppStorage(TaktUserSettings.accentPaletteKey) private var accentPaletteRaw = TaktAccentPalette.tangerine.rawValue
     @AppStorage(TaktUserSettings.miniBarExtraBottomKey) private var miniBarExtraBottom = 12.0
@@ -58,14 +61,8 @@ struct ContentView: View {
         .background(TaktTheme.rootBackdrop(for: colorScheme).ignoresSafeArea())
         .overlay {
             if showMiniTimer, let preset = activeRunPreset {
-                DraggableFloatingMiniBar(
-                    presetName: preset.name,
-                    remainingLabel: miniRemainingLabel,
-                    segmentLabel: miniSegmentLabel,
-                    ringPhase: TaktTheme.sessionRingPhase(engine: timerEngine, preset: preset),
-                    isPaused: timerEngine.runState == .paused,
-                    isCompleted: timerEngine.runState == .completed,
-                    isIdleEngine: timerEngine.runState == .idle,
+                MiniTimerOverlay(
+                    preset: preset,
                     extraBottomLift: CGFloat(miniBarExtraBottom),
                     onOpen: {
                         presentedRunSession = activeRunPreset
@@ -122,15 +119,6 @@ struct ContentView: View {
         .onChange(of: accentPaletteRaw) { _, _ in
             TaktAppIconSync.applyCurrentPalette()
         }
-        .onChange(of: timerEngine.runState) { _, new in
-            guard let p = activeRunPreset else { return }
-            switch new {
-            case .running, .paused, .completed:
-                TaktWidgetSyncService.syncSession(engine: timerEngine, preset: p, sessionActive: true)
-            case .idle:
-                break
-            }
-        }
         .onChange(of: presentedRunSession) { _, _ in
             guard let p = activeRunPreset else { return }
             TaktWidgetSyncService.syncSession(engine: timerEngine, preset: p, sessionActive: true)
@@ -152,17 +140,6 @@ struct ContentView: View {
                 break
             }
         }
-        .onReceive(Timer.publish(every: 1, on: .main, in: .common).autoconnect()) { _ in
-            guard activeRunPreset != nil else { return }
-            if presentedRunSession == nil {
-                _ = timerEngine.tick(now: Date())
-            }
-            TaktWidgetSyncService.syncSession(
-                engine: timerEngine,
-                preset: activeRunPreset,
-                sessionActive: true
-            )
-        }
     }
 
     /// Icon sync + shortcuts + widget state — runs after the launch overlay is gone so cold start matches the first frame users see.
@@ -182,19 +159,6 @@ struct ContentView: View {
         guard let id = TaktPendingShortcut.consumePendingPresetId(),
               let preset = presetStore.presets.first(where: { $0.id == id }) else { return }
         beginRunIfAllowed(with: preset)
-    }
-
-    private var miniRemainingLabel: String {
-        let r = timerEngine.remainingInSegment
-        let m = Int(r) / 60
-        let s = Int(r) % 60
-        return String(format: "%d:%02d", m, s)
-    }
-
-    private var miniSegmentLabel: String {
-        let idx = timerEngine.currentSegmentIndex + 1
-        let total = max(timerEngine.segments.count, 1)
-        return "Segment \(idx) of \(total)"
     }
 
     private func beginRunIfAllowed(with preset: Preset) {
@@ -221,8 +185,60 @@ struct ContentView: View {
     }
 }
 
+/// Minimized-session UI: the only view (besides `RunSessionView`) that refreshes at 1 Hz.
+/// Owns the mini-bar beat — ticks the engine while minimized and pushes widget state
+/// (cheap no-op when nothing semantic changed, see `TaktWidgetSyncService`).
+private struct MiniTimerOverlay: View {
+    let preset: Preset
+    let extraBottomLift: CGFloat
+    let onOpen: () -> Void
+
+    @EnvironmentObject private var timerEngine: TimerEngine
+    /// Local 1 Hz invalidation for countdown labels; the engine intentionally does not
+    /// publish per-second elapsed (see `TimerEngine.elapsedInCurrentSegment`).
+    @State private var secondBeat = 0
+
+    var body: some View {
+        DraggableFloatingMiniBar(
+            presetName: preset.name,
+            remainingLabel: remainingLabel,
+            segmentLabel: segmentLabel,
+            ringPhase: TaktTheme.sessionRingPhase(engine: timerEngine, preset: preset),
+            isPaused: timerEngine.runState == .paused,
+            isCompleted: timerEngine.runState == .completed,
+            isIdleEngine: timerEngine.runState == .idle,
+            extraBottomLift: extraBottomLift,
+            onOpen: onOpen
+        )
+        .onReceive(Timer.publish(every: 1, on: .main, in: .common).autoconnect()) { _ in
+            secondBeat &+= 1
+            _ = timerEngine.tick(now: Date())
+            sync()
+        }
+        .onChange(of: timerEngine.runState) { _, _ in sync() }
+        .onChange(of: timerEngine.currentSegmentIndex) { _, _ in sync() }
+    }
+
+    private var remainingLabel: String {
+        let r = timerEngine.remainingInSegment
+        let m = Int(r) / 60
+        let s = Int(r) % 60
+        return String(format: "%d:%02d", m, s)
+    }
+
+    private var segmentLabel: String {
+        let idx = timerEngine.currentSegmentIndex + 1
+        let total = max(timerEngine.segments.count, 1)
+        return "Segment \(idx) of \(total)"
+    }
+
+    private func sync() {
+        TaktWidgetSyncService.syncSession(engine: timerEngine, preset: preset, sessionActive: true)
+    }
+}
+
 #Preview {
-    ContentView()
+    ContentView(timerEngine: TimerEngine())
         .environmentObject(PresetStore())
         .environmentObject(TimerEngine())
         .environmentObject(SessionStats())

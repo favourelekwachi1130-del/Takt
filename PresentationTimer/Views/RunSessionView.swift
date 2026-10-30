@@ -1,3 +1,4 @@
+import AVFoundation
 import SwiftUI
 
 struct RunSessionView: View {
@@ -17,6 +18,9 @@ struct RunSessionView: View {
     @State private var showSessionSummary = false
     @State private var summaryRehearsalRows: [SessionRehearsalRow] = []
     @State private var audioOutputLabel = AudioOutputDescriber.currentOutputLabel()
+    /// Local 1 Hz invalidation for the countdown/ring; the engine intentionally does not
+    /// publish per-second elapsed (see `TimerEngine.elapsedInCurrentSegment`).
+    @State private var secondBeat = 0
 
     @State private var prelaunch: Prelaunch = .live
     @State private var launchTask: Task<Void, Never>?
@@ -114,13 +118,25 @@ struct RunSessionView: View {
             }
         }
         .onReceive(Timer.publish(every: 1, on: .main, in: .common).autoconnect()) { _ in
-            audioOutputLabel = AudioOutputDescriber.currentOutputLabel()
+            secondBeat &+= 1
             let cues = timerEngine.tick(now: .now)
             handle(cues: cues)
             if !cues.isEmpty {
                 Task { await notifications.reschedule(engine: timerEngine) }
             }
         }
+        // Audio route changes are rare — observe instead of polling AVAudioSession every second.
+        .onReceive(NotificationCenter.default.publisher(for: AVAudioSession.routeChangeNotification)) { _ in
+            audioOutputLabel = AudioOutputDescriber.currentOutputLabel()
+        }
+        // Widgets / Live Activity while this view is full-screen (mini-bar overlay covers
+        // the minimized case). Fingerprint-gated: a no-op unless the session changed.
+        .onChange(of: timerEngine.runState) { _, _ in syncWidgets() }
+        .onChange(of: timerEngine.currentSegmentIndex) { _, _ in syncWidgets() }
+    }
+
+    private func syncWidgets() {
+        TaktWidgetSyncService.syncSession(engine: timerEngine, preset: preset, sessionActive: true)
     }
 
     private var prelaunchOverlay: some View {
