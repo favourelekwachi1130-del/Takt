@@ -28,6 +28,19 @@ cues per segment so you always know whether you are on pace — without watching
 - An Apple Developer Team is only needed for device runs (Associated Domains, iCloud,
   App Groups); Simulator builds run unsigned.
 
+## Architecture
+
+Four layers (Presentation → Application → Domain → Infrastructure) with enforced
+invariants: transition-only engine publishing, event-driven widget/Live Activity sync,
+coalesced persistence, and a fully deterministic domain layer. See
+[`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) for the diagram, invariants, and the
+performance budget (10–100× reductions in per-second work).
+
+**Pitch pacing (AI seam):** `TaktPitchPacingEngine` turns a slide deck into a per-slide
+pacing plan — how long to spend on each slide plus the talk's average seconds-per-slide.
+The deterministic on-device heuristic ships today; the planned Core ML / Neural Engine
+implementation conforms to the same protocol and swaps in at one call site.
+
 ## Build & test
 
 Open `PresentationTimer.xcodeproj` in Xcode and run the **PresentationTimer** scheme, or
@@ -50,7 +63,7 @@ xcodebuild \
 | `TaktWidgetExtension/` | Widgets + Live Activity extension |
 | `WebHostingTemplate/` | Static site for `takt-app.org`: AASA file, `/import/` fallback page, Cloudflare Pages config |
 | `scripts/` | Helper scripts (see below) |
-| `docs/` | `preset.schema.json` (share-file JSON schema), `OptionalCloud.md` (deferred cloud roadmap) |
+| `docs/` | `ARCHITECTURE.md` (layers, invariants, perf budget), `preset.schema.json`, `OptionalCloud.md` |
 
 ## Sharing & universal links (takt-app.org)
 
