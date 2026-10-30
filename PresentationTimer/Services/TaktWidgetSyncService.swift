@@ -4,11 +4,49 @@ import os.log
 import WidgetKit
 
 /// Pushes timer state to the App Group, Live Activities, and WidgetKit timelines.
+///
+/// **Event-driven:** the Dynamic Island, lock screen, and widgets count down natively from
+/// `segmentEndDate` (`Text(_, style: .timer)`), so per-second pushes are pure cost — each
+/// `Activity.update` is a cross-process, system-budgeted operation. We only push when the
+/// semantic state changes (segment, pause, run state) plus a low-frequency safety re-push.
 @MainActor
 enum TaktWidgetSyncService {
     private static let logger = Logger(subsystem: "com.presentationtimer.PresentationTimer", category: "TaktWidgetSync")
 
-    private static var lastWidgetReload = Date.distantPast
+    /// `StaticConfiguration(kind:)` of `TaktTimerLockWidget` — keep in sync with the widget extension.
+    private static let widgetKind = "com.presentationtimer.timer"
+
+    /// While nothing changed, re-push at this interval so a missed transition can never
+    /// leave the Live Activity stale for long.
+    static let safetyRepushInterval: TimeInterval = 20
+
+    /// Semantic session state that widgets/Live Activities render. Excludes per-second values
+    /// (`remainingSeconds`, `segmentEndDate`) which the system counts down on its own.
+    struct PushFingerprint: Equatable, Sendable {
+        var presetName: String
+        var segmentIndex: Int
+        var segmentCount: Int
+        var segmentTitle: String
+        var isPaused: Bool
+        var runState: TimerRunState
+    }
+
+    private static var lastFingerprint: PushFingerprint?
+    private static var lastPushAt: Date = .distantPast
+
+    /// Pure decision, unit-tested: push on first sync or semantic change; otherwise only
+    /// after `safetyInterval` has elapsed since the last push.
+    static func shouldPush(
+        fingerprint: PushFingerprint,
+        lastFingerprint: PushFingerprint?,
+        lastPushAt: Date,
+        now: Date,
+        safetyInterval: TimeInterval = safetyRepushInterval
+    ) -> Bool {
+        guard let lastFingerprint else { return true }
+        if fingerprint != lastFingerprint { return true }
+        return now.timeIntervalSince(lastPushAt) >= safetyInterval
+    }
 
     static func syncSession(engine: TimerEngine, preset: Preset?, sessionActive: Bool) {
         guard sessionActive, let preset else {
@@ -23,26 +61,36 @@ enum TaktWidgetSyncService {
         }
 
         let segTitle = engine.currentSegment?.title ?? preset.name
+        let fingerprint = PushFingerprint(
+            presetName: preset.name,
+            segmentIndex: engine.currentSegmentIndex,
+            segmentCount: max(engine.segments.count, 1),
+            segmentTitle: segTitle,
+            isPaused: engine.runState == .paused,
+            runState: engine.runState
+        )
+
+        let now = Date()
+        guard shouldPush(
+            fingerprint: fingerprint,
+            lastFingerprint: lastFingerprint,
+            lastPushAt: lastPushAt,
+            now: now
+        ) else { return }
+
+        let semanticChange = fingerprint != lastFingerprint
+        lastFingerprint = fingerprint
+        lastPushAt = now
+
         let remaining = max(0, engine.remainingInSegment)
         let remainingInt = max(0, Int(remaining.rounded(.down)))
-        let segmentEndDate: Date = {
-            switch engine.runState {
-            case .running:
-                return Date().addingTimeInterval(remaining)
-            case .paused, .completed:
-                return Date().addingTimeInterval(remaining)
-            case .idle:
-                return Date()
-            }
-        }()
-
         let snap = TaktTimerSnapshot(
-            updatedAt: .now,
+            updatedAt: now,
             sessionActive: true,
             presetName: preset.name,
             segmentTitle: segTitle,
             remainingSeconds: remainingInt,
-            segmentEndDate: segmentEndDate,
+            segmentEndDate: now.addingTimeInterval(remaining),
             segmentIndex: engine.currentSegmentIndex,
             segmentCount: max(engine.segments.count, 1),
             isPaused: engine.runState == .paused
@@ -57,13 +105,16 @@ enum TaktWidgetSyncService {
             )
         }
 
-        if Date().timeIntervalSince(lastWidgetReload) > 15 {
-            lastWidgetReload = Date()
-            WidgetCenter.shared.reloadAllTimelines()
+        // Widgets self-refresh on their own timeline policy and count down from
+        // `segmentEndDate`; only wake them for semantic changes.
+        if semanticChange {
+            WidgetCenter.shared.reloadTimelines(ofKind: widgetKind)
         }
     }
 
     static func endSessionVisuals() {
+        lastFingerprint = nil
+        lastPushAt = .distantPast
         Task { @MainActor in
             await TaktLiveActivityController.shared.endAllLiveActivities()
         }
@@ -79,7 +130,7 @@ enum TaktWidgetSyncService {
             isPaused: false
         )
         idle.save()
-        WidgetCenter.shared.reloadAllTimelines()
+        WidgetCenter.shared.reloadTimelines(ofKind: widgetKind)
     }
 }
 

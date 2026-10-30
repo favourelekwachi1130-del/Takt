@@ -1,0 +1,95 @@
+import XCTest
+@testable import PresentationTimer
+
+/// Event-driven widget/Live Activity sync: pushes only on semantic change or after the
+/// safety interval — never once per second (see `TaktWidgetSyncService`).
+@MainActor
+final class TaktWidgetSyncTests: XCTestCase {
+    private func fingerprint(
+        segmentIndex: Int = 0,
+        isPaused: Bool = false,
+        runState: TimerRunState = .running
+    ) -> TaktWidgetSyncService.PushFingerprint {
+        TaktWidgetSyncService.PushFingerprint(
+            presetName: "Keynote",
+            segmentIndex: segmentIndex,
+            segmentCount: 3,
+            segmentTitle: "Intro",
+            isPaused: isPaused,
+            runState: runState
+        )
+    }
+
+    func testFirstSyncAlwaysPushes() {
+        XCTAssertTrue(
+            TaktWidgetSyncService.shouldPush(
+                fingerprint: fingerprint(),
+                lastFingerprint: nil,
+                lastPushAt: .distantPast,
+                now: Date()
+            )
+        )
+    }
+
+    func testUnchangedStateWithinSafetyIntervalSkipsPush() {
+        let now = Date()
+        let f = fingerprint()
+        XCTAssertFalse(
+            TaktWidgetSyncService.shouldPush(
+                fingerprint: f,
+                lastFingerprint: f,
+                lastPushAt: now.addingTimeInterval(-5),
+                now: now
+            )
+        )
+    }
+
+    func testUnchangedStateAfterSafetyIntervalPushes() {
+        let now = Date()
+        let f = fingerprint()
+        XCTAssertTrue(
+            TaktWidgetSyncService.shouldPush(
+                fingerprint: f,
+                lastFingerprint: f,
+                lastPushAt: now.addingTimeInterval(-TaktWidgetSyncService.safetyRepushInterval - 1),
+                now: now
+            )
+        )
+    }
+
+    func testSegmentTransitionPushesImmediately() {
+        let now = Date()
+        XCTAssertTrue(
+            TaktWidgetSyncService.shouldPush(
+                fingerprint: fingerprint(segmentIndex: 1),
+                lastFingerprint: fingerprint(segmentIndex: 0),
+                lastPushAt: now.addingTimeInterval(-1),
+                now: now
+            )
+        )
+    }
+
+    func testPauseTogglePushesImmediately() {
+        let now = Date()
+        XCTAssertTrue(
+            TaktWidgetSyncService.shouldPush(
+                fingerprint: fingerprint(isPaused: true),
+                lastFingerprint: fingerprint(isPaused: false),
+                lastPushAt: now.addingTimeInterval(-1),
+                now: now
+            )
+        )
+    }
+
+    func testCompletionPushesImmediately() {
+        let now = Date()
+        XCTAssertTrue(
+            TaktWidgetSyncService.shouldPush(
+                fingerprint: fingerprint(runState: .completed),
+                lastFingerprint: fingerprint(runState: .running),
+                lastPushAt: now.addingTimeInterval(-1),
+                now: now
+            )
+        )
+    }
+}
