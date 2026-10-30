@@ -102,6 +102,16 @@ final class TaktPitchWriterTests: XCTestCase {
         }
     }
 
+    func testSlideWithKnownTextGetsCallOutBullet() async throws {
+        var slides = (0..<4).map { TaktPitchSlide(index: $0, title: "Slide \($0 + 1)") }
+        slides[1].text = "Revenue grew 3× in 2025"
+        let b = TaktPitchBrief(topic: "growth", slides: slides, totalSeconds: 300)
+        let pitches = try await writer.writePitch(for: b)
+        let withText = pitches[1]
+        XCTAssertTrue(withText.talkingPoints.contains { $0.contains("verbatim") })
+        XCTAssertGreaterThan(withText.talkingPoints.count, pitches[2].talkingPoints.count)
+    }
+
     // MARK: - Preset bridge
 
     func testPresetFromPitchDeckCarriesHooksAsSpeakerNotes() async throws {
@@ -109,10 +119,11 @@ final class TaktPitchWriterTests: XCTestCase {
         let deck = try await composer.composeDeck(for: brief(slideCount: 4))
         let preset = Preset(pitchDeck: deck, name: "Deck talk")
         XCTAssertEqual(preset.segments.count, 4)
-        XCTAssertEqual(
-            preset.segments.map(\.speakerNote),
-            deck.slides.map(\.hook)
-        )
+        // Speaker notes pair the slide's time target with its hook: "Target ~M:SS — <hook>".
+        let expectedNotes = zip(deck.slides, deck.pacing.allocations).map { pitch, allocation in
+            "Target ~\(String(format: "%d:%02d", allocation.seconds / 60, allocation.seconds % 60)) — \(pitch.hook)"
+        }
+        XCTAssertEqual(preset.segments.map(\.speakerNote), expectedNotes)
         XCTAssertEqual(
             preset.segments.map(\.durationSeconds),
             deck.pacing.allocations.map { TimeInterval($0.seconds) }

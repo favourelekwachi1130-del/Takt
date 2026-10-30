@@ -13,11 +13,15 @@ import Foundation
 struct TaktPitchSlide: Equatable, Hashable, Sendable {
     var index: Int
     var title: String
+    /// Visible slide text (from OCR / vision upstream). The pitch agent reads this to write
+    /// per-slide content; empty when only a count or title is known.
+    var text: String
     var emphasis: Double
 
-    init(index: Int, title: String = "", emphasis: Double = 1) {
+    init(index: Int, title: String = "", text: String = "", emphasis: Double = 1) {
         self.index = index
         self.title = title
+        self.text = text
         self.emphasis = min(2, max(0.5, emphasis))
     }
 }

@@ -102,7 +102,7 @@ struct TaktSlidePitch: Equatable, Sendable {
     var role: TaktSlideRole
     /// One-line cue shown on the live timer as the speaker note.
     var hook: String
-    /// 2–3 bullets to hit, in order.
+    /// 2–4 bullets to hit, in order (a 4th appears when the slide's visible text is known).
     var talkingPoints: [String]
     /// Line that hands off to the next slide (empty on the last slide).
     var transition: String
@@ -181,11 +181,17 @@ struct TaktTemplatePitchWriter: TaktPitchWriterEngine {
                 "Roadmap in one breath — no details yet."
             ]
         case .core:
-            return [
+            var points = [
                 "Claim: the single point of “\(slide.title)” in one sentence.",
                 "Proof: the strongest evidence or example you have — specifics over adjectives.",
                 "So-what: tie it back to \(audience) before advancing."
             ]
+            // Vision upstream (OCR of the slide render): when the slide's text is known,
+            // coach the speaker to add value beyond reading it aloud.
+            if !slide.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                points.append("Call out the slide's key line — don't read it verbatim.")
+            }
+            return points
         case .closing:
             return [
                 "Recap the arc in three beats — problem, turn, payoff.",
@@ -248,7 +254,8 @@ struct TaktPitchDeckComposer: Sendable {
 
 extension Preset {
     /// Builds a runnable preset from a composed pitch deck: one segment per slide, paced
-    /// by the plan, with the slide's hook as the live speaker note.
+    /// by the plan. The speaker note pairs the slide's time target with its hook, so
+    /// pacing and content travel together onto the live timer.
     init(pitchDeck deck: TaktPitchDeck, name: String) {
         self.init(
             name: name,
@@ -256,9 +263,13 @@ extension Preset {
                 Segment(
                     title: pitch.title.isEmpty ? "Slide \(pitch.index + 1)" : pitch.title,
                     durationSeconds: TimeInterval(allocation.seconds),
-                    speakerNote: pitch.hook
+                    speakerNote: "Target ~\(taktPitchTimeString(allocation.seconds)) — \(pitch.hook)"
                 )
             }
         )
     }
+}
+
+private func taktPitchTimeString(_ seconds: Int) -> String {
+    String(format: "%d:%02d", seconds / 60, seconds % 60)
 }

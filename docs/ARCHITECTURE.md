@@ -71,9 +71,13 @@ protocol TaktPitchWriterEngine: Sendable {   // WHAT to say on each slide
   as the live speaker note** — the generated pitch appears on the timer at exactly the
   right moment.
 - **Tomorrow:** a neural engine (Core ML / Foundation Models on the ANE) conforms to the
-  same two protocols. A content-aware model sets per-slide `emphasis` and titles for the
-  pacer, and writes hooks/bullets for the writer. One swap at the composer call site;
-  keep the template implementations as the offline/model-unavailable fallback.
+  same two protocols. Vision over slide renders lands in `TaktPitchSlide.text`
+  (OCR/vision-extracted slide content); a content-aware model additionally sets
+  per-slide `emphasis` and titles for the pacer, and writes hooks/bullets for the
+  writer. One swap at the composer call site; keep the template implementations as the
+  offline/model-unavailable fallback. Already text-aware: core slides with known text
+  get a "don't read it verbatim" coaching bullet, and every speaker note carries its
+  time target (`Target ~M:SS — …`).
 
 Rules for neural implementations: keep both protocols `Sendable`; run inference off the
 main actor; emit structured output that validates against `TaktSlidePitch` (1:1 slide
