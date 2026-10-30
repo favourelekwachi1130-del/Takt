@@ -8,6 +8,12 @@ final class PresetStore: ObservableObject {
 
     private let fileURL: URL
     private let legacyFileURL: URL
+    /// Coalesced persistence: editor edits arrive per keystroke, but JSON-encoding the whole
+    /// collection + atomic write + App Group index + CloudKit push only happens once per
+    /// `saveCoalesceInterval` of quiet. `flushSaves()` forces durability (app backgrounding).
+    private var pendingSaveTask: Task<Void, Never>?
+    private var hasUnsavedChanges = false
+    private let saveCoalesceInterval: Duration = .milliseconds(250)
     private let encoder: JSONEncoder = {
         let e = JSONEncoder()
         e.outputFormatting = [.prettyPrinted, .sortedKeys]
@@ -99,6 +105,7 @@ final class PresetStore: ObservableObject {
     }
 
     func load() {
+        hasUnsavedChanges = false
         guard FileManager.default.fileExists(atPath: fileURL.path) else {
             presets = []
             return
@@ -112,6 +119,7 @@ final class PresetStore: ObservableObject {
     }
 
     func save() {
+        hasUnsavedChanges = false
         do {
             let data = try encoder.encode(presets)
             try data.write(to: fileURL, options: .atomic)
@@ -119,6 +127,27 @@ final class PresetStore: ObservableObject {
             Task { await pushToCloud(data) }
         } catch {
             // Best-effort persistence
+        }
+    }
+
+    /// Marks the store dirty and saves after a short quiet window; rapid edit bursts
+    /// (typing in the editor) collapse into a single encode + write.
+    private func scheduleSave() {
+        hasUnsavedChanges = true
+        pendingSaveTask?.cancel()
+        pendingSaveTask = Task { @MainActor in
+            try? await Task.sleep(for: saveCoalesceInterval)
+            guard !Task.isCancelled else { return }
+            save()
+        }
+    }
+
+    /// Persists immediately if a coalesced save is pending. Call before backgrounding.
+    func flushSaves() {
+        pendingSaveTask?.cancel()
+        pendingSaveTask = nil
+        if hasUnsavedChanges {
+            save()
         }
     }
 
@@ -142,17 +171,17 @@ final class PresetStore: ObservableObject {
         } else {
             presets.append(preset)
         }
-        save()
+        scheduleSave()
     }
 
     func delete(at offsets: IndexSet) {
         presets.remove(atOffsets: offsets)
-        save()
+        scheduleSave()
     }
 
     func delete(id: UUID) {
         presets.removeAll { $0.id == id }
-        save()
+        scheduleSave()
     }
 
     /// Encoded JSON data for share sheet export.

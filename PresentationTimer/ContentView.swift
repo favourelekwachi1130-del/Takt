@@ -126,6 +126,8 @@ struct ContentView: View {
         .onChange(of: scenePhase) { _, phase in
             if phase == .active {
                 presetStore.refreshFromCloudIfNeeded()
+            } else if phase == .background {
+                presetStore.flushSaves()
             }
             guard let p = activeRunPreset else { return }
             switch phase {
