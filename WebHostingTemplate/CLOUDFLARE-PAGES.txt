@@ -8,6 +8,13 @@ You are only publishing static files (no server to buy).
 A) Edit files once (before upload)
 ------------------------------------------------------------
 
+Automated (recommended): run from the repo root —
+  python3 scripts/configure_web_template.py --team-id ABCDE12345 --appstore-id 1234567890 --zip
+This writes build/takt-web/ (and build/takt-web.zip) with both replacements below done
+and validated. Skip to section B and upload that output instead of this raw folder.
+
+Manual route:
+
 1) .well-known/apple-app-site-association
    - Replace TEAM_ID with your Apple Developer Team ID (10 characters).
      Xcode: select the app target → Signing & Capabilities → Team (hover or Apple ID details).

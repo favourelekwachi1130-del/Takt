@@ -1,6 +1,11 @@
 Takt (PresentationTimer) — web hosting for takt-app.org
 ======================================================
 
+Fast path: from the repo root, run
+  python3 scripts/configure_web_template.py --team-id ABCDE12345 --appstore-id 1234567890 --zip
+It validates your IDs, fills every placeholder below into a copy of this folder, and
+produces a zip ready for Cloudflare upload. The steps below describe the manual route.
+
 Cloudflare: see CLOUDFLARE-PAGES.txt for a full click-path (Pages + custom domain + checks).
 
 1) Apple App Site Association (Universal Links)
