@@ -36,10 +36,13 @@ coalesced persistence, and a fully deterministic domain layer. See
 [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) for the diagram, invariants, and the
 performance budget (10–100× reductions in per-second work).
 
-**Pitch pacing (AI seam):** `TaktPitchPacingEngine` turns a slide deck into a per-slide
-pacing plan — how long to spend on each slide plus the talk's average seconds-per-slide.
-The deterministic on-device heuristic ships today; the planned Core ML / Neural Engine
-implementation conforms to the same protocol and swaps in at one call site.
+**Pitch agent (AI seam):** two protocols — `TaktPitchPacingEngine` (how *long* each slide
+gets) and `TaktPitchWriterEngine` (*what to say* per slide: hook, talking points,
+transition) — fused by `TaktPitchDeckComposer` into a rehearse-ready deck with the talk's
+average seconds-per-slide. Deterministic on-device implementations ship today; the
+planned Core ML / Neural Engine engine conforms to the same protocols and swaps in at
+one call site. `Preset(pitchDeck:)` turns a deck into a runnable preset with each slide's
+hook as the live speaker note.
 
 ## Build & test
 

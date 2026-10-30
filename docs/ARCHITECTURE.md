@@ -16,7 +16,8 @@ the territory. When they disagree, fix one of them.
 │  — coordinates domain ↔ infrastructure, coalesces side effects   │
 ├──────────────────────────────────────────────────────────────────┤
 │ Domain (pure Swift, no SwiftUI / no I/O / deterministic)         │
-│  TimerEngine (+ injected clock)  TaktPitchPacingEngine           │
+│  TimerEngine (+ injected clock)                                  │
+│  TaktPitchPacingEngine  TaktPitchWriterEngine  PitchDeckComposer │
 │  Models/Preset  Services/TaktPresetURL  TaktPresetMermaid        │
 │  — fully unit-testable without a simulator                       │
 ├──────────────────────────────────────────────────────────────────┤
@@ -45,30 +46,80 @@ Dependencies point DOWN only. Domain never imports SwiftUI or talks to the syste
 5. **Deterministic domain.** The engine takes a `nowProvider` clock; the pacing engine is
    pure. Everything in the domain layer is testable without sleeping or a simulator.
 
-## The pitch-pacing seam (neural engine ready)
+## The pitch agent seam (neural engine ready)
 
-`Engine/TaktPitchPacing.swift` defines the contract the upcoming **AI neural pitch
-engine** will implement:
+Two protocols split the agent's job the way speakers think about it — **numbers** and
+**words** — plus a composer that fuses them:
 
 ```swift
-protocol TaktPitchPacingEngine: Sendable {
+protocol TaktPitchPacingEngine: Sendable {   // how LONG each slide gets
     func pacingPlan(for request: TaktPitchPacingRequest) async throws -> TaktPitchPacingPlan
+}
+protocol TaktPitchWriterEngine: Sendable {   // WHAT to say on each slide
+    func writePitch(for brief: TaktPitchBrief) async throws -> [TaktSlidePitch]
 }
 ```
 
-- **Today:** `TaktHeuristicPitchPacingEngine` — on-device, O(n), deterministic. Slides are
-  weighted by position (title/outro shorter, core longer) × per-slide `emphasis`, floored
-  at a per-slide minimum via water-filling, and rounded by largest-remainder so
-  allocations **always sum exactly to the talk total**. The plan carries
-  `averageSecondsPerSlide` — the number a speaker rehearses against.
-- **Tomorrow:** `TaktNeuralPitchPacingEngine` (Core ML / ANE) analyzes slide content,
-  sets per-slide `emphasis` (and possibly titles), and either delegates the distribution
-  to the same water-fill or returns its own plan. Same protocol, same errors, one swap at
-  the call site. `Preset(pacingPlan:name:)` already turns any plan into a runnable preset.
+- **Today:** `TaktHeuristicPitchPacingEngine` (position-weighted shares, per-slide floor
+  via water-filling, largest-remainder rounding — allocations always sum exactly to the
+  talk total) and `TaktTemplatePitchWriter` (role/tone-keyed rhetorical templates:
+  opening/core/closing × keynote/investor/lecture/celebration).
+  `TaktPitchDeckComposer` runs both concurrently, applies role-based default emphasis
+  (closings run long, openings tight — explicit user emphasis always wins), validates
+  1:1 slide coverage, and returns a `TaktPitchDeck` with `averageSecondsPerSlide`.
+  `Preset(pitchDeck:name:)` turns a deck into a runnable preset with each slide's **hook
+  as the live speaker note** — the generated pitch appears on the timer at exactly the
+  right moment.
+- **Tomorrow:** a neural engine (Core ML / Foundation Models on the ANE) conforms to the
+  same two protocols. A content-aware model sets per-slide `emphasis` and titles for the
+  pacer, and writes hooks/bullets for the writer. One swap at the composer call site;
+  keep the template implementations as the offline/model-unavailable fallback.
 
-Rules for the neural implementation: keep the protocol `Sendable`, run inference off the
-main actor, honor `minimumSecondsPerSlide` (or throw `.infeasibleMinimum`), and stay
-deterministic for identical inputs (seed any sampling).
+Rules for neural implementations: keep both protocols `Sendable`; run inference off the
+main actor; emit structured output that validates against `TaktSlidePitch` (1:1 slide
+coverage or throw `.slideCoverageMismatch` via the composer); honor
+`minimumSecondsPerSlide`; stay deterministic for identical inputs (seed any sampling);
+degrade to the template writer rather than failing the whole compose.
+
+## The agent loop & the niche
+
+The niche is **owning your time on stage**. Takt is not a slide tool and not a notes
+app — it is the only artifact that closes this loop on-device:
+
+```
+        slides ─────────────────────────────────────────────┐
+          │                                                 │
+          ▼                                                 │
+  TaktPitchDeckComposer ──► pitch deck (hook, bullets,      │
+          │                  transition per slide)          │
+          │                + pacing plan (per-slide secs,   │
+          │                  talk average)                  │
+          ▼                                                 │
+  Preset(pitchDeck:) ──► timed rehearsal (cues, haptics,    │
+          │               Live Activity, speaker notes)     │
+          ▼                                                 │
+  recap: planned vs actual per segment ─────────────────────┘
+        (next deck starts from real pace data)
+```
+
+Why this grows the app and stays in niche:
+
+1. **The loop is the moat.** Every rehearsal produces `completedSegmentActualElapsed` —
+  real pace data nobody else has. The next brief can start from *your* drift pattern
+  ("you always overrun slide 3"), not a generic template. Each turn makes the user
+  measurably better and the app harder to leave.
+2. **On-device is the product.** Pitch content is pre-release and confidential; running
+  on the Neural Engine means no uploads, no accounts, no per-token cost, and it works in
+  a conference basement. Privacy is a feature checkbox competitors renting GPUs can't tick.
+3. **Productivity math a user can feel.** Building a run-of-show by hand is 30–45 minutes
+  per talk; the composer drafts one in seconds and the human edits minutes. The recap
+  then proves the value (planned vs actual) in the app's own Gantt export.
+4. **Growth vectors that compound the niche** (in rough order): slide-file import
+  (PDF/PPTX → `TaktPitchBrief`), pace-fingerprint analytics on rehearsal recaps, tone-
+  specific pacing curves, shareable rehearsal reports (Gantt PNG exists), Siri/Shortcuts
+  start (exists), Live Activity (exists).
+5. **Explicit non-goals** (scope discipline): slide design/authoring, video teleprompting,
+  social/sharing networks, anything requiring an account to function.
 
 ## Performance budget (per session, before → after)
 
