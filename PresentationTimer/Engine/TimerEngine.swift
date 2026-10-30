@@ -46,6 +46,14 @@ final class TimerEngine: ObservableObject {
     private var firedSecondPacing: Set<Int> = []
     private var firedEnd: Set<Int> = []
 
+    /// Injectable time source — production uses the wall clock; tests drive a manual clock
+    /// so cue timing is verified without sleeping. Architecture: see docs/ARCHITECTURE.md.
+    private let nowProvider: () -> Date
+
+    init(nowProvider: @escaping () -> Date = Date.init) {
+        self.nowProvider = nowProvider
+    }
+
     var currentSegment: Segment? {
         guard segments.indices.contains(currentSegmentIndex) else { return nil }
         return segments[currentSegmentIndex]
@@ -102,21 +110,21 @@ final class TimerEngine: ObservableObject {
         firedSecondPacing = []
         firedEnd = []
         completedSegmentActualElapsed = []
-        lastTickDate = Date()
-        sessionStartedAt = Date()
+        lastTickDate = nowProvider()
+        sessionStartedAt = nowProvider()
         runState = .running
     }
 
     func pause() {
         guard runState == .running else { return }
-        consolidateElapsed(to: Date())
+        consolidateElapsed(to: nowProvider())
         lastTickDate = nil
         runState = .paused
     }
 
     func resume() {
         guard runState == .paused, !segments.isEmpty else { return }
-        lastTickDate = Date()
+        lastTickDate = nowProvider()
         runState = .running
     }
 
@@ -188,7 +196,7 @@ final class TimerEngine: ObservableObject {
 
             currentSegmentIndex = next
             elapsedInCurrentSegment = overflow
-            lastTickDate = Date()
+            lastTickDate = nowProvider()
         }
 
         return cues
