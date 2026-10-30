@@ -15,12 +15,19 @@
         "properties": {
           "id": { "type": "string", "format": "uuid" },
           "title": { "type": "string" },
-          "durationSeconds": { "type": "number", "exclusiveMinimum": 0 }
+          "durationSeconds": { "type": "number", "exclusiveMinimum": 0 },
+          "speakerNote": { "type": "string" }
         },
         "additionalProperties": false
       }
     },
-    "createdAt": { "type": "string", "format": "date-time" }
+    "createdAt": { "type": "string", "format": "date-time" },
+    "firstCueFraction": {
+      "type": "number",
+      "minimum": 0.1,
+      "maximum": 0.95,
+      "description": "Legacy field kept for JSON compatibility. Live sessions use cue timing from Settings."
+    }
   },
   "additionalProperties": false
 }
