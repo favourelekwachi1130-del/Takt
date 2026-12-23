@@ -14,6 +14,7 @@ the territory. When they disagree, fix one of them.
 │  PresetStore  SessionStats  TaktWidgetSyncService                │
 │  NotificationCueScheduler  TaktICloudSyncService                 │
 │  TaktRehearsalCoach (conductor: ears → judgment → mouth)         │
+│  TaktMeetingAssistant  TaktMeetingStore  TaktMagSafeListener     │
 │  — coordinates domain ↔ infrastructure, coalesces side effects   │
 ├──────────────────────────────────────────────────────────────────┤
 │ Domain (pure Swift, no SwiftUI / no I/O / deterministic)         │
@@ -21,6 +22,7 @@ the territory. When they disagree, fix one of them.
 │  TaktPitchPacingEngine  TaktPitchWriterEngine  PitchDeckComposer │
 │  TaktCoverageTracker  TaktCoachPolicy  TaktCoachPhrases          │
 │  TaktRAGStore  TaktRAGEmbedder  TaktTextTokens                   │
+│  TaktRootedMeetingInterpreter  TaktKnowledgeLearner              │
 │  Models/Preset  Services/TaktPresetURL  TaktPresetMermaid        │
 │  — fully unit-testable without a simulator                       │
 ├──────────────────────────────────────────────────────────────────┤
@@ -60,6 +62,11 @@ Dependencies point DOWN only. Domain never imports SwiftUI or talks to the syste
    read that record. Countdown faces use ceiling seconds; planned/elapsed/recap faces
    use nearest seconds. No path formats time with its own `Int(...)` truncation or a
    second `Date()`.
+8. **Meeting capture is consented, on-device, and rooted.** Listening starts only after
+   an explicit consent toggle. Audio is transcribed on-device. The MagSafe source runs
+   only when the Takt listener is the current audio input; a missing accessory fails
+   closed. Interpretation may quote captured lines and retrieved knowledge cards; it
+   does not invent decisions. Learned cards stay in the on-device meeting store.
 
 ## The pitch agent seam (neural engine ready)
 
@@ -131,6 +138,40 @@ TaktSpeechTranscriber ──ingest──► TaktCoverageTracker
 - **Mouth** (`TaktCoachAnnouncing`): performs a phrase. Hush on slide change / stop.
 - **Conductor** (`TaktRehearsalCoach`): owns the 1 Hz beat *only* to read engine
   timing and call `evaluate`. Retrieval happens iff an intervention actually fires.
+
+## Meeting assistant (listen → rooted interpretation → memory)
+
+The meeting loop is a second conductor, separate from the stage coach:
+
+```
+consent + visible Recording state
+        │
+        ▼
+TaktMagSafeListener (fail closed)  or  iPhone microphone
+        │
+        ▼
+TaktSpeechTranscriber (on-device, restarts after each utterance)
+        │
+        ▼
+TaktMeetingRecord.lines  ──►  TaktRootedMeetingInterpreter
+        ▲                              │
+        │                              ▼
+TaktMeetingStore.knowledge  ◄──  TaktKnowledgeLearner
+```
+
+- **Hardware seam** (`TaktMagSafeListener`): the accessory is an audio input whose
+  name contains `Takt` and a listener/MagSafe token. Status is read from the route;
+  the app does not invent a connection.
+- **Interpreter** (`TaktRootedMeetingInterpreter`): decisions, actions, and questions
+  are transcript lines that match explicit cues. Remembered notes come from
+  `TaktRAGStore` hits against this user's cards.
+- **Learner** (`TaktKnowledgeLearner`): the same topic and note raise `hitCount`
+  instead of duplicating the card.
+- **Store** (`TaktMeetingStore`): meetings and knowledge persist under Application
+  Support. Nothing is uploaded.
+
+A later neural interpreter conforms to `TaktMeetingInterpreting` and must keep the
+same citation rule: every claim points at a transcript line or a stored card.
 
 ## On-device RAG (dedicated interface)
 
@@ -242,7 +283,8 @@ bg    → scenePhase .background → flushSaves() + notification reschedule + sy
 - **Domain:** exhaustive unit tests, no simulator — engine cue timing (manual clock),
   URL round-trips, pacing-plan invariants (exact sums, floors, determinism), sync
   fingerprint decisions, coach policy (grace/cooldown/behind/ahead), RAG (dedup,
-  slide filter, topK cap, deterministic embeddings).
+  slide filter, topK cap, deterministic embeddings, rooted meeting interpretation,
+  knowledge merge, MagSafe name check, consented listen).
 - **Application:** exercised through domain tests + fingerprints; persistence coalescing
   is intentionally thin (logic is "cancel + reschedule + flush").
 - **Presentation:** previews per view; UI behavior verified on device.

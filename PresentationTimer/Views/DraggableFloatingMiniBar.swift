@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// Floats the mini timer in a **top** or **bottom** band so it never covers the middle of the tab content
-/// or the **tab bar** (Home / Plans / Settings).
+/// or the **tab bar** (Home / Plans / Meetings / Settings).
 struct DraggableFloatingMiniBar: View {
     let presetName: String
     let remainingLabel: String
@@ -23,7 +23,7 @@ struct DraggableFloatingMiniBar: View {
     private let marginH: CGFloat = 16
     private let tapMaxDistance: CGFloat = 14
     private let approxBarHeight: CGFloat = 72
-    /// Standard `UITabBar` height on iPhone; keeps the mini bar’s frame above the Home / Plans / Settings row.
+    /// Standard `UITabBar` height on iPhone; keeps the mini bar’s frame above the Home / Plans / Meetings / Settings row.
     private let tabBarHeight: CGFloat = 49
     /// Minimum gap between the mini bar’s bottom edge and the top of the tab bar.
     private let clearanceAboveTabBar: CGFloat = 20
@@ -104,7 +104,7 @@ struct DraggableFloatingMiniBar: View {
         let lift = extraBottomLift
         let barH = max(barSize.height, approxBarHeight) + barVerticalSlop
 
-        // Top edge of the system tab bar (Home, Plans, Settings).
+        // Top edge of the system tab bar (Home, Plans, Meetings, Settings).
         let tabBarTopY = h - safe.bottom - tabBarHeight
         // Lowest allowed center Y: mini bar bottom sits at tabBarTopY - clearance - lift.
         let bottomCenterMax = tabBarTopY - clearanceAboveTabBar - barH / 2 - lift

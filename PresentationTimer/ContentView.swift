@@ -6,6 +6,9 @@ struct ContentView: View {
     /// transition, and subscribing here would re-render the entire TabView shell each time.
     /// Live 1 Hz UI lives in `MiniTimerOverlay` / `RunSessionView`, which opt in locally.
     let timerEngine: TimerEngine
+    /// Plain reference: meeting elapsed publishes at 1 Hz, and the tab shell must not
+    /// re-render on that beat. Meetings UI observes the assistant locally.
+    let meetingAssistant: TaktMeetingAssistant
 
     @EnvironmentObject private var presetStore: PresetStore
     @EnvironmentObject private var sessionStats: SessionStats
@@ -51,11 +54,17 @@ struct ContentView: View {
                 }
                 .tag(1)
 
+            TaktMeetingsView()
+                .tabItem {
+                    Label("Meetings", systemImage: "waveform")
+                }
+                .tag(2)
+
             TaktSettingsView()
                 .tabItem {
                     Label("Settings", systemImage: "gearshape.fill")
                 }
-                .tag(2)
+                .tag(3)
         }
         .id(accentPaletteRaw)
         .tint(TaktTheme.accent)
@@ -127,6 +136,7 @@ struct ContentView: View {
         .onChange(of: scenePhase) { _, phase in
             if phase == .active {
                 presetStore.refreshFromCloudIfNeeded()
+                meetingAssistant.refreshHardware()
             } else if phase == .background {
                 presetStore.flushSaves()
             }
@@ -185,7 +195,7 @@ struct ContentView: View {
         timerEngine.stop(resetToIdle: true)
         activeRunPreset = nil
         presentedRunSession = nil
-        UIApplication.shared.isIdleTimerDisabled = false
+        UIApplication.shared.isIdleTimerDisabled = meetingAssistant.isListening
         TaktWidgetSyncService.endSessionVisuals()
     }
 }
@@ -241,9 +251,13 @@ private struct MiniTimerOverlay: View {
 }
 
 #Preview {
-    ContentView(timerEngine: TimerEngine())
+    let meetingStore = TaktMeetingStore()
+    let meetingAssistant = TaktMeetingAssistant(store: meetingStore)
+    ContentView(timerEngine: TimerEngine(), meetingAssistant: meetingAssistant)
         .environmentObject(PresetStore())
         .environmentObject(TimerEngine())
         .environmentObject(SessionStats())
+        .environmentObject(meetingStore)
+        .environmentObject(meetingAssistant)
         .preferredColorScheme(.dark)
 }

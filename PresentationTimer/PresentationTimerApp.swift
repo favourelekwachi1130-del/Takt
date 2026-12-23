@@ -5,15 +5,25 @@ struct PresentationTimerApp: App {
     @StateObject private var presetStore = PresetStore()
     @StateObject private var timerEngine = TimerEngine()
     @StateObject private var sessionStats = SessionStats()
+    @StateObject private var meetingStore: TaktMeetingStore
+    @StateObject private var meetingAssistant: TaktMeetingAssistant
     @State private var showLaunchSplash = true
+
+    init() {
+        let store = TaktMeetingStore()
+        _meetingStore = StateObject(wrappedValue: store)
+        _meetingAssistant = StateObject(wrappedValue: TaktMeetingAssistant(store: store))
+    }
 
     var body: some Scene {
         WindowGroup {
             ZStack {
-                ContentView(timerEngine: timerEngine)
+                ContentView(timerEngine: timerEngine, meetingAssistant: meetingAssistant)
                     .environmentObject(presetStore)
                     .environmentObject(timerEngine)
                     .environmentObject(sessionStats)
+                    .environmentObject(meetingStore)
+                    .environmentObject(meetingAssistant)
                     .environment(\.taktLaunchSplashDismissed, !showLaunchSplash)
                     .onOpenURL { url in
                         Self.handleIncomingPresetURL(url, presetStore: presetStore)

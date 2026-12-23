@@ -169,6 +169,8 @@ final class TaktRehearsalCoach: ObservableObject {
 
     private static func describe(_ error: Error) -> String {
         switch error as? TaktTranscriberError {
+        case .microphoneDenied:
+            return "Microphone access was denied — enable it in Settings to rehearse with the coach."
         case .speechRecognitionDenied:
             return "Speech recognition permission was denied — enable it in Settings to rehearse with the coach."
         case .recognizerUnavailable:

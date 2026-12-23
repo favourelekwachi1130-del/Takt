@@ -79,6 +79,12 @@ objects = {
 		A10000000000000000000069 /* TaktTimeDisplayTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000070 /* TaktTimeDisplayTests.swift */; };
 		A10000000000000000000071 /* TaktTimeDisplay.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000068 /* TaktTimeDisplay.swift */; };
 		A10000000000000000000072 /* TaktTimingRecord.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000073 /* TaktTimingRecord.swift */; };
+		A10000000000000000000074 /* TaktMeetingMind.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000075 /* TaktMeetingMind.swift */; };
+		A10000000000000000000076 /* TaktMagSafeListener.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000077 /* TaktMagSafeListener.swift */; };
+		A10000000000000000000078 /* TaktMeetingStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000079 /* TaktMeetingStore.swift */; };
+		A1000000000000000000007A /* TaktMeetingAssistant.swift in Sources */ = {isa = PBXBuildFile; fileRef = B1000000000000000000007B /* TaktMeetingAssistant.swift */; };
+		A1000000000000000000007C /* TaktMeetingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B1000000000000000000007D /* TaktMeetingsView.swift */; };
+		A1000000000000000000007E /* TaktMeetingMindTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B1000000000000000000007F /* TaktMeetingMindTests.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -129,6 +135,12 @@ objects = {
 		B10000000000000000000068 /* TaktTimeDisplay.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TaktTimeDisplay.swift; sourceTree = "<group>"; };
 		B10000000000000000000070 /* TaktTimeDisplayTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TaktTimeDisplayTests.swift; sourceTree = "<group>"; };
 		B10000000000000000000073 /* TaktTimingRecord.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TaktTimingRecord.swift; sourceTree = "<group>"; };
+		B10000000000000000000075 /* TaktMeetingMind.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TaktMeetingMind.swift; sourceTree = "<group>"; };
+		B10000000000000000000077 /* TaktMagSafeListener.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TaktMagSafeListener.swift; sourceTree = "<group>"; };
+		B10000000000000000000079 /* TaktMeetingStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TaktMeetingStore.swift; sourceTree = "<group>"; };
+		B1000000000000000000007B /* TaktMeetingAssistant.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TaktMeetingAssistant.swift; sourceTree = "<group>"; };
+		B1000000000000000000007D /* TaktMeetingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TaktMeetingsView.swift; sourceTree = "<group>"; };
+		B1000000000000000000007F /* TaktMeetingMindTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TaktMeetingMindTests.swift; sourceTree = "<group>"; };
 		B10000000000000000000012 /* SessionStats.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SessionStats.swift; sourceTree = "<group>"; };
 		B10000000000000000000013 /* MiniTimerBar.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MiniTimerBar.swift; sourceTree = "<group>"; };
 		B10000000000000000000014 /* TaktHomeView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TaktHomeView.swift; sourceTree = "<group>"; };
@@ -251,6 +263,7 @@ objects = {
 				B10000000000000000000062 /* TaktTextTokens.swift */,
 				B10000000000000000000064 /* TaktRAG.swift */,
 				B10000000000000000000073 /* TaktTimingRecord.swift */,
+				B10000000000000000000075 /* TaktMeetingMind.swift */,
 			);
 			path = Engine;
 			sourceTree = "<group>";
@@ -277,6 +290,9 @@ objects = {
 				B10000000000000000000054 /* TaktSpeechTranscriber.swift */,
 				B10000000000000000000056 /* TaktCoachAnnouncer.swift */,
 				B10000000000000000000058 /* TaktRehearsalCoach.swift */,
+				B10000000000000000000077 /* TaktMagSafeListener.swift */,
+				B10000000000000000000079 /* TaktMeetingStore.swift */,
+				B1000000000000000000007B /* TaktMeetingAssistant.swift */,
 			);
 			path = Services;
 			sourceTree = "<group>";
@@ -319,6 +335,7 @@ objects = {
 				B1000000000000000000002C /* TaktLaunchSplashView.swift */,
 				B1000000000000000000002E /* TaktGlyphLogoView.swift */,
 				B10000000000000000000030 /* TaktSplashAmbientView.swift */,
+				B1000000000000000000007D /* TaktMeetingsView.swift */,
 			);
 			path = Views;
 			sourceTree = "<group>";
@@ -335,6 +352,7 @@ objects = {
 				B10000000000000000000060 /* TaktCoachTests.swift */,
 				B10000000000000000000066 /* TaktRAGTests.swift */,
 				B10000000000000000000070 /* TaktTimeDisplayTests.swift */,
+				B1000000000000000000007F /* TaktMeetingMindTests.swift */,
 			);
 			path = PresentationTimerTests;
 			sourceTree = "<group>";
@@ -531,6 +549,11 @@ objects = {
 				A10000000000000000000063 /* TaktRAG.swift in Sources */,
 				A10000000000000000000067 /* TaktTimeDisplay.swift in Sources */,
 				A10000000000000000000072 /* TaktTimingRecord.swift in Sources */,
+				A10000000000000000000074 /* TaktMeetingMind.swift in Sources */,
+				A10000000000000000000076 /* TaktMagSafeListener.swift in Sources */,
+				A10000000000000000000078 /* TaktMeetingStore.swift in Sources */,
+				A1000000000000000000007A /* TaktMeetingAssistant.swift in Sources */,
+				A1000000000000000000007C /* TaktMeetingsView.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -547,6 +570,7 @@ objects = {
 				A10000000000000000000059 /* TaktCoachTests.swift in Sources */,
 				A10000000000000000000065 /* TaktRAGTests.swift in Sources */,
 				A10000000000000000000069 /* TaktTimeDisplayTests.swift in Sources */,
+				A1000000000000000000007E /* TaktMeetingMindTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

@@ -34,7 +34,7 @@ extension EnvironmentValues {
         set { self[OpenTimerFullScreenKey.self] = newValue }
     }
 
-    /// Switch main tab: 0 = Home, 1 = Plans, 2 = Settings.
+    /// Switch main tab: 0 = Home, 1 = Plans, 2 = Meetings, 3 = Settings.
     var taktSelectTab: ((Int) -> Void)? {
         get { self[SelectTabKey.self] }
         set { self[SelectTabKey.self] = newValue }

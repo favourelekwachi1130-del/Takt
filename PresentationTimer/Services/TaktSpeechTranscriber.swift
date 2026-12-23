@@ -2,40 +2,46 @@ import AVFoundation
 import Foundation
 import Speech
 
-/// The coach's ears: streaming speech-to-text. Implementations must be safe to start
-/// and stop from the main actor and must not retain audio beyond the recognition request.
+/// Streaming speech-to-text. Implementations must be safe to start and stop from the
+/// main actor and must not retain audio beyond the recognition request.
 protocol TaktSpeechTranscribing: Sendable {
-    /// Yields transcript chunks (partials and finals) until cancelled or failed.
-    func transcriptStream() -> AsyncThrowingStream<TaktTranscriptChunk, Error>
+    /// Yields transcript chunks until cancelled or failed. A finished utterance restarts
+    /// recognition; the stream itself ends only when the caller stops listening.
+    func transcriptStream(preferMagSafeListener: Bool) -> AsyncThrowingStream<TaktTranscriptChunk, Error>
+}
+
+extension TaktSpeechTranscribing {
+    func transcriptStream() -> AsyncThrowingStream<TaktTranscriptChunk, Error> {
+        transcriptStream(preferMagSafeListener: false)
+    }
 }
 
 enum TaktTranscriberError: Error, Equatable {
     case speechRecognitionDenied
+    case microphoneDenied
     case recognizerUnavailable
     case onDeviceRecognitionUnsupported
 }
 
-/// On-device `SFSpeechRecognizer` streaming. Privacy is the product: rehearsal audio of
-/// an unreleased pitch never leaves the phone (`requiresOnDeviceRecognition = true`;
-/// server fallback is a deliberate opt-out, not a silent default).
+/// On-device `SFSpeechRecognizer` streaming. Privacy is the product: meeting and rehearsal
+/// audio never leaves the phone (`requiresOnDeviceRecognition = true`; server fallback is
+/// a deliberate opt-out, not a silent default).
 final class TaktSpeechTranscriber: TaktSpeechTranscribing, @unchecked Sendable {
     private let locale: Locale
-    /// Product decision: when the device lacks on-device recognition for the locale,
-    /// fail loudly rather than silently uploading rehearsal audio.
     private let allowServerFallback: Bool
 
-    init(locale: Locale = Locale(identifier: "en_US"), allowServerFallback: Bool = false) {
+    init(locale: Locale = .current, allowServerFallback: Bool = false) {
         self.locale = locale
         self.allowServerFallback = allowServerFallback
     }
 
-    func transcriptStream() -> AsyncThrowingStream<TaktTranscriptChunk, Error> {
+    func transcriptStream(preferMagSafeListener: Bool) -> AsyncThrowingStream<TaktTranscriptChunk, Error> {
         AsyncThrowingStream { continuation in
-            // onTermination may only be set once — route all cleanup through one box.
             let state = StreamStateBox()
             state.task = Task {
                 do {
-                    try await Self.requestAuthorization()
+                    try await Self.requestMicrophone()
+                    try await Self.requestSpeech()
                     guard let recognizer = SFSpeechRecognizer(locale: locale), recognizer.isAvailable else {
                         throw TaktTranscriberError.recognizerUnavailable
                     }
@@ -44,46 +50,63 @@ final class TaktSpeechTranscriber: TaktSpeechTranscribing, @unchecked Sendable {
                     }
 
                     let audioEngine = AVAudioEngine()
-                    let request = SFSpeechAudioBufferRecognitionRequest()
-                    request.shouldReportPartialResults = true
-                    if recognizer.supportsOnDeviceRecognition {
-                        request.requiresOnDeviceRecognition = true
-                    }
-
                     let session = AVAudioSession.sharedInstance()
                     try session.setCategory(.playAndRecord, mode: .measurement, options: [.duckOthers, .defaultToSpeaker])
                     try session.setActive(true, options: .notifyOthersOnDeactivation)
+                    if preferMagSafeListener {
+                        try TaktMagSafeListener.preferListenerInput(session: session)
+                    }
 
                     let inputNode = audioEngine.inputNode
                     let format = inputNode.outputFormat(forBus: 0)
-                    inputNode.installTap(onBus: 0, bufferSize: 1024, format: format) { buffer, _ in
-                        request.append(buffer)
+                    let box = RecognitionBox()
+
+                    state.cleanup = {
+                        box.stopped = true
+                        box.task?.cancel()
+                        audioEngine.stop()
+                        inputNode.removeTap(onBus: 0)
+                        box.request?.endAudio()
+                        try? session.setActive(false, options: .notifyOthersOnDeactivation)
                     }
 
+                    inputNode.installTap(onBus: 0, bufferSize: 1024, format: format) { buffer, _ in
+                        box.request?.append(buffer)
+                    }
                     audioEngine.prepare()
                     try audioEngine.start()
 
-                    let recognitionTask = recognizer.recognitionTask(with: request) { result, error in
-                        if let result {
-                            continuation.yield(
-                                TaktTranscriptChunk(
-                                    text: result.bestTranscription.formattedString,
-                                    isFinal: result.isFinal
-                                )
-                            )
+                    // Apple ends a recognition task when an utterance is final. A meeting
+                    // lasts longer than one utterance, so restart until the caller stops.
+                    while !Task.isCancelled, !box.stopped {
+                        let request = SFSpeechAudioBufferRecognitionRequest()
+                        request.shouldReportPartialResults = true
+                        if recognizer.supportsOnDeviceRecognition {
+                            request.requiresOnDeviceRecognition = true
                         }
-                        if error != nil || (result?.isFinal ?? false) {
-                            continuation.finish()
-                        }
-                    }
+                        box.request = request
 
-                    state.cleanup = {
-                        recognitionTask.cancel()
-                        audioEngine.stop()
-                        inputNode.removeTap(onBus: 0)
+                        await withCheckedContinuation { (done: CheckedContinuation<Void, Never>) in
+                            let gate = ResumeGate()
+                            box.task = recognizer.recognitionTask(with: request) { result, error in
+                                if let result {
+                                    continuation.yield(
+                                        TaktTranscriptChunk(
+                                            text: result.bestTranscription.formattedString,
+                                            isFinal: result.isFinal
+                                        )
+                                    )
+                                }
+                                if error != nil || (result?.isFinal ?? false) {
+                                    gate.resume(done)
+                                }
+                            }
+                        }
                         request.endAudio()
-                        try? session.setActive(false, options: .notifyOthersOnDeactivation)
+                        box.task = nil
+                        if box.stopped || Task.isCancelled { break }
                     }
+                    continuation.finish()
                 } catch {
                     continuation.finish(throwing: error)
                 }
@@ -95,7 +118,12 @@ final class TaktSpeechTranscriber: TaktSpeechTranscribing, @unchecked Sendable {
         }
     }
 
-    private static func requestAuthorization() async throws {
+    private static func requestMicrophone() async throws {
+        let granted = await AVAudioApplication.requestRecordPermission()
+        guard granted else { throw TaktTranscriberError.microphoneDenied }
+    }
+
+    private static func requestSpeech() async throws {
         let status = await withCheckedContinuation { continuation in
             SFSpeechRecognizer.requestAuthorization { continuation.resume(returning: $0) }
         }
@@ -105,8 +133,26 @@ final class TaktSpeechTranscriber: TaktSpeechTranscribing, @unchecked Sendable {
     }
 }
 
-/// Mutable stream state shared between the producer task and the single onTermination handler.
 private final class StreamStateBox: @unchecked Sendable {
     var task: Task<Void, Never>?
     var cleanup: (() -> Void)?
+}
+
+private final class RecognitionBox: @unchecked Sendable {
+    var request: SFSpeechAudioBufferRecognitionRequest?
+    var task: SFSpeechRecognitionTask?
+    var stopped = false
+}
+
+private final class ResumeGate: @unchecked Sendable {
+    private let lock = NSLock()
+    private var resumed = false
+
+    func resume(_ continuation: CheckedContinuation<Void, Never>) {
+        lock.lock()
+        defer { lock.unlock() }
+        guard !resumed else { return }
+        resumed = true
+        continuation.resume()
+    }
 }

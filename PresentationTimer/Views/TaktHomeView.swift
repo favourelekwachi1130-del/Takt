@@ -116,6 +116,16 @@ struct TaktHomeView: View {
                             }
                             .buttonStyle(TaktSecondaryButtonStyle())
                         }
+
+                        Button {
+                            selectTab?(2)
+                        } label: {
+                            Label("Listen in a meeting", systemImage: "waveform.circle")
+                                .font(.subheadline.weight(.semibold))
+                                .frame(maxWidth: .infinity)
+                                .padding(.vertical, 14)
+                        }
+                        .buttonStyle(TaktSecondaryButtonStyle())
                     }
                 }
                 .padding(20)

@@ -25,6 +25,10 @@ cues per segment so you always know whether you are on pace — without watching
 - **iCloud sync** — presets mirror to the user's private CloudKit database when available.
 - **Siri / Shortcuts** — App Intents for opening the app and starting presets.
 - **Personalization** — accent palettes, alternate app icons, haptic intensity, launch splash.
+- **Meeting listener** — start a consented, on-device recording from the Meetings tab
+  (iPhone microphone, or the Takt MagSafe listener when that accessory is the audio input).
+  After you stop, Takt interprets the transcript it actually captured, cites each decision
+  and action back to a spoken line, and remembers those notes for the next meeting.
 
 ## Requirements
 
@@ -51,8 +55,16 @@ hook as the live speaker note.
 **Rehearsal seams (not yet on the live screen):** vocal coach and on-device RAG exist as
 domain and service types. They are not started by a talk today. Shipping them means
 wiring the run screen only after continuous on-device listening, mic permission, and
-coverage against real slide content are in place. Until then the product surface is the
-timer.
+coverage against real slide content are in place.
+
+**Meeting assistant:** `TaktMeetingAssistant` listens only after you confirm the room
+knows it is being recorded. Transcription stays on-device. Interpretation is rooted:
+every decision, action, and question is copied from a captured line, and prior knowledge
+is attached only when retrieval finds a card learned from an earlier meeting. The MagSafe
+path is fail-closed — if the accessory named as the Takt listener is not the audio input,
+listening does not start, and the phone mic is never treated as that hardware. The
+physical MagSafe piece is specified by that audio-input contract; this repository ships
+the software that uses it.
 
 ## Build & test
 
