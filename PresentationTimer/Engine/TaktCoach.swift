@@ -44,7 +44,7 @@ struct TaktCoverageTracker: Sendable {
         salientTokens = deck.slides.map { slide in
             slide.talkingPoints.map { Self.salientTokens(of: $0) }
         }
-        seenTokens = [[Set<String>]](repeating: [], count: deck.slides.count)
+        seenTokens = [Set<String>](repeating: [], count: deck.slides.count)
     }
 
     /// Ingests recognized speech attributed to `slideIndex` (the segment live when heard).

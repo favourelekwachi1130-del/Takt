@@ -616,7 +616,7 @@ private struct TaktTimerDoneStyle: ButtonStyle {
         onRecordCompletion: {}
     )
     .environmentObject(engine)
-    .environmentObject(TaktRehearsalCoach(engine: engine, transcriber: TaktSpeechTranscriber(), announcer: TaktCoachAnnouncer()))
+    .environmentObject(TaktRehearsalCoach(engine: engine, transcriber: TaktSpeechTranscriber(), announcer: TaktVoiceCoachAnnouncer()))
     .environmentObject(TaktMicrophoneGate())
     .environmentObject(TaktMeetingAssistant(store: TaktMeetingStore()))
 }

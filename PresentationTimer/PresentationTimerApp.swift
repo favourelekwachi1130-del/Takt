@@ -22,7 +22,7 @@ struct PresentationTimerApp: App {
         let coach = TaktRehearsalCoach(
             engine: engine,
             transcriber: TaktSpeechTranscriber(),
-            announcer: TaktCoachAnnouncer()
+            announcer: TaktVoiceCoachAnnouncer()
         )
         coach.onStopped = { [weak gate] in
             gate?.release(.coach)
