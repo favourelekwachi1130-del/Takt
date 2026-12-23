@@ -34,7 +34,7 @@ enum TaktCoachDeckBuilder {
                     shareOfTalk: total == 0 ? 0 : Double($0.seconds) / Double(total)
                 )
             },
-            totalSeconds: total,
+            totalSeconds: TimeInterval(total),
             averageSecondsPerSlide: Double(total) / Double(count)
         )
         return TaktPitchDeck(slides: slides, pacing: plan)
