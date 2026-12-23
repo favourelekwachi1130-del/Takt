@@ -41,7 +41,7 @@ enum TaktWidgetSyncService {
         lastFingerprint: PushFingerprint?,
         lastPushAt: Date,
         now: Date,
-        safetyInterval: TimeInterval = safetyRepushInterval
+        safetyInterval: TimeInterval = 20
     ) -> Bool {
         guard let lastFingerprint else { return true }
         if fingerprint != lastFingerprint { return true }

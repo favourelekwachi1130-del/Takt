@@ -29,13 +29,13 @@ final class TaktMeetingAssistant: ObservableObject {
         store: TaktMeetingStore,
         transcriber: any TaktSpeechTranscribing = TaktSpeechTranscriber(),
         interpreter: any TaktMeetingInterpreting = TaktRootedMeetingInterpreter(),
-        microphoneGate: TaktMicrophoneGate = TaktMicrophoneGate(),
+        microphoneGate: TaktMicrophoneGate? = nil,
         now: @escaping () -> Date = Date.init
     ) {
         self.store = store
         self.transcriber = transcriber
         self.interpreter = interpreter
-        self.microphoneGate = microphoneGate
+        self.microphoneGate = microphoneGate ?? TaktMicrophoneGate()
         self.now = now
     }
 
