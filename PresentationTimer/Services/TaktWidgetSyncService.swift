@@ -188,7 +188,7 @@ private final class TaktLiveActivityController {
         // Stale well past segment end so the system doesn’t clip updates; we push fresh state frequently.
         let stale = max(
             snapshot.segmentEndDate.addingTimeInterval(120),
-            Date().addingTimeInterval(8 * 3600)
+            snapshot.updatedAt.addingTimeInterval(8 * 3600)
         )
         let content = ActivityContent(state: state, staleDate: stale)
 

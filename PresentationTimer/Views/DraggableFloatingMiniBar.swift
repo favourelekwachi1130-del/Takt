@@ -97,7 +97,7 @@ struct DraggableFloatingMiniBar: View {
 
     private var accessibilityLabel: String {
         if isCompleted { return "Talk finished. Open to review." }
-        return "Live timer. Drag along the top or bottom; it stays above the tab bar. Tap to open full screen."
+        return "Live timer, \(remainingLabel) left. Drag along the top or bottom; it stays above the tab bar. Tap to open full screen."
     }
 
     private func layoutMetrics(width w: CGFloat, height h: CGFloat, safe: EdgeInsets) -> MiniBarBandMetrics {

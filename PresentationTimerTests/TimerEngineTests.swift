@@ -137,4 +137,43 @@ final class TimerEngineTests: XCTestCase {
         XCTAssertEqual(engine.completedSegmentActualElapsed[0], 10, accuracy: 0.05)
         XCTAssertEqual(engine.currentSegmentIndex, 1)
     }
+
+    func testSkipRecordsActualAndAdvances() {
+        let clock = Date(timeIntervalSince1970: 5_000)
+        var now = clock
+        let engine = TimerEngine(nowProvider: { now })
+        engine.loadPreset(
+            Preset(
+                name: "T",
+                segments: [
+                    Segment(title: "A", durationSeconds: 10),
+                    Segment(title: "B", durationSeconds: 20)
+                ]
+            )
+        )
+        engine.start()
+        now = clock.addingTimeInterval(4)
+        let cues = engine.skipToNextSegment(at: now)
+        XCTAssertTrue(cues.contains(.segmentEnd(segmentIndex: 0)))
+        XCTAssertEqual(engine.currentSegmentIndex, 1)
+        XCTAssertEqual(engine.completedSegmentActualElapsed, [4])
+        XCTAssertEqual(engine.elapsedInCurrentSegment, 0, accuracy: 0.001)
+        XCTAssertEqual(engine.recordedTiming?.remainingInSegment ?? -1, 20, accuracy: 0.001)
+        XCTAssertEqual(engine.runState, .running)
+    }
+
+    func testSkipOnLastSegmentCompletesAndFreezesTime() {
+        let clock = Date(timeIntervalSince1970: 6_000)
+        var now = clock
+        let engine = TimerEngine(nowProvider: { now })
+        engine.loadPreset(Preset(name: "T", segments: [Segment(title: "Only", durationSeconds: 30)]))
+        engine.start()
+        now = clock.addingTimeInterval(7)
+        let cues = engine.skipToNextSegment(at: now)
+        XCTAssertTrue(cues.contains(.sessionComplete))
+        XCTAssertEqual(engine.runState, .completed)
+        XCTAssertEqual(engine.completedSegmentActualElapsed.first ?? -1, 7, accuracy: 0.001)
+        now = clock.addingTimeInterval(40)
+        XCTAssertEqual(engine.sessionWallElapsed() ?? -1, 7, accuracy: 0.001)
+    }
 }

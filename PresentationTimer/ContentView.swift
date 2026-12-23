@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 
 struct ContentView: View {
     /// Plain reference (not `@EnvironmentObject`): the engine publishes on every segment
@@ -177,12 +178,14 @@ struct ContentView: View {
         timerEngine.loadPreset(preset)
         activeRunPreset = preset
         presentedRunSession = preset
+        UIApplication.shared.isIdleTimerDisabled = true
     }
 
     private func endRun() {
         timerEngine.stop(resetToIdle: true)
         activeRunPreset = nil
         presentedRunSession = nil
+        UIApplication.shared.isIdleTimerDisabled = false
         TaktWidgetSyncService.endSessionVisuals()
     }
 }

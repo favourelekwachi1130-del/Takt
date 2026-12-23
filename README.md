@@ -7,6 +7,10 @@ cues per segment so you always know whether you are on pace — without watching
 ## Features
 
 - **Segment presets** — ordered segments with titles, durations, and one-line speaker notes.
+- **One recorded clock** — every countdown, widget, notification, and recap reads the same
+  timing sample. The screen stays awake while a talk is running.
+- **Live controls** — pause, resume, next segment (records the time actually spent), and a
+  confirmed end so a talk is not discarded by accident.
 - **Pacing cues** — two configurable cues per segment (fraction of segment length, set in
   Settings), with haptics, optional sounds, and background notifications.
 - **Live Activity, Dynamic Island, and Home Screen widgets** — the running timer stays
@@ -44,15 +48,11 @@ planned Core ML / Neural Engine engine conforms to the same protocols and swaps 
 one call site. `Preset(pitchDeck:)` turns a deck into a runnable preset with each slide's
 hook as the live speaker note.
 
-**Vocal coach:** on-device speech recognition listens while you rehearse; a coverage
-tracker decides if you are on point; a sparse policy interrupts like a coach (grace,
-cooldown, wrap-up); the timer is always in the loop. Audio never leaves the phone.
-
-**On-device RAG:** a dedicated `TaktRAGStore` indexes the deck (title, hook, talking
-points, one transcript slot per slide). Retrieval is budgeted (`topK` ≤ 16) and is
-*never* called from the 1 Hz timer beat — only when the coach actually speaks. The
-shipping embedder is hashed lexical vectors; a Neural Engine embedder swaps in behind
-`TaktRAGEmbedder`.
+**Rehearsal seams (not yet on the live screen):** vocal coach and on-device RAG exist as
+domain and service types. They are not started by a talk today. Shipping them means
+wiring the run screen only after continuous on-device listening, mic permission, and
+coverage against real slide content are in place. Until then the product surface is the
+timer.
 
 ## Build & test
 

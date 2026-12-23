@@ -19,7 +19,7 @@ struct PresetListView: View {
                         VStack(alignment: .leading, spacing: 4) {
                             Text(preset.name)
                                 .font(.headline)
-                            Text("\(preset.segments.count) segments")
+                            Text("\(preset.segments.count) segments · \(TaktTimeDisplay.elapsedClock(preset.segments.reduce(0) { $0 + $1.durationSeconds }))")
                                 .font(.caption)
                                 .foregroundStyle(.secondary)
                         }

@@ -169,6 +169,45 @@ final class TimerEngine: ObservableObject {
         recordedTiming = makeTimingRecord(at: now)
     }
 
+    /// Ends the current segment now and records the time actually spent.
+    /// Uses the same clock as `tick`. Returns the cues a natural segment end would emit.
+    @discardableResult
+    func skipToNextSegment(at now: Date? = nil) -> [TimerCue] {
+        let sampledAt = now ?? nowProvider()
+        guard runState == .running || runState == .paused else { return [] }
+        if runState == .running {
+            consolidateElapsed(to: sampledAt)
+        }
+        guard segments.indices.contains(currentSegmentIndex) else { return [] }
+
+        var cues: [TimerCue] = []
+        let idx = currentSegmentIndex
+        if !firedEnd.contains(idx) {
+            firedEnd.insert(idx)
+            completedSegmentActualElapsed.append(elapsedInCurrentSegment)
+            cues.append(.segmentEnd(segmentIndex: idx))
+        }
+
+        let next = idx + 1
+        if next >= segments.count {
+            elapsedInCurrentSegment = currentSegmentDuration
+            lastTickDate = nil
+            sessionEndedAt = sampledAt
+            runState = .completed
+            cues.append(.sessionComplete)
+            recordedTiming = makeTimingRecord(at: sampledAt)
+            return cues
+        }
+
+        currentSegmentIndex = next
+        elapsedInCurrentSegment = 0
+        if runState == .running {
+            lastTickDate = sampledAt
+        }
+        recordedTiming = makeTimingRecord(at: sampledAt)
+        return cues
+    }
+
     /// Stops and optionally clears to idle (no preset).
     func stop(resetToIdle: Bool = false) {
         let now = nowProvider()

@@ -74,5 +74,14 @@ struct TaktAppShortcuts: AppShortcutsProvider {
             shortTitle: "Open Takt",
             systemImageName: "timer"
         )
+        AppShortcut(
+            intent: StartTaktTalkIntent(),
+            phrases: [
+                "Start a talk in \(.applicationName)",
+                "Start \(\.$preset) in \(.applicationName)"
+            ],
+            shortTitle: "Start talk",
+            systemImageName: "play.fill"
+        )
     }
 }

@@ -24,6 +24,7 @@ struct RunSessionView: View {
 
     @State private var prelaunch: Prelaunch = .live
     @State private var launchTask: Task<Void, Never>?
+    @State private var confirmEndTalk = false
 
     private enum Prelaunch: Equatable {
         case countdown(Int)
@@ -64,12 +65,20 @@ struct RunSessionView: View {
                 }
                 ToolbarItem(placement: .topBarTrailing) {
                     Button("End talk", role: .destructive) {
-                        Task { notifications.cancelAll() }
-                        launchTask?.cancel()
-                        onEnd()
+                        confirmEndTalk = true
                     }
                 }
             }
+        }
+        .confirmationDialog("End this talk?", isPresented: $confirmEndTalk, titleVisibility: .visible) {
+            Button("End talk", role: .destructive) {
+                Task { notifications.cancelAll() }
+                launchTask?.cancel()
+                onEnd()
+            }
+            Button("Keep going", role: .cancel) {}
+        } message: {
+            Text("The timer stops and this run is discarded unless you already finished and saved the recap.")
         }
         .sheet(isPresented: $showSessionSummary) {
             SessionSummaryView(
@@ -89,7 +98,6 @@ struct RunSessionView: View {
         }
         .onAppear {
             CrashReporting.breadcrumb("run_session_appear")
-            refreshClock()
             switch timerEngine.runState {
             case .running, .paused:
                 prelaunch = .live
@@ -106,6 +114,7 @@ struct RunSessionView: View {
                     beginRunningSession()
                 }
             }
+            refreshClock()
         }
         // Do not cancel `launchTask` here — this also runs when minimizing (fullScreenCover dismisses).
         // Cancelling would abort countdown / never call `start()`. Cancel only from "End talk".
@@ -212,6 +221,11 @@ struct RunSessionView: View {
                     .font(.title2.weight(.bold))
                     .multilineTextAlignment(.center)
                     .foregroundStyle(.primary)
+                    .minimumScaleFactor(0.7)
+
+                Text("Planned \(plannedSegmentLabel)")
+                    .font(.caption.weight(.medium).monospacedDigit())
+                    .foregroundStyle(TaktTheme.secondaryLabel(for: colorScheme))
 
                 if let next = nextSegmentTitle {
                     Text("Next: \(next)")
@@ -248,6 +262,8 @@ struct RunSessionView: View {
                     Text(timeRemainingLabel)
                         .font(.system(size: 46, weight: .semibold, design: .rounded))
                         .monospacedDigit()
+                        .minimumScaleFactor(0.5)
+                        .lineLimit(1)
                     Text(segmentProgressLabel)
                         .font(.subheadline.weight(.medium))
                         .foregroundStyle(TaktTheme.secondaryLabel(for: colorScheme))
@@ -257,6 +273,9 @@ struct RunSessionView: View {
                 }
             }
             .padding(.vertical, 8)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(timerAccessibilityLabel)
+            .accessibilityAddTraits(.updatesFrequently)
 
             Text(audioOutputLabel)
                 .font(.caption2.weight(.medium))
@@ -266,6 +285,7 @@ struct RunSessionView: View {
                 if timerEngine.runState == .running {
                     Button {
                         timerEngine.pause()
+                        refreshClock()
                         Task { notifications.cancelAll() }
                     } label: {
                         Label("Pause", systemImage: "pause.fill")
@@ -276,6 +296,7 @@ struct RunSessionView: View {
                 } else if timerEngine.runState == .paused {
                     Button {
                         timerEngine.resume()
+                        refreshClock()
                         Task { await notifications.reschedule(engine: timerEngine) }
                     } label: {
                         Label("Resume", systemImage: "play.fill")
@@ -285,6 +306,20 @@ struct RunSessionView: View {
                     }
                     .buttonStyle(TaktTimerControlStyle(filled: true, fillColor: ringColor))
                     .shadow(color: Color.black.opacity(colorScheme == .dark ? 0.32 : 0.12), radius: 10, y: 5)
+                }
+
+                if timerEngine.runState == .running || timerEngine.runState == .paused {
+                    Button {
+                        let cues = timerEngine.skipToNextSegment()
+                        refreshClock()
+                        handle(cues: cues)
+                    } label: {
+                        Label(skipButtonTitle, systemImage: "forward.end.fill")
+                            .frame(maxWidth: .infinity)
+                            .padding(.vertical, 12)
+                    }
+                    .buttonStyle(TaktTimerControlStyle(filled: false))
+                    .accessibilityHint("Records the time spent on this segment and moves on.")
                 }
             }
         }
@@ -395,8 +430,29 @@ struct RunSessionView: View {
 
     private var nextSegmentTitle: String? {
         let next = timerEngine.currentSegmentIndex + 1
-        guard preset.segments.indices.contains(next) else { return nil }
-        return preset.segments[next].title
+        guard timerEngine.segments.indices.contains(next) else { return nil }
+        return timerEngine.segments[next].title
+    }
+
+    private var plannedSegmentLabel: String {
+        TaktTimeDisplay.elapsedClock(timerEngine.currentSegmentDuration)
+    }
+
+    private var skipButtonTitle: String {
+        let last = timerEngine.currentSegmentIndex >= max(timerEngine.segments.count - 1, 0)
+        return last ? "Finish talk" : "Next segment"
+    }
+
+    private var timerAccessibilityLabel: String {
+        let state: String = {
+            switch timerEngine.runState {
+            case .running: return "Running"
+            case .paused: return "Paused"
+            case .completed: return "Complete"
+            case .idle: return "Ready"
+            }
+        }()
+        return "\(state). \(currentTitle). \(timeRemainingLabel) left in this segment. Talk \(talkRemainingLabel) left. \(segmentProgressLabel)."
     }
 
     /// Reads `secondBeat` so the ring and digits refresh on the same 1 Hz sample.
