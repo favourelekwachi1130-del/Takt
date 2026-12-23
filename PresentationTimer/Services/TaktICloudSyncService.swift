@@ -8,11 +8,22 @@ enum TaktICloudPresetsSync {
     private static let recordName = "singleton"
     private static let payloadField = "payload"
 
-    private static var database: CKDatabase {
-        CKContainer(identifier: containerIdentifier).privateCloudDatabase
+    /// Personal-team Debug builds omit iCloud and App Groups. Constructing `CKContainer`
+    /// without the iCloud entitlement raises an uncaught CloudKit exception, so CloudKit
+    /// stays off unless this process can open the shared App Group container.
+    static var isSignedForCloudKit: Bool {
+        FileManager.default.containerURL(
+            forSecurityApplicationGroupIdentifier: TaktAppGroup.identifier
+        ) != nil
+    }
+
+    private static var database: CKDatabase? {
+        guard isSignedForCloudKit else { return nil }
+        return CKContainer(identifier: containerIdentifier).privateCloudDatabase
     }
 
     static func accountStatus() async -> CKAccountStatus {
+        guard isSignedForCloudKit else { return .couldNotDetermine }
         let container = CKContainer(identifier: containerIdentifier)
         do {
             return try await container.accountStatus()
@@ -22,11 +33,13 @@ enum TaktICloudPresetsSync {
     }
 
     static func isAvailableForSync() async -> Bool {
-        await accountStatus() == .available
+        guard isSignedForCloudKit else { return false }
+        return await accountStatus() == .available
     }
 
     /// Short string for Settings (e.g. “On”, “Not signed in”).
     static func iCloudStatusLabel() async -> String {
+        guard isSignedForCloudKit else { return "Unavailable" }
         switch await accountStatus() {
         case .available:
             return "On"
@@ -45,6 +58,7 @@ enum TaktICloudPresetsSync {
 
     /// Fetches remote presets payload, or `nil` if nothing is in iCloud yet.
     static func fetchPresetsPayload() async throws -> (data: Data, modified: Date)? {
+        guard let database else { return nil }
         let id = CKRecord.ID(recordName: recordName)
         do {
             let record = try await database.record(for: id)
@@ -64,6 +78,7 @@ enum TaktICloudPresetsSync {
 
     /// Writes or overwrites the presets blob in the private database.
     static func savePresetsPayload(_ data: Data) async throws {
+        guard let database else { return }
         let id = CKRecord.ID(recordName: recordName)
         let record: CKRecord
         do {
