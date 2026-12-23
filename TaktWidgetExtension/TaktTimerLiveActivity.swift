@@ -1,4 +1,5 @@
 import ActivityKit
+import AppIntents
 import SwiftUI
 import WidgetKit
 
@@ -44,15 +45,13 @@ struct TaktTimerLiveActivityWidget: Widget {
                 }
                 DynamicIslandExpandedRegion(.bottom) {
                     VStack(alignment: .leading, spacing: 8) {
-                        HStack(alignment: .firstTextBaseline, spacing: 8) {
+                        HStack(alignment: .center, spacing: 8) {
                             Text(context.state.segmentTitle)
                                 .font(.subheadline.weight(.semibold))
                                 .foregroundStyle(.white)
                                 .lineLimit(1)
                             Spacer(minLength: 8)
-                            Text(context.state.isPaused ? "Paused" : "This segment")
-                                .font(.caption2.weight(.medium))
-                                .foregroundStyle(.white.opacity(0.55))
+                            TaktIslandPauseButton(isPaused: context.state.isPaused)
                         }
                         TaktIslandProgressBar(state: context.state)
                     }
@@ -105,6 +104,39 @@ private func talkTimerText(_ state: TaktTimerAttributes.ContentState) -> some Vi
 
 private func taktFormatTime(_ sec: Int) -> String {
     TaktTimeDisplay.clock(seconds: sec)
+}
+
+private struct TaktIslandPauseButton: View {
+    let isPaused: Bool
+    var fillsWidth = false
+
+    var body: some View {
+        Group {
+            if isPaused {
+                Button(intent: TaktResumeTalkIntent()) {
+                    label(title: "Resume", systemImage: "play.fill")
+                }
+            } else {
+                Button(intent: TaktPauseTalkIntent()) {
+                    label(title: "Pause", systemImage: "pause.fill")
+                }
+            }
+        }
+        .buttonStyle(.plain)
+    }
+
+    private func label(title: String, systemImage: String) -> some View {
+        Label(title, systemImage: systemImage)
+            .font(.caption.weight(.semibold))
+            .foregroundStyle(.white)
+            .padding(.horizontal, 12)
+            .padding(.vertical, 7)
+            .frame(maxWidth: fillsWidth ? .infinity : nil)
+            .background(
+                Capsule(style: .continuous)
+                    .fill(isPaused ? Color.orange.opacity(0.9) : taktIslandAccent)
+            )
+    }
 }
 
 private struct TaktIslandProgressBar: View {
@@ -184,6 +216,7 @@ private struct TaktLiveActivityLockView: View {
                     .font(.caption.weight(.semibold).monospacedDigit())
                     .foregroundStyle(.white.opacity(0.8))
             }
+            TaktIslandPauseButton(isPaused: state.isPaused, fillsWidth: true)
         }
         .padding(.horizontal, 16)
         .padding(.vertical, 14)

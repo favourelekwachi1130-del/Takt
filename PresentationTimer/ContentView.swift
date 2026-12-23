@@ -126,9 +126,16 @@ struct ContentView: View {
             )
         }
         .onAppear {
+            TaktLiveSessionCommand.startObserving()
             if launchSplashDismissed {
                 runPostSplashForegroundWork()
             }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: TaktLiveSessionCommand.pauseNotification)) { _ in
+            applyLiveSessionPause()
+        }
+        .onReceive(NotificationCenter.default.publisher(for: TaktLiveSessionCommand.resumeNotification)) { _ in
+            applyLiveSessionResume()
         }
         .onChange(of: launchSplashDismissed) { _, dismissed in
             guard dismissed else { return }
@@ -201,6 +208,24 @@ struct ContentView: View {
         activeRunPreset = preset
         presentedRunSession = preset
         UIApplication.shared.isIdleTimerDisabled = true
+    }
+
+    private func applyLiveSessionPause() {
+        guard activeRunPreset != nil else { return }
+        timerEngine.pause()
+        NotificationCueScheduler().cancelAll()
+        if let preset = activeRunPreset {
+            TaktWidgetSyncService.syncSession(engine: timerEngine, preset: preset, sessionActive: true)
+        }
+    }
+
+    private func applyLiveSessionResume() {
+        guard activeRunPreset != nil else { return }
+        timerEngine.resume()
+        Task { await NotificationCueScheduler().reschedule(engine: timerEngine) }
+        if let preset = activeRunPreset {
+            TaktWidgetSyncService.syncSession(engine: timerEngine, preset: preset, sessionActive: true)
+        }
     }
 
     private func endRun() {

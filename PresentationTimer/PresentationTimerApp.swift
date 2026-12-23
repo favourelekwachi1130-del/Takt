@@ -28,6 +28,7 @@ struct PresentationTimerApp: App {
             gate?.release(.coach)
         }
         _rehearsalCoach = StateObject(wrappedValue: coach)
+        TaktLiveSessionCommand.startObserving()
     }
 
     var body: some Scene {
