@@ -54,6 +54,12 @@ Dependencies point DOWN only. Domain never imports SwiftUI or talks to the syste
    loudly* (`onDeviceRecognitionUnsupported`) when it doesn't — server fallback is an
    explicit constructor opt-out, never a silent default. An unreleased pitch is
    confidential; a coach that uploads it is a liability, not a feature.
+7. **One recorded timing sample.** `TimerEngine.recordTiming` / `tick` freezes a
+   `TaktTimingRecord` (sampled-at, remaining, end dates, display seconds, actuals).
+   The live clock, mini bar, widgets, Live Activity, notifications, coach, and recap
+   read that record. Countdown faces use ceiling seconds; planned/elapsed/recap faces
+   use nearest seconds. No path formats time with its own `Int(...)` truncation or a
+   second `Date()`.
 
 ## The pitch agent seam (neural engine ready)
 

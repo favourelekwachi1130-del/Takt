@@ -77,7 +77,7 @@ private struct PresetGanttChartBlock: View {
         var start: TimeInterval = 0
         var out: [(String, TimeInterval, TimeInterval)] = []
         for (idx, seg) in preset.segments.enumerated() {
-            let d = max(1, seg.durationSeconds.rounded())
+            let d = max(1, seg.durationSeconds)
             let t = seg.title.trimmingCharacters(in: .whitespacesAndNewlines)
             let title = t.isEmpty ? "Slide \(idx + 1)" : t
             out.append((title, start, d))
@@ -212,14 +212,11 @@ private struct PresetGanttChartBlock: View {
     }
 
     private func formatDuration(_ s: TimeInterval) -> String {
-        let sec = Int(s.rounded())
-        let m = sec / 60
-        let r = sec % 60
-        return String(format: "%d:%02d", m, r)
+        TaktTimeDisplay.elapsedClock(s)
     }
 
     private func formatAxisTime(_ sec: TimeInterval) -> String {
-        let s = Int(sec.rounded())
+        let s = TaktTimeDisplay.elapsedSeconds(sec)
         let m = s / 60
         let r = s % 60
         if m >= 60 {

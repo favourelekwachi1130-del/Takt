@@ -133,7 +133,7 @@ struct ContentView: View {
             switch phase {
             case .active:
                 if presentedRunSession == nil {
-                    _ = timerEngine.tick(now: Date())
+                    _ = timerEngine.recordTiming()
                 }
                 TaktWidgetSyncService.syncSession(engine: timerEngine, preset: p, sessionActive: true)
             case .inactive, .background:
@@ -223,7 +223,7 @@ private struct MiniTimerOverlay: View {
 
     private var remainingLabel: String {
         _ = secondBeat
-        return TaktTimeDisplay.clock(timerEngine.remainingInSegment)
+        return timerEngine.recordedTiming?.segmentClock ?? TaktTimeDisplay.clock(timerEngine.remainingInSegment)
     }
 
     private var segmentLabel: String {

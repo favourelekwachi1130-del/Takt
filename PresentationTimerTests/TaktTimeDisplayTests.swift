@@ -65,6 +65,49 @@ final class TaktTimeDisplayTests: XCTestCase {
         XCTAssertEqual(engine.elapsedInCurrentSegment, 5, accuracy: 0.001)
         XCTAssertEqual(engine.remainingInSegment, 15, accuracy: 0.001)
     }
+
+    func testRecordedSampleIsTheOnlyClockFace() {
+        let clock = ManualClock(Date(timeIntervalSince1970: 3_000))
+        let engine = TimerEngine(nowProvider: { clock.now })
+        engine.loadPreset(
+            Preset(
+                name: "T",
+                segments: [
+                    Segment(title: "A", durationSeconds: 10),
+                    Segment(title: "B", durationSeconds: 20)
+                ]
+            )
+        )
+        engine.start()
+        clock.advance(4.2)
+        let record = engine.recordTiming(at: clock.now)
+        XCTAssertEqual(record.sampledAt, clock.now)
+        XCTAssertEqual(record.remainingInSegment, 5.8, accuracy: 0.001)
+        XCTAssertEqual(record.displaySegmentSeconds, 6)
+        XCTAssertEqual(record.segmentClock, "0:06")
+        XCTAssertEqual(record.displayTalkSeconds, 26)
+        XCTAssertEqual(record.segmentEndDate, clock.now.addingTimeInterval(5.8))
+        XCTAssertEqual(engine.recordedTiming, record)
+    }
+
+    func testCompletedSessionTimeDoesNotKeepGrowing() {
+        let clock = ManualClock(Date(timeIntervalSince1970: 4_000))
+        let engine = TimerEngine(nowProvider: { clock.now })
+        engine.loadPreset(Preset(name: "T", segments: [Segment(title: "A", durationSeconds: 5)]))
+        engine.start()
+        clock.advance(5)
+        _ = engine.tick(now: clock.now)
+        XCTAssertEqual(engine.runState, .completed)
+        let frozen = engine.sessionWallElapsed()
+        clock.advance(30)
+        XCTAssertEqual(engine.sessionWallElapsed(), frozen)
+    }
+
+    func testElapsedClockUsesNearestSecond() {
+        XCTAssertEqual(TaktTimeDisplay.elapsedClock(10.4), "0:10")
+        XCTAssertEqual(TaktTimeDisplay.elapsedClock(10.6), "0:11")
+        XCTAssertEqual(TaktTimeDisplay.deltaClock(-1.6), "-0:02")
+    }
 }
 
 private final class ManualClock {

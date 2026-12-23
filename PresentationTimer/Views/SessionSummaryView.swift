@@ -162,14 +162,12 @@ struct SessionSummaryView: View {
     }
 
     private func formatDuration(_ s: TimeInterval) -> String {
-        let m = Int(s) / 60
-        let r = Int(s) % 60
-        return String(format: "%d:%02d", m, r)
+        TaktTimeDisplay.elapsedClock(s)
     }
 
     private func deltaLabel(_ d: TimeInterval) -> String {
         let sign = d >= 0 ? "+" : "-"
-        let absSec = abs(Int(d.rounded()))
+        let absSec = TaktTimeDisplay.elapsedSeconds(abs(d))
         let m = absSec / 60
         let sec = absSec % 60
         if m > 0 {
@@ -225,7 +223,7 @@ private struct RecapShareCard: View {
                         Text(r.title)
                             .lineLimit(1)
                         Spacer()
-                        Text(String(format: "%d:%02d", Int(r.actualSeconds) / 60, Int(r.actualSeconds) % 60))
+                        Text(TaktTimeDisplay.elapsedClock(r.actualSeconds))
                             .font(.body.weight(.semibold).monospacedDigit())
                     }
                     .font(.caption)

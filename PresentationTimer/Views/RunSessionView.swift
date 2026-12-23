@@ -74,9 +74,9 @@ struct RunSessionView: View {
         .sheet(isPresented: $showSessionSummary) {
             SessionSummaryView(
                 presetName: preset.name,
-                segmentCount: preset.segments.count,
-                wallSeconds: timerEngine.sessionWallElapsed(),
-                plannedTotalSeconds: preset.segments.reduce(0) { $0 + $1.durationSeconds },
+                segmentCount: timerEngine.segments.count,
+                wallSeconds: timerEngine.recordedTiming?.sessionWallElapsed ?? timerEngine.sessionWallElapsed(),
+                plannedTotalSeconds: timerEngine.plannedTalkDuration,
                 rehearsalRows: TaktUserSettings.rehearsalModeEnabled ? summaryRehearsalRows : nil,
                 onDone: {
                     showSessionSummary = false
@@ -114,6 +114,7 @@ struct RunSessionView: View {
                 refreshClock()
                 Task { await notifications.reschedule(engine: timerEngine) }
             } else if phase == .background {
+                _ = timerEngine.recordTiming()
                 Task { await notifications.reschedule(engine: timerEngine) }
             }
         }
@@ -371,9 +372,11 @@ struct RunSessionView: View {
                 .foregroundStyle(TaktTheme.secondaryLabel(for: colorScheme))
 
             Button {
+                _ = timerEngine.recordTiming()
                 summaryRehearsalRows = SessionRehearsalRow.build(
-                    segments: preset.segments,
-                    actuals: timerEngine.completedSegmentActualElapsed
+                    segments: timerEngine.segments,
+                    actuals: timerEngine.recordedTiming?.completedSegmentActualElapsed
+                        ?? timerEngine.completedSegmentActualElapsed
                 )
                 showSessionSummary = true
             } label: {
@@ -399,17 +402,17 @@ struct RunSessionView: View {
     /// Reads `secondBeat` so the ring and digits refresh on the same 1 Hz sample.
     private var segmentRingProgress: Double {
         _ = secondBeat
-        return timerEngine.progressInSegment
+        return timerEngine.recordedTiming?.progressInSegment ?? timerEngine.progressInSegment
     }
 
     private var timeRemainingLabel: String {
         _ = secondBeat
-        return TaktTimeDisplay.clock(timerEngine.remainingInSegment)
+        return timerEngine.recordedTiming?.segmentClock ?? TaktTimeDisplay.clock(timerEngine.remainingInSegment)
     }
 
     private var talkRemainingLabel: String {
         _ = secondBeat
-        return TaktTimeDisplay.clock(timerEngine.remainingInTalk)
+        return timerEngine.recordedTiming?.talkClock ?? TaktTimeDisplay.clock(timerEngine.remainingInTalk)
     }
 
     private func refreshClock(now: Date = .now) {

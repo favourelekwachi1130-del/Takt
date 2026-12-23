@@ -77,6 +77,8 @@ objects = {
 		A10000000000000000000065 /* TaktRAGTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000066 /* TaktRAGTests.swift */; };
 		A10000000000000000000067 /* TaktTimeDisplay.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000068 /* TaktTimeDisplay.swift */; };
 		A10000000000000000000069 /* TaktTimeDisplayTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000070 /* TaktTimeDisplayTests.swift */; };
+		A10000000000000000000071 /* TaktTimeDisplay.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000068 /* TaktTimeDisplay.swift */; };
+		A10000000000000000000072 /* TaktTimingRecord.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000073 /* TaktTimingRecord.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -126,6 +128,7 @@ objects = {
 		B10000000000000000000066 /* TaktRAGTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TaktRAGTests.swift; sourceTree = "<group>"; };
 		B10000000000000000000068 /* TaktTimeDisplay.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TaktTimeDisplay.swift; sourceTree = "<group>"; };
 		B10000000000000000000070 /* TaktTimeDisplayTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TaktTimeDisplayTests.swift; sourceTree = "<group>"; };
+		B10000000000000000000073 /* TaktTimingRecord.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TaktTimingRecord.swift; sourceTree = "<group>"; };
 		B10000000000000000000012 /* SessionStats.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SessionStats.swift; sourceTree = "<group>"; };
 		B10000000000000000000013 /* MiniTimerBar.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MiniTimerBar.swift; sourceTree = "<group>"; };
 		B10000000000000000000014 /* TaktHomeView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TaktHomeView.swift; sourceTree = "<group>"; };
@@ -247,7 +250,7 @@ objects = {
 				B10000000000000000000052 /* TaktCoach.swift */,
 				B10000000000000000000062 /* TaktTextTokens.swift */,
 				B10000000000000000000064 /* TaktRAG.swift */,
-				B10000000000000000000068 /* TaktTimeDisplay.swift */,
+				B10000000000000000000073 /* TaktTimingRecord.swift */,
 			);
 			path = Engine;
 			sourceTree = "<group>";
@@ -283,6 +286,7 @@ objects = {
 			children = (
 				B1000000000000000000001F /* TaktAppGroup.swift */,
 				B10000000000000000000020 /* TaktTimerActivityAttributes.swift */,
+				B10000000000000000000068 /* TaktTimeDisplay.swift */,
 			);
 			path = Shared;
 			sourceTree = "<group>";
@@ -526,6 +530,7 @@ objects = {
 				A10000000000000000000061 /* TaktTextTokens.swift in Sources */,
 				A10000000000000000000063 /* TaktRAG.swift in Sources */,
 				A10000000000000000000067 /* TaktTimeDisplay.swift in Sources */,
+				A10000000000000000000072 /* TaktTimingRecord.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -554,6 +559,7 @@ objects = {
 				A10000000000000000000024 /* TaktTimerLiveActivity.swift in Sources */,
 				A10000000000000000000025 /* TaktAppGroup.swift in Sources */,
 				A10000000000000000000026 /* TaktTimerActivityAttributes.swift in Sources */,
+				A10000000000000000000071 /* TaktTimeDisplay.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

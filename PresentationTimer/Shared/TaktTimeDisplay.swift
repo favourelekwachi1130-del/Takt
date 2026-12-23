@@ -27,4 +27,19 @@ enum TaktTimeDisplay {
         let elapsed = duration - max(0, remaining)
         return min(1, max(0, elapsed / duration))
     }
+
+    /// Nearest whole second for planned, elapsed, and recap values.
+    static func elapsedSeconds(_ elapsed: TimeInterval) -> Int {
+        max(0, Int(elapsed.rounded()))
+    }
+
+    static func elapsedClock(_ elapsed: TimeInterval) -> String {
+        clock(seconds: elapsedSeconds(elapsed))
+    }
+
+    /// Signed delta for rehearsal recap, using the same nearest-second rule.
+    static func deltaClock(_ delta: TimeInterval) -> String {
+        let sign = delta >= 0 ? "+" : "-"
+        return sign + elapsedClock(abs(delta))
+    }
 }

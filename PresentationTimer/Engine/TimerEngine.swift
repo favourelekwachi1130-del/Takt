@@ -39,6 +39,10 @@ final class TimerEngine: ObservableObject {
     private(set) var sessionStartedAt: Date?
     /// Wall time spent in each completed segment (same order as `segments` indices), for rehearsal recap.
     @Published private(set) var completedSegmentActualElapsed: [TimeInterval] = []
+    /// Last frozen timing sample. UI, widgets, notifications, coach, and recap read this.
+    private(set) var recordedTiming: TaktTimingRecord?
+    /// Instant the session completed or was stopped. Recap uses this so session time cannot grow after the talk ends.
+    private(set) var sessionEndedAt: Date?
 
     private var lastTickDate: Date?
     /// Per-segment flags so each cue fires once per segment.
@@ -89,10 +93,23 @@ final class TimerEngine: ObservableObject {
         TaktTimeDisplay.progress(remaining: remainingInTalk, duration: plannedTalkDuration)
     }
 
-    /// Elapsed wall-clock time since `start()` for the active session.
-    func sessionWallElapsed(at now: Date = .now) -> TimeInterval? {
+    /// Elapsed wall-clock time since `start()`. After completion, frozen at `sessionEndedAt`.
+    func sessionWallElapsed(at now: Date? = nil) -> TimeInterval? {
         guard let s = sessionStartedAt else { return nil }
-        return now.timeIntervalSince(s)
+        let end = sessionEndedAt ?? now ?? nowProvider()
+        return max(0, end.timeIntervalSince(s))
+    }
+
+    /// Ticks if running, then stores one sample. Call this before any path reads time.
+    @discardableResult
+    func recordTiming(at now: Date? = nil) -> TaktTimingRecord {
+        let sampledAt = now ?? nowProvider()
+        if runState == .running {
+            _ = tick(now: sampledAt)
+        }
+        let record = makeTimingRecord(at: sampledAt)
+        recordedTiming = record
+        return record
     }
 
     /// Loads segments and resets to idle (does not start). Cue positions come from Settings.
@@ -112,8 +129,10 @@ final class TimerEngine: ObservableObject {
         firedEnd = []
         lastTickDate = nil
         sessionStartedAt = nil
+        sessionEndedAt = nil
         completedSegmentActualElapsed = []
         runState = .idle
+        recordedTiming = makeTimingRecord(at: nowProvider())
     }
 
     /// Starts or restarts from the first segment.
@@ -125,29 +144,43 @@ final class TimerEngine: ObservableObject {
         firedSecondPacing = []
         firedEnd = []
         completedSegmentActualElapsed = []
-        lastTickDate = nowProvider()
-        sessionStartedAt = nowProvider()
+        let now = nowProvider()
+        lastTickDate = now
+        sessionStartedAt = now
+        sessionEndedAt = nil
         runState = .running
+        recordedTiming = makeTimingRecord(at: now)
     }
 
     func pause() {
         guard runState == .running else { return }
-        consolidateElapsed(to: nowProvider())
+        let now = nowProvider()
+        consolidateElapsed(to: now)
         lastTickDate = nil
         runState = .paused
+        recordedTiming = makeTimingRecord(at: now)
     }
 
     func resume() {
         guard runState == .paused, !segments.isEmpty else { return }
-        lastTickDate = nowProvider()
+        let now = nowProvider()
+        lastTickDate = now
         runState = .running
+        recordedTiming = makeTimingRecord(at: now)
     }
 
     /// Stops and optionally clears to idle (no preset).
     func stop(resetToIdle: Bool = false) {
+        let now = nowProvider()
+        if runState == .running {
+            consolidateElapsed(to: now)
+        }
         lastTickDate = nil
         if resetToIdle {
             sessionStartedAt = nil
+            sessionEndedAt = nil
+        } else if sessionStartedAt != nil, sessionEndedAt == nil {
+            sessionEndedAt = now
         }
         runState = resetToIdle || segments.isEmpty ? .idle : .completed
         if resetToIdle {
@@ -159,19 +192,25 @@ final class TimerEngine: ObservableObject {
             firedEnd = []
             completedSegmentActualElapsed = []
         }
+        recordedTiming = makeTimingRecord(at: now)
     }
 
     /// Call from a 1 Hz timer or on scene phase active; returns emitted cues in order.
     func tick(now: Date = .now) -> [TimerCue] {
-        guard runState == .running else { return [] }
+        guard runState == .running else {
+            recordedTiming = makeTimingRecord(at: now)
+            return []
+        }
         consolidateElapsed(to: now)
 
         var cues: [TimerCue] = []
 
         while runState == .running {
             guard let seg = currentSegment else {
+                sessionEndedAt = now
                 runState = .completed
                 cues.append(.sessionComplete)
+                recordedTiming = makeTimingRecord(at: now)
                 return cues
             }
 
@@ -204,8 +243,10 @@ final class TimerEngine: ObservableObject {
             if next >= segments.count {
                 elapsedInCurrentSegment = duration
                 lastTickDate = nil
+                sessionEndedAt = now
                 runState = .completed
                 cues.append(.sessionComplete)
+                recordedTiming = makeTimingRecord(at: now)
                 return cues
             }
 
@@ -216,7 +257,34 @@ final class TimerEngine: ObservableObject {
             lastTickDate = now
         }
 
+        recordedTiming = makeTimingRecord(at: now)
         return cues
+    }
+
+    private func makeTimingRecord(at sampledAt: Date) -> TaktTimingRecord {
+        let remainingSegment = remainingInSegment
+        let remainingTalk = remainingInTalk
+        let running = runState == .running
+        return TaktTimingRecord(
+            sampledAt: sampledAt,
+            runState: runState,
+            segmentIndex: currentSegmentIndex,
+            segmentCount: segments.count,
+            segmentTitle: currentSegment?.title ?? "",
+            segmentDuration: currentSegmentDuration,
+            elapsedInSegment: elapsedInCurrentSegment,
+            remainingInSegment: remainingSegment,
+            remainingInTalk: remainingTalk,
+            plannedTalkDuration: plannedTalkDuration,
+            sessionWallElapsed: sessionWallElapsed(at: sampledAt),
+            segmentEndDate: running ? sampledAt.addingTimeInterval(remainingSegment) : nil,
+            talkEndDate: running ? sampledAt.addingTimeInterval(remainingTalk) : nil,
+            displaySegmentSeconds: TaktTimeDisplay.countdownSeconds(remainingSegment),
+            displayTalkSeconds: TaktTimeDisplay.countdownSeconds(remainingTalk),
+            progressInSegment: progressInSegment,
+            progressInTalk: progressInTalk,
+            completedSegmentActualElapsed: completedSegmentActualElapsed
+        )
     }
 
     private func consolidateElapsed(to now: Date) {

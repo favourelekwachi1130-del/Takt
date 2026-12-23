@@ -49,9 +49,7 @@ private func islandTimerText(_ state: TaktTimerAttributes.ContentState) -> some 
 }
 
 private func taktFormatTime(_ sec: Int) -> String {
-    let m = sec / 60
-    let s = sec % 60
-    return String(format: "%d:%02d", m, s)
+    TaktTimeDisplay.clock(seconds: sec)
 }
 
 private struct TaktLiveActivityLockView: View {

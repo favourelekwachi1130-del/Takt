@@ -33,7 +33,7 @@ enum TaktPresetMermaid {
 
         var cumulative: TimeInterval = 0
         for (index, seg) in preset.segments.enumerated() {
-            let sec = max(1, Int(seg.durationSeconds.rounded()))
+            let sec = max(1, TaktTimeDisplay.elapsedSeconds(seg.durationSeconds))
             let label = escapeGanttTaskLabel(seg.title, fallback: "Slide \(index + 1)")
             let id = "s\(index)"
 

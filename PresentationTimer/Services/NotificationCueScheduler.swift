@@ -30,15 +30,16 @@ final class NotificationCueScheduler {
     func reschedule(engine: TimerEngine) async {
         cancelAll()
         guard TaktUserSettings.backgroundNotificationsEnabled else { return }
-        guard engine.runState == .running else { return }
+        let record = engine.recordTiming()
+        guard record.runState == .running else { return }
 
         let segments = engine.segments
-        guard !segments.isEmpty, segments.indices.contains(engine.currentSegmentIndex) else { return }
+        guard !segments.isEmpty, segments.indices.contains(record.segmentIndex) else { return }
 
-        let idx = engine.currentSegmentIndex
+        let idx = record.segmentIndex
         let seg = segments[idx]
-        let d = seg.durationSeconds
-        let elapsed = engine.elapsedInCurrentSegment
+        let d = record.segmentDuration
+        let elapsed = record.elapsedInSegment
 
         let f1 = engine.firstCueFraction * d
         let f2 = engine.secondCueFraction * d

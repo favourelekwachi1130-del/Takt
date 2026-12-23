@@ -131,7 +131,8 @@ final class TaktRehearsalCoach: ObservableObject {
             return
         }
 
-        let slideIndex = engine.currentSegmentIndex
+        let record = engine.recordTiming()
+        let slideIndex = record.segmentIndex
         if slideIndex != observedSegmentIndex {
             observedSegmentIndex = slideIndex
             elapsedAtLastIntervention = nil
@@ -143,8 +144,8 @@ final class TaktRehearsalCoach: ObservableObject {
         liveCoverage = coverage
 
         let input = TaktCoachInput(
-            segmentElapsed: engine.elapsedInCurrentSegment,
-            segmentDuration: engine.currentSegmentDuration,
+            segmentElapsed: record.elapsedInSegment,
+            segmentDuration: record.segmentDuration,
             coverage: coverage,
             elapsedAtLastIntervention: elapsedAtLastIntervention
         )
@@ -153,7 +154,7 @@ final class TaktRehearsalCoach: ObservableObject {
         announcer.announce(intervention)
         lastIntervention = intervention
         interventionCount += 1
-        elapsedAtLastIntervention = engine.elapsedInCurrentSegment
+        elapsedAtLastIntervention = record.elapsedInSegment
         // Retrieval is gated on an actual interruption — not the 1 Hz beat.
         lastRetrieval = rag.retrieve(
             TaktRAGQuery(

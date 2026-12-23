@@ -54,23 +54,19 @@ enum TaktWidgetSyncService {
             return
         }
 
-        // Catch up wall-clock elapsed whenever we publish state (foreground timer, background, or Island).
-        // Without this, `remainingSeconds` freezes while suspended and Dynamic Island drifts from the in-app timer.
-        if engine.runState == .running {
-            _ = engine.tick(now: Date())
-        }
-
-        let segTitle = engine.currentSegment?.title ?? preset.name
+        // One recorded sample for widgets, Live Activity, and the in-app clock.
+        let record = engine.recordTiming()
+        let segTitle = record.segmentTitle.isEmpty ? preset.name : record.segmentTitle
         let fingerprint = PushFingerprint(
             presetName: preset.name,
-            segmentIndex: engine.currentSegmentIndex,
-            segmentCount: max(engine.segments.count, 1),
+            segmentIndex: record.segmentIndex,
+            segmentCount: max(record.segmentCount, 1),
             segmentTitle: segTitle,
-            isPaused: engine.runState == .paused,
-            runState: engine.runState
+            isPaused: record.runState == .paused,
+            runState: record.runState
         )
 
-        let now = Date()
+        let now = record.sampledAt
         guard shouldPush(
             fingerprint: fingerprint,
             lastFingerprint: lastFingerprint,
@@ -82,18 +78,17 @@ enum TaktWidgetSyncService {
         lastFingerprint = fingerprint
         lastPushAt = now
 
-        let remaining = max(0, engine.remainingInSegment)
-        let remainingInt = TaktTimeDisplay.countdownSeconds(remaining)
         let snap = TaktTimerSnapshot(
-            updatedAt: now,
+            updatedAt: record.sampledAt,
             sessionActive: true,
             presetName: preset.name,
             segmentTitle: segTitle,
-            remainingSeconds: remainingInt,
-            segmentEndDate: now.addingTimeInterval(remaining),
-            segmentIndex: engine.currentSegmentIndex,
-            segmentCount: max(engine.segments.count, 1),
-            isPaused: engine.runState == .paused
+            remainingSeconds: record.displaySegmentSeconds,
+            segmentEndDate: record.segmentEndDate ?? record.sampledAt.addingTimeInterval(record.remainingInSegment),
+            segmentIndex: record.segmentIndex,
+            segmentCount: max(record.segmentCount, 1),
+            isPaused: record.runState == .paused,
+            talkRemainingSeconds: record.displayTalkSeconds
         )
         snap.save()
 
@@ -127,7 +122,8 @@ enum TaktWidgetSyncService {
             segmentEndDate: .now,
             segmentIndex: 0,
             segmentCount: 0,
-            isPaused: false
+            isPaused: false,
+            talkRemainingSeconds: 0
         )
         idle.save()
         WidgetCenter.shared.reloadTimelines(ofKind: widgetKind)
