@@ -36,8 +36,10 @@ cues per segment so you always know whether you are on pace — without watching
 ## Requirements
 
 - Xcode 16+ on macOS (project format uses iOS 17.0 deployment target, Swift 5).
-- An Apple Developer Team is only needed for device runs (Associated Domains, iCloud,
-  App Groups); Simulator builds run unsigned.
+- A free personal team can install Debug builds on a device. Debug signing omits
+  Associated Domains, iCloud, and App Groups, which personal teams cannot provision.
+  Release builds keep those capabilities and need a paid Apple Developer team.
+  Simulator builds run unsigned.
 
 ## Architecture
 
