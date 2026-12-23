@@ -67,11 +67,26 @@ final class TimerEngine: ObservableObject {
         max(0, currentSegmentDuration - elapsedInCurrentSegment)
     }
 
-    /// 0...1 progress within current segment (clamped to current duration).
+    /// Remaining time in the whole talk: this segment plus every later segment.
+    var remainingInTalk: TimeInterval {
+        guard !segments.isEmpty, currentSegmentIndex < segments.count else { return 0 }
+        let later = segments.suffix(from: currentSegmentIndex + 1).reduce(0) { $0 + $1.durationSeconds }
+        return remainingInSegment + later
+    }
+
+    /// Planned length of the loaded talk.
+    var plannedTalkDuration: TimeInterval {
+        segments.reduce(0) { $0 + $1.durationSeconds }
+    }
+
+    /// 0...1 progress within current segment, from the same remaining the countdown shows.
     var progressInSegment: Double {
-        let d = currentSegmentDuration
-        guard d > 0 else { return 1 }
-        return min(1, max(0, elapsedInCurrentSegment / d))
+        TaktTimeDisplay.progress(remaining: remainingInSegment, duration: currentSegmentDuration)
+    }
+
+    /// 0...1 progress through the whole talk.
+    var progressInTalk: Double {
+        TaktTimeDisplay.progress(remaining: remainingInTalk, duration: plannedTalkDuration)
     }
 
     /// Elapsed wall-clock time since `start()` for the active session.
@@ -196,7 +211,9 @@ final class TimerEngine: ObservableObject {
 
             currentSegmentIndex = next
             elapsedInCurrentSegment = overflow
-            lastTickDate = nowProvider()
+            // Keep the tick's clock. Resetting to `nowProvider()` mixed two clocks
+            // and made the next remaining sample jump.
+            lastTickDate = now
         }
 
         return cues

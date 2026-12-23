@@ -83,7 +83,7 @@ enum TaktWidgetSyncService {
         lastPushAt = now
 
         let remaining = max(0, engine.remainingInSegment)
-        let remainingInt = max(0, Int(remaining.rounded(.down)))
+        let remainingInt = TaktTimeDisplay.countdownSeconds(remaining)
         let snap = TaktTimerSnapshot(
             updatedAt: now,
             sessionActive: true,

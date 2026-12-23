@@ -89,6 +89,7 @@ struct RunSessionView: View {
         }
         .onAppear {
             CrashReporting.breadcrumb("run_session_appear")
+            refreshClock()
             switch timerEngine.runState {
             case .running, .paused:
                 prelaunch = .live
@@ -110,20 +111,14 @@ struct RunSessionView: View {
         // Cancelling would abort countdown / never call `start()`. Cancel only from "End talk".
         .onChange(of: scenePhase) { _, phase in
             if phase == .active {
-                let cues = timerEngine.tick(now: .now)
-                handle(cues: cues)
+                refreshClock()
                 Task { await notifications.reschedule(engine: timerEngine) }
             } else if phase == .background {
                 Task { await notifications.reschedule(engine: timerEngine) }
             }
         }
-        .onReceive(Timer.publish(every: 1, on: .main, in: .common).autoconnect()) { _ in
-            secondBeat &+= 1
-            let cues = timerEngine.tick(now: .now)
-            handle(cues: cues)
-            if !cues.isEmpty {
-                Task { await notifications.reschedule(engine: timerEngine) }
-            }
+        .onReceive(Timer.publish(every: 1, on: .main, in: .common).autoconnect()) { now in
+            refreshClock(now: now)
         }
         // Audio route changes are rare — observe instead of polling AVAudioSession every second.
         .onReceive(NotificationCenter.default.publisher(for: AVAudioSession.routeChangeNotification)) { _ in
@@ -193,6 +188,7 @@ struct RunSessionView: View {
 
     private func beginRunningSession() {
         timerEngine.start()
+        refreshClock()
         Task {
             guard TaktUserSettings.backgroundNotificationsEnabled else {
                 notifications.cancelAll()
@@ -239,7 +235,7 @@ struct RunSessionView: View {
                     .stroke(Color.white.opacity(colorScheme == .dark ? 0.08 : 0.12), lineWidth: 14)
                     .frame(width: 220, height: 220)
                 Circle()
-                    .trim(from: 0, to: timerEngine.progressInSegment)
+                    .trim(from: 0, to: segmentRingProgress)
                     .stroke(
                         ringColor,
                         style: StrokeStyle(lineWidth: 14, lineCap: .round)
@@ -253,6 +249,9 @@ struct RunSessionView: View {
                         .monospacedDigit()
                     Text(segmentProgressLabel)
                         .font(.subheadline.weight(.medium))
+                        .foregroundStyle(TaktTheme.secondaryLabel(for: colorScheme))
+                    Text("Talk \(talkRemainingLabel) left")
+                        .font(.caption.weight(.semibold).monospacedDigit())
                         .foregroundStyle(TaktTheme.secondaryLabel(for: colorScheme))
                 }
             }
@@ -397,11 +396,29 @@ struct RunSessionView: View {
         return preset.segments[next].title
     }
 
+    /// Reads `secondBeat` so the ring and digits refresh on the same 1 Hz sample.
+    private var segmentRingProgress: Double {
+        _ = secondBeat
+        return timerEngine.progressInSegment
+    }
+
     private var timeRemainingLabel: String {
-        let r = timerEngine.remainingInSegment
-        let m = Int(r) / 60
-        let s = Int(r) % 60
-        return String(format: "%d:%02d", m, s)
+        _ = secondBeat
+        return TaktTimeDisplay.clock(timerEngine.remainingInSegment)
+    }
+
+    private var talkRemainingLabel: String {
+        _ = secondBeat
+        return TaktTimeDisplay.clock(timerEngine.remainingInTalk)
+    }
+
+    private func refreshClock(now: Date = .now) {
+        secondBeat &+= 1
+        let cues = timerEngine.tick(now: now)
+        handle(cues: cues)
+        if !cues.isEmpty {
+            Task { await notifications.reschedule(engine: timerEngine) }
+        }
     }
 
     private var segmentProgressLabel: String {

@@ -212,9 +212,9 @@ private struct MiniTimerOverlay: View {
             extraBottomLift: extraBottomLift,
             onOpen: onOpen
         )
-        .onReceive(Timer.publish(every: 1, on: .main, in: .common).autoconnect()) { _ in
+        .onReceive(Timer.publish(every: 1, on: .main, in: .common).autoconnect()) { now in
             secondBeat &+= 1
-            _ = timerEngine.tick(now: Date())
+            _ = timerEngine.tick(now: now)
             sync()
         }
         .onChange(of: timerEngine.runState) { _, _ in sync() }
@@ -222,10 +222,8 @@ private struct MiniTimerOverlay: View {
     }
 
     private var remainingLabel: String {
-        let r = timerEngine.remainingInSegment
-        let m = Int(r) / 60
-        let s = Int(r) % 60
-        return String(format: "%d:%02d", m, s)
+        _ = secondBeat
+        return TaktTimeDisplay.clock(timerEngine.remainingInSegment)
     }
 
     private var segmentLabel: String {
