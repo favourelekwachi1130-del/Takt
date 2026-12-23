@@ -88,7 +88,9 @@ enum TaktWidgetSyncService {
             segmentIndex: record.segmentIndex,
             segmentCount: max(record.segmentCount, 1),
             isPaused: record.runState == .paused,
-            talkRemainingSeconds: record.displayTalkSeconds
+            talkRemainingSeconds: record.displayTalkSeconds,
+            talkEndDate: record.talkEndDate ?? record.sampledAt.addingTimeInterval(record.remainingInTalk),
+            segmentDurationSeconds: max(0, Int(record.segmentDuration.rounded()))
         )
         snap.save()
 

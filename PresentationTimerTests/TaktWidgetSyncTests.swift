@@ -92,4 +92,15 @@ final class TaktWidgetSyncTests: XCTestCase {
             )
         )
     }
+
+    func testLiveActivityStateDecodesLegacyPayloadWithoutTalkFields() throws {
+        let json = """
+        {"segmentTitle":"Intro","remainingSeconds":54,"segmentEndDate":0,"segmentIndex":0,"segmentCount":3,"isPaused":false}
+        """.data(using: .utf8)!
+        let state = try JSONDecoder().decode(TaktTimerAttributes.ContentState.self, from: json)
+        XCTAssertEqual(state.segmentTitle, "Intro")
+        XCTAssertEqual(state.talkRemainingSeconds, 54)
+        XCTAssertEqual(state.segmentDurationSeconds, 0)
+        XCTAssertEqual(state.talkEndDate, state.segmentEndDate)
+    }
 }

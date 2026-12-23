@@ -28,6 +28,10 @@ public struct TaktTimerSnapshot: Codable, Sendable, Hashable {
     public var isPaused: Bool
     /// Recorded talk-remaining seconds from the same sample as `remainingSeconds`.
     public var talkRemainingSeconds: Int
+    /// Wall-clock instant when the whole talk ends while running.
+    public var talkEndDate: Date
+    /// Planned length of the current segment, used for the Live Activity progress bar.
+    public var segmentDurationSeconds: Int
 
     public static let storageKey = "takt.timer.snapshot"
 
@@ -41,7 +45,9 @@ public struct TaktTimerSnapshot: Codable, Sendable, Hashable {
         segmentIndex: 0,
         segmentCount: 0,
         isPaused: false,
-        talkRemainingSeconds: 0
+        talkRemainingSeconds: 0,
+        talkEndDate: .now,
+        segmentDurationSeconds: 0
     )
 
     public init(
@@ -54,7 +60,9 @@ public struct TaktTimerSnapshot: Codable, Sendable, Hashable {
         segmentIndex: Int,
         segmentCount: Int,
         isPaused: Bool,
-        talkRemainingSeconds: Int = 0
+        talkRemainingSeconds: Int = 0,
+        talkEndDate: Date? = nil,
+        segmentDurationSeconds: Int = 0
     ) {
         self.updatedAt = updatedAt
         self.sessionActive = sessionActive
@@ -66,11 +74,13 @@ public struct TaktTimerSnapshot: Codable, Sendable, Hashable {
         self.segmentCount = segmentCount
         self.isPaused = isPaused
         self.talkRemainingSeconds = talkRemainingSeconds
+        self.talkEndDate = talkEndDate ?? updatedAt.addingTimeInterval(TimeInterval(talkRemainingSeconds))
+        self.segmentDurationSeconds = segmentDurationSeconds
     }
 
     enum CodingKeys: String, CodingKey {
         case updatedAt, sessionActive, presetName, segmentTitle, remainingSeconds, segmentEndDate
-        case segmentIndex, segmentCount, isPaused, talkRemainingSeconds
+        case segmentIndex, segmentCount, isPaused, talkRemainingSeconds, talkEndDate, segmentDurationSeconds
     }
 
     public init(from decoder: Decoder) throws {
@@ -84,11 +94,17 @@ public struct TaktTimerSnapshot: Codable, Sendable, Hashable {
         segmentCount = try c.decode(Int.self, forKey: .segmentCount)
         isPaused = try c.decode(Bool.self, forKey: .isPaused)
         talkRemainingSeconds = try c.decodeIfPresent(Int.self, forKey: .talkRemainingSeconds) ?? remainingSeconds
+        segmentDurationSeconds = try c.decodeIfPresent(Int.self, forKey: .segmentDurationSeconds) ?? 0
         if let end = try c.decodeIfPresent(Date.self, forKey: .segmentEndDate) {
             segmentEndDate = end
         } else {
             // Reconstruct from the recorded sample, never from a fresh wall clock.
             segmentEndDate = updatedAt.addingTimeInterval(TimeInterval(remainingSeconds))
+        }
+        if let end = try c.decodeIfPresent(Date.self, forKey: .talkEndDate) {
+            talkEndDate = end
+        } else {
+            talkEndDate = updatedAt.addingTimeInterval(TimeInterval(talkRemainingSeconds))
         }
     }
 
@@ -104,6 +120,8 @@ public struct TaktTimerSnapshot: Codable, Sendable, Hashable {
         try c.encode(segmentCount, forKey: .segmentCount)
         try c.encode(isPaused, forKey: .isPaused)
         try c.encode(talkRemainingSeconds, forKey: .talkRemainingSeconds)
+        try c.encode(talkEndDate, forKey: .talkEndDate)
+        try c.encode(segmentDurationSeconds, forKey: .segmentDurationSeconds)
     }
 
     public func save() {
@@ -144,6 +162,9 @@ public struct TaktTimerAttributes: ActivityAttributes {
         public var segmentIndex: Int
         public var segmentCount: Int
         public var isPaused: Bool
+        public var talkRemainingSeconds: Int
+        public var talkEndDate: Date
+        public var segmentDurationSeconds: Int
 
         public init(
             segmentTitle: String,
@@ -151,7 +172,10 @@ public struct TaktTimerAttributes: ActivityAttributes {
             segmentEndDate: Date,
             segmentIndex: Int,
             segmentCount: Int,
-            isPaused: Bool
+            isPaused: Bool,
+            talkRemainingSeconds: Int = 0,
+            talkEndDate: Date? = nil,
+            segmentDurationSeconds: Int = 0
         ) {
             self.segmentTitle = segmentTitle
             self.remainingSeconds = remainingSeconds
@@ -159,6 +183,40 @@ public struct TaktTimerAttributes: ActivityAttributes {
             self.segmentIndex = segmentIndex
             self.segmentCount = segmentCount
             self.isPaused = isPaused
+            self.talkRemainingSeconds = talkRemainingSeconds
+            self.talkEndDate = talkEndDate ?? segmentEndDate
+            self.segmentDurationSeconds = segmentDurationSeconds
+        }
+
+        enum CodingKeys: String, CodingKey {
+            case segmentTitle, remainingSeconds, segmentEndDate, segmentIndex, segmentCount, isPaused
+            case talkRemainingSeconds, talkEndDate, segmentDurationSeconds
+        }
+
+        public init(from decoder: Decoder) throws {
+            let c = try decoder.container(keyedBy: CodingKeys.self)
+            segmentTitle = try c.decode(String.self, forKey: .segmentTitle)
+            remainingSeconds = try c.decode(Int.self, forKey: .remainingSeconds)
+            segmentEndDate = try c.decode(Date.self, forKey: .segmentEndDate)
+            segmentIndex = try c.decode(Int.self, forKey: .segmentIndex)
+            segmentCount = try c.decode(Int.self, forKey: .segmentCount)
+            isPaused = try c.decode(Bool.self, forKey: .isPaused)
+            talkRemainingSeconds = try c.decodeIfPresent(Int.self, forKey: .talkRemainingSeconds) ?? remainingSeconds
+            talkEndDate = try c.decodeIfPresent(Date.self, forKey: .talkEndDate) ?? segmentEndDate
+            segmentDurationSeconds = try c.decodeIfPresent(Int.self, forKey: .segmentDurationSeconds) ?? 0
+        }
+
+        public func encode(to encoder: Encoder) throws {
+            var c = encoder.container(keyedBy: CodingKeys.self)
+            try c.encode(segmentTitle, forKey: .segmentTitle)
+            try c.encode(remainingSeconds, forKey: .remainingSeconds)
+            try c.encode(segmentEndDate, forKey: .segmentEndDate)
+            try c.encode(segmentIndex, forKey: .segmentIndex)
+            try c.encode(segmentCount, forKey: .segmentCount)
+            try c.encode(isPaused, forKey: .isPaused)
+            try c.encode(talkRemainingSeconds, forKey: .talkRemainingSeconds)
+            try c.encode(talkEndDate, forKey: .talkEndDate)
+            try c.encode(segmentDurationSeconds, forKey: .segmentDurationSeconds)
         }
     }
 
@@ -177,7 +235,10 @@ public extension TaktTimerSnapshot {
             segmentEndDate: segmentEndDate,
             segmentIndex: segmentIndex,
             segmentCount: segmentCount,
-            isPaused: isPaused
+            isPaused: isPaused,
+            talkRemainingSeconds: talkRemainingSeconds,
+            talkEndDate: talkEndDate,
+            segmentDurationSeconds: segmentDurationSeconds
         )
     }
 }
