@@ -3,27 +3,49 @@ import SwiftUI
 @main
 struct PresentationTimerApp: App {
     @StateObject private var presetStore = PresetStore()
-    @StateObject private var timerEngine = TimerEngine()
+    @StateObject private var timerEngine: TimerEngine
     @StateObject private var sessionStats = SessionStats()
     @StateObject private var meetingStore: TaktMeetingStore
     @StateObject private var meetingAssistant: TaktMeetingAssistant
+    @StateObject private var microphoneGate: TaktMicrophoneGate
+    @StateObject private var rehearsalCoach: TaktRehearsalCoach
     @State private var showLaunchSplash = true
 
     init() {
+        let engine = TimerEngine()
         let store = TaktMeetingStore()
+        let gate = TaktMicrophoneGate()
+        _timerEngine = StateObject(wrappedValue: engine)
         _meetingStore = StateObject(wrappedValue: store)
-        _meetingAssistant = StateObject(wrappedValue: TaktMeetingAssistant(store: store))
+        _microphoneGate = StateObject(wrappedValue: gate)
+        _meetingAssistant = StateObject(wrappedValue: TaktMeetingAssistant(store: store, microphoneGate: gate))
+        let coach = TaktRehearsalCoach(
+            engine: engine,
+            transcriber: TaktSpeechTranscriber(),
+            announcer: TaktCoachAnnouncer()
+        )
+        coach.onStopped = { [weak gate] in
+            gate?.release(.coach)
+        }
+        _rehearsalCoach = StateObject(wrappedValue: coach)
     }
 
     var body: some Scene {
         WindowGroup {
             ZStack {
-                ContentView(timerEngine: timerEngine, meetingAssistant: meetingAssistant)
+                ContentView(
+                    timerEngine: timerEngine,
+                    meetingAssistant: meetingAssistant,
+                    rehearsalCoach: rehearsalCoach,
+                    microphoneGate: microphoneGate
+                )
                     .environmentObject(presetStore)
                     .environmentObject(timerEngine)
                     .environmentObject(sessionStats)
                     .environmentObject(meetingStore)
                     .environmentObject(meetingAssistant)
+                    .environmentObject(microphoneGate)
+                    .environmentObject(rehearsalCoach)
                     .environment(\.taktLaunchSplashDismissed, !showLaunchSplash)
                     .onOpenURL { url in
                         Self.handleIncomingPresetURL(url, presetStore: presetStore)

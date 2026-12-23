@@ -39,6 +39,8 @@ final class TaktRehearsalCoach: ObservableObject {
     /// Cooldown clock, scoped to the current slide (reset on slide change).
     private var elapsedAtLastIntervention: TimeInterval?
     private var observedSegmentIndex: Int?
+    /// Called when coaching actually ends, including a completed talk while the session is minimized.
+    var onStopped: (() -> Void)?
 
     init(
         engine: TimerEngine,
@@ -60,7 +62,7 @@ final class TaktRehearsalCoach: ObservableObject {
     /// Begins listening and coaching for `deck` against the engine's active run.
     /// Safe to call again to restart with a fresh deck.
     func startCoaching(deck: TaktPitchDeck) {
-        stopCoaching()
+        stopCoaching(notify: false)
         tracker = TaktCoverageTracker(deck: deck)
         rag.reset()
         rag.upsert(contentsOf: TaktRAGCorpusBuilder.chunks(from: deck))
@@ -99,12 +101,20 @@ final class TaktRehearsalCoach: ObservableObject {
 
     /// Stops listening, silences the coach, and keeps the last coverage snapshot for recap.
     func stopCoaching() {
+        stopCoaching(notify: true)
+    }
+
+    private func stopCoaching(notify: Bool) {
+        let wasListening = isListening
         earsTask?.cancel()
         beatTask?.cancel()
         earsTask = nil
         beatTask = nil
         announcer.hush()
         isListening = false
+        if notify, wasListening {
+            onStopped?()
+        }
     }
 
     // MARK: - Ears

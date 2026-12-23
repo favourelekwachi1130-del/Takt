@@ -161,6 +161,168 @@ final class TaktMeetingMindTests: XCTestCase {
         ])
         XCTAssertFalse(assistant.isListening)
         XCTAssertFalse(transcriber.preferMagSafeListener)
+        XCTAssertNotNil(transcriber.recordedURL)
+        XCTAssertNotNil(finished?.consentGrantedAt)
+        XCTAssertNotNil(finished?.audioFileName)
+        let reloaded = TaktMeetingStore(directory: store.directory)
+        XCTAssertEqual(reloaded.meetings.first?.title, "Privacy review")
+    }
+
+    func testCasualWillIsNotADecision() {
+        let meeting = meeting(title: "Chat", lines: ["We will see how it goes.", "I will be around."])
+        let interpretation = TaktRootedMeetingInterpreter().interpret(meeting: meeting, knowledge: [])
+        XCTAssertTrue(interpretation.decisions.isEmpty)
+        XCTAssertTrue(interpretation.actions.isEmpty)
+    }
+
+    func testBlankTitlesStayUnique() {
+        let first = TaktMeetingTitle.resolved("", startedAt: Date(timeIntervalSince1970: 10))
+        let second = TaktMeetingTitle.resolved("  ", startedAt: Date(timeIntervalSince1970: 20))
+        XCTAssertNotEqual(first, second)
+        XCTAssertTrue(first.hasPrefix("Meeting "))
+    }
+
+    func testTurnsSplitOnALongPause() {
+        let start = Date(timeIntervalSince1970: 100)
+        let lines = [
+            TaktTranscriptLine(spokenAt: start, text: "Hello", isFinal: true),
+            TaktTranscriptLine(spokenAt: start.addingTimeInterval(1), text: "Still me", isFinal: true),
+            TaktTranscriptLine(spokenAt: start.addingTimeInterval(8), text: "Someone else", isFinal: true)
+        ]
+        let grouped = TaktTranscriptTurns.assign(lines)
+        XCTAssertEqual(grouped.map(\.turnIndex), [0, 0, 1])
+    }
+
+    func testDeleteRemovesMeetingKnowledgeAndAudio() throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        let store = TaktMeetingStore(directory: directory)
+        var recorded = meeting(title: "Launch review", lines: ["We decided to ship in March."])
+        recorded.audioFileName = store.makeAudioFileName(for: recorded.id)
+        let audioURL = store.audioFileURL(named: recorded.audioFileName!)
+        try Data("audio".utf8).write(to: audioURL)
+        let interpretation = TaktRootedMeetingInterpreter().interpret(meeting: recorded, knowledge: [])
+        recorded.interpretation = interpretation
+        store.upsert(recorded)
+        store.learn(from: recorded, interpretation: interpretation)
+        store.upsertKnowledge(TaktKnowledgeCard(
+            id: UUID(),
+            topic: "Person",
+            note: "Keep Alex",
+            meetingID: nil,
+            learnedAt: Date(),
+            hitCount: 1,
+            kind: .person,
+            userEntered: true
+        ))
+
+        store.deleteMeeting(id: recorded.id)
+
+        XCTAssertTrue(store.meetings.isEmpty)
+        XCTAssertEqual(store.knowledge.map(\.note), ["Keep Alex"])
+        XCTAssertFalse(FileManager.default.fileExists(atPath: audioURL.path))
+    }
+
+    func testInProgressMeetingSurvivesReload() {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        let store = TaktMeetingStore(directory: directory)
+        let assistant = TaktMeetingAssistant(
+            store: store,
+            transcriber: ScriptedMeetingTranscriber(chunks: [
+                TaktTranscriptChunk(text: "We decided to keep the tape.", isFinal: true)
+            ]),
+            now: { Date(timeIntervalSince1970: 1_800_000_100) }
+        )
+        assistant.startListening(title: "", source: .iPhoneMicrophone, consentGranted: true)
+        let unfinished = store.unfinishedMeetings
+        XCTAssertEqual(unfinished.count, 1)
+        XCTAssertNotNil(unfinished.first?.consentGrantedAt)
+        XCTAssertTrue(unfinished.first?.title.hasPrefix("Meeting ") == true)
+
+        let reloaded = TaktMeetingStore(directory: directory)
+        XCTAssertEqual(reloaded.unfinishedMeetings.count, 1)
+        let recovered = TaktMeetingAssistant(store: reloaded).interpretRecovered(reloaded.unfinishedMeetings[0])
+        XCTAssertNotNil(recovered.endedAt)
+        XCTAssertFalse(reloaded.unfinishedMeetings.contains(where: { $0.id == recovered.id }))
+    }
+
+    func testKnowledgeMergeKeepsDifferentKindsSeparate() {
+        let extract = TaktKnowledgeCard(
+            id: UUID(),
+            topic: "Launch review",
+            note: "Ship in March.",
+            meetingID: UUID(),
+            learnedAt: Date(timeIntervalSince1970: 10),
+            hitCount: 1,
+            kind: .meetingExtract
+        )
+        let standing = TaktKnowledgeCard(
+            id: UUID(),
+            topic: "Launch review",
+            note: "Ship in March.",
+            meetingID: nil,
+            learnedAt: Date(timeIntervalSince1970: 20),
+            hitCount: 1,
+            kind: .standingDecision,
+            userEntered: true
+        )
+
+        let merged = TaktKnowledgeLearner.merge(existing: [extract], learned: [standing])
+
+        XCTAssertEqual(merged.count, 2)
+        XCTAssertEqual(Set(merged.map(\.kind)), Set([.meetingExtract, .standingDecision]))
+    }
+
+    func testInterpreterRetrievesUserEnteredKnowledge() {
+        let person = TaktKnowledgeCard(
+            id: UUID(),
+            topic: "Alex Chen",
+            note: "Alex owns packaging for the MagSafe listener.",
+            meetingID: nil,
+            learnedAt: Date(timeIntervalSince1970: 1_700_000_000),
+            hitCount: 2,
+            kind: .person,
+            userEntered: true
+        )
+        let meeting = meeting(
+            title: "Packaging",
+            lines: ["Checking who owns packaging for the MagSafe listener."]
+        )
+
+        let interpretation = TaktRootedMeetingInterpreter().interpret(meeting: meeting, knowledge: [person])
+
+        XCTAssertEqual(interpretation.remembered.map(\.text), [person.note])
+        XCTAssertEqual(interpretation.remembered.first?.sourceLabel, "From your person")
+    }
+
+    func testDiscardRecoveredRemovesTheUnfinishedMeeting() {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        let store = TaktMeetingStore(directory: directory)
+        let assistant = TaktMeetingAssistant(
+            store: store,
+            transcriber: ScriptedMeetingTranscriber(chunks: []),
+            now: { Date(timeIntervalSince1970: 1_800_000_200) }
+        )
+        assistant.startListening(title: "Standup", source: .iPhoneMicrophone, consentGranted: true)
+        let unfinished = store.unfinishedMeetings[0]
+        assistant.discardRecovered(unfinished)
+        XCTAssertTrue(store.meetings.isEmpty)
+        XCTAssertTrue(store.unfinishedMeetings.isEmpty)
+    }
+
+    func testCoachDeckUsesTalkingPointsThenSpeakerNote() {
+        var preset = Preset(
+            name: "Talk",
+            segments: [
+                Segment(title: "Open", durationSeconds: 60, speakerNote: "Welcome", talkingPoints: ["State the problem"]),
+                Segment(title: "Close", durationSeconds: 30, speakerNote: "Ask for the round")
+            ]
+        )
+        let deck = TaktCoachDeckBuilder.deck(from: preset)
+        XCTAssertEqual(deck.slides[0].talkingPoints, ["State the problem"])
+        XCTAssertEqual(deck.slides[1].talkingPoints, ["Ask for the round"])
+        preset.segments[1].speakerNote = ""
+        let fallback = TaktCoachDeckBuilder.deck(from: preset)
+        XCTAssertEqual(fallback.slides[1].talkingPoints, ["Close"])
     }
 
     private func meeting(title: String, lines: [String]) -> TaktMeetingRecord {
@@ -186,13 +348,15 @@ final class TaktMeetingMindTests: XCTestCase {
 private final class ScriptedMeetingTranscriber: TaktSpeechTranscribing, @unchecked Sendable {
     let chunks: [TaktTranscriptChunk]
     var preferMagSafeListener = false
+    var recordedURL: URL?
 
     init(chunks: [TaktTranscriptChunk]) {
         self.chunks = chunks
     }
 
-    func transcriptStream(preferMagSafeListener: Bool) -> AsyncThrowingStream<TaktTranscriptChunk, Error> {
+    func transcriptStream(preferMagSafeListener: Bool, recordingURL: URL?) -> AsyncThrowingStream<TaktTranscriptChunk, Error> {
         self.preferMagSafeListener = preferMagSafeListener
+        recordedURL = recordingURL
         return AsyncThrowingStream { continuation in
             for chunk in chunks {
                 continuation.yield(chunk)

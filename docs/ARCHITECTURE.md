@@ -63,10 +63,13 @@ Dependencies point DOWN only. Domain never imports SwiftUI or talks to the syste
    use nearest seconds. No path formats time with its own `Int(...)` truncation or a
    second `Date()`.
 8. **Meeting capture is consented, on-device, and rooted.** Listening starts only after
-   an explicit consent toggle. Audio is transcribed on-device. The MagSafe source runs
-   only when the Takt listener is the current audio input; a missing accessory fails
-   closed. Interpretation may quote captured lines and retrieved knowledge cards; it
-   does not invent decisions. Learned cards stay in the on-device meeting store.
+   an explicit consent toggle, and that timestamp is stored on the meeting. Audio is
+   transcribed on-device and the same buffers are kept as a CAF file until the meeting
+   is deleted. Lines are written to the store as they finish so a crash can be recovered.
+   The MagSafe source runs only when the Takt listener is the current audio input; a
+   missing accessory fails closed. Interpretation may quote captured lines and retrieved
+   knowledge cards; it does not invent decisions or speaker names. The meeting listener
+   and the stage coach cannot hold the microphone at the same time.
 
 ## The pitch agent seam (neural engine ready)
 
@@ -167,8 +170,14 @@ TaktMeetingStore.knowledge  ◄──  TaktKnowledgeLearner
   `TaktRAGStore` hits against this user's cards.
 - **Learner** (`TaktKnowledgeLearner`): the same topic and note raise `hitCount`
   instead of duplicating the card.
-- **Store** (`TaktMeetingStore`): meetings and knowledge persist under Application
-  Support. Nothing is uploaded.
+- **Store** (`TaktMeetingStore`): meetings, profile knowledge, and audio persist under
+  Application Support. Nothing is uploaded. Unfinished meetings can be interpreted or
+  discarded. Delete removes the transcript, extracted cards, and the audio file.
+- **Coach on the live talk:** `RunSessionView` starts `TaktRehearsalCoach` against
+  `TaktCoachDeckBuilder.deck(from:)`. Talking points saved on the preset win; otherwise
+  the speaker note or title is the coverage target.
+- **Pitch brief:** Home and Plans compose a deck with `TaktPitchDeckComposer` and save
+  `Preset(pitchDeck:)`, including talking points.
 
 A later neural interpreter conforms to `TaktMeetingInterpreting` and must keep the
 same citation rule: every claim points at a transcript line or a stored card.
@@ -284,7 +293,8 @@ bg    → scenePhase .background → flushSaves() + notification reschedule + sy
   URL round-trips, pacing-plan invariants (exact sums, floors, determinism), sync
   fingerprint decisions, coach policy (grace/cooldown/behind/ahead), RAG (dedup,
   slide filter, topK cap, deterministic embeddings, rooted meeting interpretation,
-  knowledge merge, MagSafe name check, consented listen).
+  knowledge merge, MagSafe name check, consented listen, crash recovery, delete,
+  cue precision, unique blank titles, and coach-deck construction from a preset).
 - **Application:** exercised through domain tests + fingerprints; persistence coalescing
   is intentionally thin (logic is "cancel + reschedule + flush").
 - **Presentation:** previews per view; UI behavior verified on device.

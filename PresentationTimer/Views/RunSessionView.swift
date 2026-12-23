@@ -8,8 +8,14 @@ struct RunSessionView: View {
     var onRecordCompletion: () -> Void
 
     @EnvironmentObject private var timerEngine: TimerEngine
+    @EnvironmentObject private var rehearsalCoach: TaktRehearsalCoach
+    @EnvironmentObject private var microphoneGate: TaktMicrophoneGate
+    @EnvironmentObject private var meetingAssistant: TaktMeetingAssistant
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.colorScheme) private var colorScheme
+    @AppStorage(TaktUserSettings.coachEnabledKey) private var coachDefaultEnabled = false
+    @State private var coachEnabled = false
+    @State private var coachError: String?
 
     private let notifications = NotificationCueScheduler()
 
@@ -101,10 +107,15 @@ struct RunSessionView: View {
             switch timerEngine.runState {
             case .running, .paused:
                 prelaunch = .live
+                coachEnabled = rehearsalCoach.isListening
             case .completed:
                 // Session already finished — show recap UI only (Save & close). Never reload preset or restart countdown.
                 prelaunch = .live
+                rehearsalCoach.stopCoaching()
+                microphoneGate.release(.coach)
+                coachEnabled = false
             case .idle:
+                coachEnabled = coachDefaultEnabled
                 timerEngine.loadPreset(preset)
                 if countdownRitualEnabled {
                     prelaunch = .countdown(3)
@@ -136,7 +147,13 @@ struct RunSessionView: View {
         }
         // Widgets / Live Activity while this view is full-screen (mini-bar overlay covers
         // the minimized case). Fingerprint-gated: a no-op unless the session changed.
-        .onChange(of: timerEngine.runState) { _, _ in syncWidgets() }
+        .onChange(of: timerEngine.runState) { _, state in
+            syncWidgets()
+            if state == .completed {
+                rehearsalCoach.stopCoaching()
+                microphoneGate.release(.coach)
+            }
+        }
         .onChange(of: timerEngine.currentSegmentIndex) { _, _ in syncWidgets() }
     }
 
@@ -196,9 +213,27 @@ struct RunSessionView: View {
         }
     }
 
+    private func startCoachIfPossible() {
+        coachError = nil
+        if meetingAssistant.isListening {
+            coachEnabled = false
+            coachError = "Stop the meeting recording before turning on the vocal coach."
+            return
+        }
+        guard microphoneGate.acquire(.coach) else {
+            coachEnabled = false
+            coachError = "The microphone is already in use."
+            return
+        }
+        rehearsalCoach.startCoaching(deck: TaktCoachDeckBuilder.deck(from: preset))
+    }
+
     private func beginRunningSession() {
         timerEngine.start()
         refreshClock()
+        if coachEnabled {
+            startCoachIfPossible()
+        }
         Task {
             guard TaktUserSettings.backgroundNotificationsEnabled else {
                 notifications.cancelAll()
@@ -240,6 +275,36 @@ struct RunSessionView: View {
                         .foregroundStyle(TaktTheme.secondaryLabel(for: colorScheme))
                         .multilineTextAlignment(.center)
                         .padding(.horizontal, 8)
+                }
+
+                Toggle("Vocal coach", isOn: $coachEnabled)
+                    .tint(TaktTheme.accent)
+                    .onChange(of: coachEnabled) { _, enabled in
+                        if enabled {
+                            startCoachIfPossible()
+                        } else {
+                            rehearsalCoach.stopCoaching()
+                            microphoneGate.release(.coach)
+                        }
+                    }
+                if let coverage = rehearsalCoach.liveCoverage {
+                    Text("Covered \(Int((coverage.coveredFraction * 100).rounded()))% of this slide")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+                if let intervention = rehearsalCoach.lastIntervention {
+                    Text(TaktCoachPhrases.phrase(for: intervention))
+                        .font(.footnote.weight(.semibold))
+                        .multilineTextAlignment(.center)
+                }
+                if let coachError {
+                    Text(coachError)
+                        .font(.caption)
+                        .foregroundStyle(.red)
+                } else if let lastError = rehearsalCoach.lastError {
+                    Text(lastError)
+                        .font(.caption)
+                        .foregroundStyle(.red)
                 }
             }
 
@@ -543,11 +608,15 @@ private struct TaktTimerDoneStyle: ButtonStyle {
 }
 
 #Preview {
+    let engine = TimerEngine()
     RunSessionView(
         preset: .sample,
         onMinimize: {},
         onEnd: {},
         onRecordCompletion: {}
     )
-    .environmentObject(TimerEngine())
+    .environmentObject(engine)
+    .environmentObject(TaktRehearsalCoach(engine: engine, transcriber: TaktSpeechTranscriber(), announcer: TaktCoachAnnouncer()))
+    .environmentObject(TaktMicrophoneGate())
+    .environmentObject(TaktMeetingAssistant(store: TaktMeetingStore()))
 }

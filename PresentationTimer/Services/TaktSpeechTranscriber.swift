@@ -3,16 +3,24 @@ import Foundation
 import Speech
 
 /// Streaming speech-to-text. Implementations must be safe to start and stop from the
-/// main actor and must not retain audio beyond the recognition request.
+/// main actor and must not retain audio beyond the recognition request unless a
+/// recording URL is provided for an on-device meeting file.
 protocol TaktSpeechTranscribing: Sendable {
     /// Yields transcript chunks until cancelled or failed. A finished utterance restarts
     /// recognition; the stream itself ends only when the caller stops listening.
-    func transcriptStream(preferMagSafeListener: Bool) -> AsyncThrowingStream<TaktTranscriptChunk, Error>
+    func transcriptStream(
+        preferMagSafeListener: Bool,
+        recordingURL: URL?
+    ) -> AsyncThrowingStream<TaktTranscriptChunk, Error>
 }
 
 extension TaktSpeechTranscribing {
+    func transcriptStream(preferMagSafeListener: Bool) -> AsyncThrowingStream<TaktTranscriptChunk, Error> {
+        transcriptStream(preferMagSafeListener: preferMagSafeListener, recordingURL: nil)
+    }
+
     func transcriptStream() -> AsyncThrowingStream<TaktTranscriptChunk, Error> {
-        transcriptStream(preferMagSafeListener: false)
+        transcriptStream(preferMagSafeListener: false, recordingURL: nil)
     }
 }
 
@@ -35,7 +43,10 @@ final class TaktSpeechTranscriber: TaktSpeechTranscribing, @unchecked Sendable {
         self.allowServerFallback = allowServerFallback
     }
 
-    func transcriptStream(preferMagSafeListener: Bool) -> AsyncThrowingStream<TaktTranscriptChunk, Error> {
+    func transcriptStream(
+        preferMagSafeListener: Bool,
+        recordingURL: URL?
+    ) -> AsyncThrowingStream<TaktTranscriptChunk, Error> {
         AsyncThrowingStream { continuation in
             let state = StreamStateBox()
             state.task = Task {
@@ -60,6 +71,9 @@ final class TaktSpeechTranscriber: TaktSpeechTranscribing, @unchecked Sendable {
                     let inputNode = audioEngine.inputNode
                     let format = inputNode.outputFormat(forBus: 0)
                     let box = RecognitionBox()
+                    if let recordingURL {
+                        box.writer = try TaktMeetingAudioWriter(url: recordingURL, format: format)
+                    }
 
                     state.cleanup = {
                         box.stopped = true
@@ -67,11 +81,13 @@ final class TaktSpeechTranscriber: TaktSpeechTranscribing, @unchecked Sendable {
                         audioEngine.stop()
                         inputNode.removeTap(onBus: 0)
                         box.request?.endAudio()
+                        box.writer?.close()
                         try? session.setActive(false, options: .notifyOthersOnDeactivation)
                     }
 
                     inputNode.installTap(onBus: 0, bufferSize: 1024, format: format) { buffer, _ in
                         box.request?.append(buffer)
+                        box.writer?.append(buffer)
                     }
                     audioEngine.prepare()
                     try audioEngine.start()
@@ -141,6 +157,7 @@ private final class StreamStateBox: @unchecked Sendable {
 private final class RecognitionBox: @unchecked Sendable {
     var request: SFSpeechAudioBufferRecognitionRequest?
     var task: SFSpeechRecognitionTask?
+    var writer: TaktMeetingAudioWriter?
     var stopped = false
 }
 

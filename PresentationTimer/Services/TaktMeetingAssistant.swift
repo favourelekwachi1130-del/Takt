@@ -1,8 +1,8 @@
 import AVFoundation
 import Foundation
 
-/// Living meeting assistant: listen, keep the transcript, interpret from what was said
-/// plus what this user has already learned, then remember the new decisions.
+/// Living meeting assistant: listen, keep the transcript and audio, interpret from what
+/// was said plus what this user has already learned, then remember the new decisions.
 @MainActor
 final class TaktMeetingAssistant: ObservableObject {
     @Published private(set) var isListening = false
@@ -16,6 +16,7 @@ final class TaktMeetingAssistant: ObservableObject {
     private let store: TaktMeetingStore
     private let transcriber: any TaktSpeechTranscribing
     private let interpreter: any TaktMeetingInterpreting
+    private let microphoneGate: TaktMicrophoneGate
     private let now: () -> Date
 
     private var listenTask: Task<Void, Never>?
@@ -28,11 +29,13 @@ final class TaktMeetingAssistant: ObservableObject {
         store: TaktMeetingStore,
         transcriber: any TaktSpeechTranscribing = TaktSpeechTranscriber(),
         interpreter: any TaktMeetingInterpreting = TaktRootedMeetingInterpreter(),
+        microphoneGate: TaktMicrophoneGate = TaktMicrophoneGate(),
         now: @escaping () -> Date = Date.init
     ) {
         self.store = store
         self.transcriber = transcriber
         self.interpreter = interpreter
+        self.microphoneGate = microphoneGate
         self.now = now
     }
 
@@ -46,9 +49,14 @@ final class TaktMeetingAssistant: ObservableObject {
             return
         }
         guard !isListening else { return }
+        guard microphoneGate.acquire(.meeting) else {
+            lastError = "The vocal coach is using the microphone. End the talk before listening to a meeting."
+            return
+        }
         refreshHardware()
         if source == .magSafeListener {
             guard hardware.connected else {
+                microphoneGate.release(.meeting)
                 lastError = "The MagSafe listener is not connected. Attach it, or listen with the iPhone microphone."
                 return
             }
@@ -56,14 +64,18 @@ final class TaktMeetingAssistant: ObservableObject {
 
         let started = now()
         startedAt = started
+        let meetingID = UUID()
+        let audioName = store.makeAudioFileName(for: meetingID)
         let meeting = TaktMeetingRecord(
-            id: UUID(),
-            title: title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? "Meeting" : title,
+            id: meetingID,
+            title: TaktMeetingTitle.resolved(title, startedAt: started),
             startedAt: started,
             endedAt: nil,
             source: source,
             lines: [],
-            interpretation: nil
+            interpretation: nil,
+            consentGrantedAt: started,
+            audioFileName: audioName
         )
         activeMeeting = meeting
         activeSource = source
@@ -72,11 +84,16 @@ final class TaktMeetingAssistant: ObservableObject {
         elapsed = 0
         lastError = nil
         isListening = true
+        store.upsert(meeting)
         watchMagSafeRouteIfNeeded(source: source)
 
+        let recordingURL = store.audioFileURL(named: audioName)
         listenTask = Task { [weak self, transcriber] in
             do {
-                for try await chunk in transcriber.transcriptStream(preferMagSafeListener: source == .magSafeListener) {
+                for try await chunk in transcriber.transcriptStream(
+                    preferMagSafeListener: source == .magSafeListener,
+                    recordingURL: recordingURL
+                ) {
                     if Task.isCancelled { break }
                     self?.ingest(chunk)
                 }
@@ -111,6 +128,7 @@ final class TaktMeetingAssistant: ObservableObject {
         stopWatchingRoute()
         isListening = false
         activeSource = nil
+        microphoneGate.release(.meeting)
 
         guard var meeting = activeMeeting else { return nil }
         if !partialText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
@@ -120,7 +138,7 @@ final class TaktMeetingAssistant: ObservableObject {
             partialText = ""
         }
         meeting.endedAt = now()
-        meeting.lines = liveLines
+        meeting.lines = TaktTranscriptTurns.assign(liveLines)
         let interpretation = interpreter.interpret(meeting: meeting, knowledge: store.knowledge)
         meeting.interpretation = interpretation
         store.upsert(meeting)
@@ -128,6 +146,22 @@ final class TaktMeetingAssistant: ObservableObject {
         activeMeeting = meeting
         startedAt = nil
         return meeting
+    }
+
+    @discardableResult
+    func interpretRecovered(_ meeting: TaktMeetingRecord) -> TaktMeetingRecord {
+        var recovered = meeting
+        recovered.endedAt = recovered.endedAt ?? now()
+        recovered.lines = TaktTranscriptTurns.assign(recovered.lines)
+        let interpretation = interpreter.interpret(meeting: recovered, knowledge: store.knowledge)
+        recovered.interpretation = interpretation
+        store.upsert(recovered)
+        store.learn(from: recovered, interpretation: interpretation)
+        return recovered
+    }
+
+    func discardRecovered(_ meeting: TaktMeetingRecord) {
+        store.deleteMeeting(id: meeting.id)
     }
 
     private func failListening(_ error: Error) {
@@ -139,6 +173,11 @@ final class TaktMeetingAssistant: ObservableObject {
         isListening = false
         activeSource = nil
         startedAt = nil
+        microphoneGate.release(.meeting)
+        if let id = activeMeeting?.id {
+            store.deleteMeeting(id: id)
+        }
+        activeMeeting = nil
         lastError = Self.describe(error)
     }
 
@@ -174,10 +213,17 @@ final class TaktMeetingAssistant: ObservableObject {
         let text = chunk.text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !text.isEmpty else { return }
         if chunk.isFinal {
-            let line = TaktTranscriptLine(spokenAt: now(), text: text, isFinal: true)
-            liveLines.append(line)
-            activeMeeting?.lines.append(line)
+            var line = TaktTranscriptLine(spokenAt: now(), text: text, isFinal: true)
+            var lines = liveLines
+            lines.append(line)
+            lines = TaktTranscriptTurns.assign(lines)
+            line = lines.last ?? line
+            liveLines = lines
+            activeMeeting?.lines = lines
             partialText = ""
+            if let meeting = activeMeeting {
+                store.upsert(meeting)
+            }
         } else {
             partialText = text
         }

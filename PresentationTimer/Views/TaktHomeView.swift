@@ -16,6 +16,7 @@ struct TaktHomeView: View {
 
     @State private var path = NavigationPath()
     @State private var statSheet: StatInfoSheet?
+    @State private var showPitchBrief = false
 
     private static let grid = [
         GridItem(.flexible(), spacing: 12),
@@ -126,6 +127,16 @@ struct TaktHomeView: View {
                                 .padding(.vertical, 14)
                         }
                         .buttonStyle(TaktSecondaryButtonStyle())
+
+                        Button {
+                            showPitchBrief = true
+                        } label: {
+                            Label("Draft a pitch", systemImage: "text.badge.plus")
+                                .font(.subheadline.weight(.semibold))
+                                .frame(maxWidth: .infinity)
+                                .padding(.vertical, 14)
+                        }
+                        .buttonStyle(TaktSecondaryButtonStyle())
                     }
                 }
                 .padding(20)
@@ -168,6 +179,11 @@ struct TaktHomeView: View {
             }
             .sheet(item: $statSheet) { sheet in
                 statInfoSheetContent(sheet)
+            }
+            .sheet(isPresented: $showPitchBrief) {
+                TaktPitchBriefView { preset in
+                    path.append(preset.id)
+                }
             }
         }
     }

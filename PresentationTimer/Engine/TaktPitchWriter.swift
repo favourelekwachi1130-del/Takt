@@ -263,7 +263,8 @@ extension Preset {
                 Segment(
                     title: pitch.title.isEmpty ? "Slide \(pitch.index + 1)" : pitch.title,
                     durationSeconds: TimeInterval(allocation.seconds),
-                    speakerNote: "Target ~\(taktPitchTimeString(allocation.seconds)) — \(pitch.hook)"
+                    speakerNote: "Target ~\(taktPitchTimeString(allocation.seconds)) — \(pitch.hook)",
+                    talkingPoints: pitch.talkingPoints
                 )
             }
         )

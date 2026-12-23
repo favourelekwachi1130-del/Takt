@@ -6,6 +6,7 @@ enum TaktUserSettings {
     static let cueSoundsEnabledKey = "taktCueSoundsEnabled"
     static let backgroundNotificationsEnabledKey = "taktBackgroundNotificationsEnabled"
     static let rehearsalModeKey = "taktRehearsalMode"
+    static let coachEnabledKey = "taktCoachEnabled"
     static let startCountdownRitualKey = "taktStartCountdownRitual"
     static let displayNameKey = "taktDisplayName"
     static let profileSetupDoneKey = "taktProfileSetupDone"
@@ -62,6 +63,10 @@ enum TaktUserSettings {
 
     static var rehearsalModeEnabled: Bool {
         UserDefaults.standard.object(forKey: rehearsalModeKey) as? Bool ?? false
+    }
+
+    static var coachEnabled: Bool {
+        UserDefaults.standard.object(forKey: coachEnabledKey) as? Bool ?? false
     }
 
     static var startCountdownRitualEnabled: Bool {

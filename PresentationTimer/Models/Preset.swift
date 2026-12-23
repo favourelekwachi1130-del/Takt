@@ -8,16 +8,25 @@ struct Segment: Codable, Equatable, Hashable, Identifiable, Sendable {
     var durationSeconds: TimeInterval
     /// Optional one-line cue for the speaker (shown on the live timer).
     var speakerNote: String
+    /// Coverage targets for the vocal coach. Empty on plans saved before this field existed.
+    var talkingPoints: [String]
 
-    init(id: UUID = UUID(), title: String, durationSeconds: TimeInterval, speakerNote: String = "") {
+    init(
+        id: UUID = UUID(),
+        title: String,
+        durationSeconds: TimeInterval,
+        speakerNote: String = "",
+        talkingPoints: [String] = []
+    ) {
         self.id = id
         self.title = title
         self.durationSeconds = durationSeconds
         self.speakerNote = speakerNote
+        self.talkingPoints = talkingPoints
     }
 
     enum CodingKeys: String, CodingKey {
-        case id, title, durationSeconds, speakerNote
+        case id, title, durationSeconds, speakerNote, talkingPoints
     }
 
     init(from decoder: Decoder) throws {
@@ -26,6 +35,7 @@ struct Segment: Codable, Equatable, Hashable, Identifiable, Sendable {
         title = try c.decode(String.self, forKey: .title)
         durationSeconds = try c.decode(TimeInterval.self, forKey: .durationSeconds)
         speakerNote = try c.decodeIfPresent(String.self, forKey: .speakerNote) ?? ""
+        talkingPoints = try c.decodeIfPresent([String].self, forKey: .talkingPoints) ?? []
     }
 
     func encode(to encoder: Encoder) throws {
@@ -34,6 +44,7 @@ struct Segment: Codable, Equatable, Hashable, Identifiable, Sendable {
         try c.encode(title, forKey: .title)
         try c.encode(durationSeconds, forKey: .durationSeconds)
         try c.encode(speakerNote, forKey: .speakerNote)
+        try c.encode(talkingPoints, forKey: .talkingPoints)
     }
 }
 

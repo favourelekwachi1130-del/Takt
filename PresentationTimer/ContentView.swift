@@ -9,6 +9,8 @@ struct ContentView: View {
     /// Plain reference: meeting elapsed publishes at 1 Hz, and the tab shell must not
     /// re-render on that beat. Meetings UI observes the assistant locally.
     let meetingAssistant: TaktMeetingAssistant
+    let rehearsalCoach: TaktRehearsalCoach
+    let microphoneGate: TaktMicrophoneGate
 
     @EnvironmentObject private var presetStore: PresetStore
     @EnvironmentObject private var sessionStats: SessionStats
@@ -26,6 +28,7 @@ struct ContentView: View {
     @State private var showDNDGate = false
     @State private var pendingRunPreset: Preset?
     @State private var selectedTab = 0
+    @State private var meetingMicAlert = false
 
     private var preferredScheme: ColorScheme? {
         switch appearanceRaw {
@@ -96,6 +99,11 @@ struct ContentView: View {
                 presentedRunSession = p
             }
         })
+        .alert("Meeting is listening", isPresented: $meetingMicAlert) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text("Stop the meeting recording before starting a talk. Both need the microphone.")
+        }
         .sheet(isPresented: $showDNDGate) {
             DNDGateView(isPresented: $showDNDGate) {
                 guard let p = pendingRunPreset else { return }
@@ -176,6 +184,10 @@ struct ContentView: View {
 
     private func beginRunIfAllowed(with preset: Preset) {
         guard !preset.segments.isEmpty else { return }
+        if meetingAssistant.isListening {
+            meetingMicAlert = true
+            return
+        }
         if AppSettings.skipDNDPrompt {
             commitRun(with: preset)
         } else {
@@ -192,6 +204,8 @@ struct ContentView: View {
     }
 
     private func endRun() {
+        rehearsalCoach.stopCoaching()
+        microphoneGate.release(.coach)
         timerEngine.stop(resetToIdle: true)
         activeRunPreset = nil
         presentedRunSession = nil
@@ -253,11 +267,16 @@ private struct MiniTimerOverlay: View {
 #Preview {
     let meetingStore = TaktMeetingStore()
     let meetingAssistant = TaktMeetingAssistant(store: meetingStore)
-    ContentView(timerEngine: TimerEngine(), meetingAssistant: meetingAssistant)
+    let engine = TimerEngine()
+    let gate = TaktMicrophoneGate()
+    let coach = TaktRehearsalCoach(engine: engine, transcriber: TaktSpeechTranscriber(), announcer: TaktCoachAnnouncer())
+    ContentView(timerEngine: engine, meetingAssistant: meetingAssistant, rehearsalCoach: coach, microphoneGate: gate)
         .environmentObject(PresetStore())
-        .environmentObject(TimerEngine())
+        .environmentObject(engine)
         .environmentObject(SessionStats())
         .environmentObject(meetingStore)
         .environmentObject(meetingAssistant)
+        .environmentObject(gate)
+        .environmentObject(coach)
         .preferredColorScheme(.dark)
 }

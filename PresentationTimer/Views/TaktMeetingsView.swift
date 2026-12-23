@@ -11,64 +11,16 @@ struct TaktMeetingsView: View {
     @State private var source: TaktListenSource = .iPhoneMicrophone
     @State private var consent = false
     @State private var selected: TaktMeetingRecord?
+    @State private var editingCard: TaktKnowledgeCard?
+    @State private var showNewKnowledge = false
 
     var body: some View {
         NavigationStack {
             List {
-                Section {
-                    if assistant.isListening {
-                        listeningCard
-                    } else {
-                        startCard
-                    }
-                } header: {
-                    Text("Listen")
-                } footer: {
-                    Text("Recording is on-device. Start only after the room knows you are listening. The MagSafe listener is used when that accessory is the microphone; otherwise use the iPhone.")
-                }
-
-                Section("What Takt remembers") {
-                    if store.knowledge.isEmpty {
-                        Text("Decisions and actions from finished meetings show up here and are used the next time you listen.")
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                    } else {
-                        ForEach(store.knowledge.prefix(12)) { card in
-                            VStack(alignment: .leading, spacing: 4) {
-                                Text(card.topic)
-                                    .font(.caption.weight(.semibold))
-                                    .foregroundStyle(TaktTheme.secondaryLabel(for: colorScheme))
-                                Text(card.note)
-                                    .font(.subheadline)
-                                Text("Seen \(card.hitCount) time\(card.hitCount == 1 ? "" : "s")")
-                                    .font(.caption2)
-                                    .foregroundStyle(.secondary)
-                            }
-                        }
-                    }
-                }
-
-                Section("Meetings") {
-                    if store.meetings.isEmpty {
-                        Text("No meetings yet.")
-                            .foregroundStyle(.secondary)
-                    } else {
-                        ForEach(store.meetings) { meeting in
-                            Button {
-                                selected = meeting
-                            } label: {
-                                VStack(alignment: .leading, spacing: 4) {
-                                    Text(meeting.title)
-                                        .font(.headline)
-                                        .foregroundStyle(.primary)
-                                    Text(meetingLine(meeting))
-                                        .font(.caption)
-                                        .foregroundStyle(.secondary)
-                                }
-                            }
-                        }
-                    }
-                }
+                recoverySection
+                listenSection
+                knowledgeSection
+                meetingsSection
             }
             .navigationTitle("Meetings")
             .toolbar {
@@ -77,9 +29,20 @@ struct TaktMeetingsView: View {
                         assistant.refreshHardware()
                     }
                 }
+                ToolbarItem(placement: .topBarLeading) {
+                    Button("Add knowledge") {
+                        showNewKnowledge = true
+                    }
+                }
             }
             .sheet(item: $selected) { meeting in
-                TaktMeetingRecapView(meeting: meeting)
+                TaktMeetingRecapView(meetingID: meeting.id)
+            }
+            .sheet(item: $editingCard) { card in
+                TaktKnowledgeEditorView(card: card)
+            }
+            .sheet(isPresented: $showNewKnowledge) {
+                TaktKnowledgeEditorView(card: nil)
             }
             .onAppear { assistant.refreshHardware() }
             .onChange(of: assistant.isListening) { _, listening in
@@ -87,6 +50,110 @@ struct TaktMeetingsView: View {
                     UIApplication.shared.isIdleTimerDisabled = true
                 } else if !hasActiveSession {
                     UIApplication.shared.isIdleTimerDisabled = false
+                }
+            }
+        }
+    }
+
+    @ViewBuilder
+    private var recoverySection: some View {
+        let unfinished = store.unfinishedMeetings.filter { $0.id != assistant.activeMeeting?.id || !assistant.isListening }
+        if !assistant.isListening, !unfinished.isEmpty {
+            Section("Unfinished recording") {
+                ForEach(unfinished) { meeting in
+                    VStack(alignment: .leading, spacing: 8) {
+                        Text(meeting.title)
+                            .font(.headline)
+                        Text("\(meeting.lines.count) lines were saved before the app stopped.")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                        HStack {
+                            Button("Interpret") {
+                                selected = assistant.interpretRecovered(meeting)
+                            }
+                            Button("Discard", role: .destructive) {
+                                assistant.discardRecovered(meeting)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    private var listenSection: some View {
+        Section {
+            if assistant.isListening {
+                listeningCard
+            } else {
+                startCard
+            }
+        } header: {
+            Text("Listen")
+        } footer: {
+            Text("Recording and audio stay on this iPhone. Start only after the room knows you are listening. The MagSafe listener is used when that accessory is the microphone; otherwise use the iPhone.")
+        }
+    }
+
+    private var knowledgeSection: some View {
+        Section("What Takt remembers") {
+            if store.knowledge.isEmpty {
+                Text("Decisions, people, projects, and standing notes show up here and are used the next time you listen.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            } else {
+                ForEach(store.sortedKnowledge) { card in
+                    Button {
+                        editingCard = card
+                    } label: {
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text("\(card.kind.displayName) · \(card.topic)")
+                                .font(.caption.weight(.semibold))
+                                .foregroundStyle(TaktTheme.secondaryLabel(for: colorScheme))
+                            Text(card.note)
+                                .font(.subheadline)
+                                .foregroundStyle(.primary)
+                            Text("Seen \(card.hitCount) time\(card.hitCount == 1 ? "" : "s")")
+                                .font(.caption2)
+                                .foregroundStyle(.secondary)
+                        }
+                    }
+                }
+                .onDelete { offsets in
+                    let cards = store.sortedKnowledge
+                    for index in offsets {
+                        store.deleteKnowledge(id: cards[index].id)
+                    }
+                }
+            }
+        }
+    }
+
+    private var meetingsSection: some View {
+        Section("Meetings") {
+            if store.meetings.filter({ !$0.isUnfinished }).isEmpty {
+                Text("No meetings yet.")
+                    .foregroundStyle(.secondary)
+            } else {
+                ForEach(store.meetings.filter { !$0.isUnfinished }) { meeting in
+                    Button {
+                        selected = meeting
+                    } label: {
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text(meeting.title)
+                                .font(.headline)
+                                .foregroundStyle(.primary)
+                            Text(meetingLine(meeting))
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                        }
+                    }
+                }
+                .onDelete { offsets in
+                    let finished = store.meetings.filter { !$0.isUnfinished }
+                    for index in offsets {
+                        store.deleteMeeting(id: finished[index].id)
+                    }
                 }
             }
         }
@@ -126,15 +193,25 @@ struct TaktMeetingsView: View {
             Text(assistant.activeMeeting?.source.displayName ?? "Listening")
                 .font(.caption)
                 .foregroundStyle(.secondary)
-            if !assistant.partialText.isEmpty {
-                Text(assistant.partialText)
-                    .font(.body)
-            } else if let last = assistant.liveLines.last {
-                Text(last.text)
-                    .font(.body)
-            } else {
+            hardwareStatus
+            if let error = assistant.lastError {
+                Text(error)
+                    .font(.caption)
+                    .foregroundStyle(.red)
+            }
+            if assistant.liveLines.isEmpty && assistant.partialText.isEmpty {
                 Text("Waiting for speech…")
                     .foregroundStyle(.secondary)
+            } else {
+                ForEach(assistant.liveLines) { line in
+                    Text(line.text)
+                        .font(.body)
+                }
+                if !assistant.partialText.isEmpty {
+                    Text(assistant.partialText)
+                        .font(.body)
+                        .foregroundStyle(.secondary)
+                }
             }
             Button("Stop and interpret", role: .destructive) {
                 if let finished = assistant.stopAndInterpret() {
@@ -149,16 +226,18 @@ struct TaktMeetingsView: View {
 
     @ViewBuilder
     private var hardwareStatus: some View {
-        if source == .magSafeListener {
-            if assistant.hardware.connected {
-                Text("MagSafe listener connected\(assistant.hardware.inputName.map { ": \($0)" } ?? "").")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-            } else {
-                Text("MagSafe listener is not connected. Attach the Takt listener, or switch to the iPhone microphone.")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-            }
+        if assistant.hardware.connected {
+            Text("MagSafe listener connected\(assistant.hardware.inputName.map { ": \($0)" } ?? "").")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+        } else if source == .magSafeListener {
+            Text("MagSafe listener is not connected. Attach the Takt listener, or switch to the iPhone microphone.")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+        } else {
+            Text("MagSafe listener is not connected.")
+                .font(.caption)
+                .foregroundStyle(.secondary)
         }
     }
 
@@ -169,45 +248,122 @@ struct TaktMeetingsView: View {
         } else {
             duration = "In progress"
         }
-        return "\(meeting.source.displayName) · \(duration)"
+        let consent = meeting.consentGrantedAt == nil ? "Consent not stored" : "Consent recorded"
+        return "\(meeting.source.displayName) · \(duration) · \(consent)"
     }
 }
 
 struct TaktMeetingRecapView: View {
-    let meeting: TaktMeetingRecord
+    let meetingID: UUID
+    @EnvironmentObject private var store: TaktMeetingStore
     @Environment(\.dismiss) private var dismiss
+    @StateObject private var player = TaktMeetingAudioPlayer()
+    @State private var draft: TaktMeetingRecord?
+    @State private var editingNote: NoteEdit?
+
+    private struct NoteEdit: Identifiable {
+        var id: UUID
+        var bucket: Bucket
+        var text: String
+        enum Bucket { case decision, action, question }
+    }
 
     var body: some View {
         NavigationStack {
             List {
-                Section("Interpretation") {
-                    Text(meeting.interpretation?.summary ?? "No interpretation was stored.")
+                if let meeting = draft {
+                    Section("Interpretation") {
+                        Text(meeting.interpretation?.summary ?? "No interpretation was stored.")
+                        if meeting.consentGrantedAt != nil {
+                            Text("Consent recorded when listening started.")
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                        }
+                    }
+                    audioSection(meeting)
+                    editableNotes("Decisions", meeting.interpretation?.decisions ?? [], bucket: .decision)
+                    editableNotes("Actions", meeting.interpretation?.actions ?? [], bucket: .action)
+                    editableNotes("Open questions", meeting.interpretation?.openQuestions ?? [], bucket: .question)
+                    noteSection("Remembered from earlier meetings", meeting.interpretation?.remembered ?? [])
+                    turnsSection(meeting)
                 }
-                noteSection("Decisions", meeting.interpretation?.decisions ?? [])
-                noteSection("Actions", meeting.interpretation?.actions ?? [])
-                noteSection("Open questions", meeting.interpretation?.openQuestions ?? [])
-                noteSection("Remembered from earlier meetings", meeting.interpretation?.remembered ?? [])
-                Section("Transcript") {
-                    if meeting.lines.isEmpty {
-                        Text("Nothing was captured.")
-                            .foregroundStyle(.secondary)
-                    } else {
-                        ForEach(meeting.lines) { line in
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text(line.text)
-                                Text(line.spokenAt.formatted(date: .omitted, time: .standard))
-                                    .font(.caption2)
-                                    .foregroundStyle(.secondary)
-                            }
+            }
+            .navigationTitle(draft?.title ?? "Meeting")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Done") {
+                        persist()
+                        dismiss()
+                    }
+                }
+            }
+            .onAppear {
+                draft = store.meetings.first(where: { $0.id == meetingID })
+            }
+            .onDisappear {
+                player.stop()
+                persist()
+            }
+            .sheet(item: $editingNote) { edit in
+                NavigationStack {
+                    Form {
+                        TextField("Note", text: Binding(
+                            get: { editingNote?.text ?? "" },
+                            set: { editingNote?.text = $0 }
+                        ), axis: .vertical)
+                    }
+                    .navigationTitle("Edit note")
+                    .toolbar {
+                        ToolbarItem(placement: .cancellationAction) {
+                            Button("Cancel") { editingNote = nil }
+                        }
+                        ToolbarItem(placement: .confirmationAction) {
+                            Button("Save") { applyEdit() }
                         }
                     }
                 }
             }
-            .navigationTitle(meeting.title)
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Done") { dismiss() }
+        }
+    }
+
+    @ViewBuilder
+    private func audioSection(_ meeting: TaktMeetingRecord) -> some View {
+        if let url = store.audioURL(for: meeting) {
+            Section("Recording") {
+                Button(player.isPlaying ? "Stop audio" : "Play audio") {
+                    if player.isPlaying {
+                        player.stop()
+                    } else {
+                        player.play(url: url)
+                    }
+                }
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func editableNotes(_ title: String, _ notes: [TaktCitedNote], bucket: NoteEdit.Bucket) -> some View {
+        if !notes.isEmpty {
+            Section(title) {
+                ForEach(notes) { note in
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(note.text)
+                        Text(note.sourceLabel)
+                            .font(.caption2)
+                            .foregroundStyle(.secondary)
+                    }
+                    .swipeActions {
+                        Button("Confirm") {
+                            confirm(note.id, bucket: bucket)
+                        }
+                        Button("Edit") {
+                            editingNote = NoteEdit(id: note.id, bucket: bucket, text: note.text)
+                        }
+                        Button("Drop", role: .destructive) {
+                            drop(note.id, bucket: bucket)
+                        }
+                    }
                 }
             }
         }
@@ -227,5 +383,163 @@ struct TaktMeetingRecapView: View {
                 }
             }
         }
+    }
+
+    private func turnsSection(_ meeting: TaktMeetingRecord) -> some View {
+        let turns = Dictionary(grouping: meeting.lines, by: \.turnIndex)
+        let keys = turns.keys.sorted()
+        return Section("Transcript") {
+            if meeting.lines.isEmpty {
+                Text("Nothing was captured.")
+                    .foregroundStyle(.secondary)
+            } else {
+                ForEach(keys, id: \.self) { turn in
+                    let lines = turns[turn] ?? []
+                    VStack(alignment: .leading, spacing: 6) {
+                        TextField(
+                            "Speaker name",
+                            text: speakerBinding(turn: turn)
+                        )
+                        .font(.caption.weight(.semibold))
+                        ForEach(lines) { line in
+                            Text(line.text)
+                            Text(line.spokenAt.formatted(date: .omitted, time: .standard))
+                                .font(.caption2)
+                                .foregroundStyle(.secondary)
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    private func speakerBinding(turn: Int) -> Binding<String> {
+        Binding(
+            get: {
+                draft?.lines.first(where: { $0.turnIndex == turn })?.speakerLabel ?? ""
+            },
+            set: { newValue in
+                guard var meeting = draft else { return }
+                let label = newValue.trimmingCharacters(in: .whitespacesAndNewlines)
+                for index in meeting.lines.indices where meeting.lines[index].turnIndex == turn {
+                    meeting.lines[index].speakerLabel = label.isEmpty ? nil : label
+                }
+                draft = meeting
+            }
+        )
+    }
+
+    private func drop(_ id: UUID, bucket: NoteEdit.Bucket) {
+        guard var meeting = draft, var interpretation = meeting.interpretation else { return }
+        switch bucket {
+        case .decision: interpretation.decisions.removeAll { $0.id == id }
+        case .action: interpretation.actions.removeAll { $0.id == id }
+        case .question: interpretation.openQuestions.removeAll { $0.id == id }
+        }
+        meeting.interpretation = interpretation
+        draft = meeting
+        persist()
+    }
+
+    private func confirm(_ id: UUID, bucket: NoteEdit.Bucket) {
+        guard var meeting = draft, var interpretation = meeting.interpretation else { return }
+        func mark(_ notes: inout [TaktCitedNote]) {
+            if let index = notes.firstIndex(where: { $0.id == id }) {
+                notes[index].sourceLabel = "Confirmed by you"
+            }
+        }
+        switch bucket {
+        case .decision: mark(&interpretation.decisions)
+        case .action: mark(&interpretation.actions)
+        case .question: mark(&interpretation.openQuestions)
+        }
+        meeting.interpretation = interpretation
+        draft = meeting
+        persist()
+    }
+
+    private func applyEdit() {
+        guard let edit = editingNote, var meeting = draft, var interpretation = meeting.interpretation else { return }
+        let text = edit.text.trimmingCharacters(in: .whitespacesAndNewlines)
+        if text.isEmpty {
+            drop(edit.id, bucket: edit.bucket)
+            editingNote = nil
+            return
+        }
+        func rewrite(_ notes: inout [TaktCitedNote]) {
+            if let index = notes.firstIndex(where: { $0.id == edit.id }) {
+                notes[index].text = text
+                notes[index].sourceLabel = "Corrected by you"
+            }
+        }
+        switch edit.bucket {
+        case .decision: rewrite(&interpretation.decisions)
+        case .action: rewrite(&interpretation.actions)
+        case .question: rewrite(&interpretation.openQuestions)
+        }
+        meeting.interpretation = interpretation
+        draft = meeting
+        editingNote = nil
+        persist()
+    }
+
+    private func persist() {
+        guard let draft else { return }
+        store.updateInterpretation(draft)
+    }
+}
+
+struct TaktKnowledgeEditorView: View {
+    let card: TaktKnowledgeCard?
+    @EnvironmentObject private var store: TaktMeetingStore
+    @Environment(\.dismiss) private var dismiss
+    @State private var topic = ""
+    @State private var note = ""
+    @State private var kind: TaktKnowledgeKind = .userNote
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Picker("Kind", selection: $kind) {
+                    ForEach(TaktKnowledgeKind.allCases, id: \.self) { item in
+                        Text(item.displayName).tag(item)
+                    }
+                }
+                TextField("Topic", text: $topic)
+                TextField("Note", text: $note, axis: .vertical)
+            }
+            .navigationTitle(card == nil ? "Add knowledge" : "Edit knowledge")
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Cancel") { dismiss() }
+                }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Save") { save() }
+                        .disabled(note.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                }
+            }
+            .onAppear {
+                if let card {
+                    topic = card.topic
+                    note = card.note
+                    kind = card.kind
+                }
+            }
+        }
+    }
+
+    private func save() {
+        let saved = TaktKnowledgeCard(
+            id: card?.id ?? UUID(),
+            topic: topic.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? kind.displayName : topic,
+            note: note.trimmingCharacters(in: .whitespacesAndNewlines),
+            meetingID: card?.meetingID,
+            learnedAt: Date(),
+            hitCount: card?.hitCount ?? 1,
+            kind: kind,
+            userEntered: true
+        )
+        store.upsertKnowledge(saved)
+        dismiss()
     }
 }

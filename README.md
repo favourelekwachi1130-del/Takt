@@ -25,10 +25,13 @@ cues per segment so you always know whether you are on pace — without watching
 - **iCloud sync** — presets mirror to the user's private CloudKit database when available.
 - **Siri / Shortcuts** — App Intents for opening the app and starting presets.
 - **Personalization** — accent palettes, alternate app icons, haptic intensity, launch splash.
-- **Meeting listener** — start a consented, on-device recording from the Meetings tab
-  (iPhone microphone, or the Takt MagSafe listener when that accessory is the audio input).
-  After you stop, Takt interprets the transcript it actually captured, cites each decision
-  and action back to a spoken line, and remembers those notes for the next meeting.
+- **Meeting listener** — start a consented, on-device recording from the Meetings tab.
+  Audio stays on the iPhone until you delete the meeting. The live transcript is saved
+  as you speak, so an interrupted recording can be interpreted or discarded. Recaps can
+  be corrected, and you can add people, projects, vocabulary, and standing decisions.
+- **Vocal coach** — optional on the live talk. It listens on-device and nudges when time
+  and coverage disagree. It will not start while a meeting is recording.
+- **Pitch draft** — from Home or Plans, compose a timed plan with hooks and talking points.
 
 ## Requirements
 
@@ -52,19 +55,13 @@ planned Core ML / Neural Engine engine conforms to the same protocols and swaps 
 one call site. `Preset(pitchDeck:)` turns a deck into a runnable preset with each slide's
 hook as the live speaker note.
 
-**Rehearsal seams (not yet on the live screen):** vocal coach and on-device RAG exist as
-domain and service types. They are not started by a talk today. Shipping them means
-wiring the run screen only after continuous on-device listening, mic permission, and
-coverage against real slide content are in place.
+**Vocal coach:** the live talk can start `TaktRehearsalCoach`. Coverage comes from saved
+talking points, or from the speaker note and title when a plan has no talking points.
 
-**Meeting assistant:** `TaktMeetingAssistant` listens only after you confirm the room
-knows it is being recorded. Transcription stays on-device. Interpretation is rooted:
-every decision, action, and question is copied from a captured line, and prior knowledge
-is attached only when retrieval finds a card learned from an earlier meeting. The MagSafe
-path is fail-closed — if the accessory named as the Takt listener is not the audio input,
-listening does not start, and the phone mic is never treated as that hardware. The
-physical MagSafe piece is specified by that audio-input contract; this repository ships
-the software that uses it.
+**Meeting assistant:** listening starts only after you confirm the room knows it is being
+recorded. Transcription and the audio file stay on-device. Interpretation quotes captured
+lines and retrieved cards. You can correct or drop notes, label speaker turns, and delete
+a meeting. The MagSafe path stays fail-closed. See [`docs/MagSafeListener.md`](docs/MagSafeListener.md).
 
 ## Build & test
 
@@ -88,7 +85,7 @@ xcodebuild \
 | `TaktWidgetExtension/` | Widgets + Live Activity extension |
 | `WebHostingTemplate/` | Static site for `takt-app.org`: AASA file, `/import/` fallback page, Cloudflare Pages config |
 | `scripts/` | Helper scripts (see below) |
-| `docs/` | `ARCHITECTURE.md` (layers, invariants, perf budget), `preset.schema.json`, `OptionalCloud.md` |
+| `docs/` | `ARCHITECTURE.md`, `MagSafeListener.md`, `DomainHosting.md`, `preset.schema.json`, `OptionalCloud.md` |
 
 ## Sharing & universal links (takt-app.org)
 
@@ -106,7 +103,9 @@ python3 scripts/configure_web_template.py \
    attach the domain — full click-path in `WebHostingTemplate/CLOUDFLARE-PAGES.txt`.
 
 The app's Associated Domains (`applinks:takt-app.org`, `applinks:www.takt-app.org`) are
-already configured in `PresentationTimer/PresentationTimer.entitlements`.
+already configured in `PresentationTimer/PresentationTimer.entitlements`. The domain is
+registered and currently on client hold, so the public site does not resolve until that
+hold is lifted. See [`docs/DomainHosting.md`](docs/DomainHosting.md).
 
 ## Scripts
 

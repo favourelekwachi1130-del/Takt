@@ -8,6 +8,7 @@ struct PresetListView: View {
     @State private var importError: String?
     @State private var showImportError = false
     @State private var isImporting = false
+    @State private var showPitchBrief = false
 
     var body: some View {
         NavigationStack {
@@ -40,6 +41,9 @@ struct PresetListView: View {
                             let p = Preset(name: "Untitled talk", segments: [Segment(title: "Slide 1", durationSeconds: 180)])
                             presetStore.upsert(p)
                         }
+                        Button("Draft a pitch") {
+                            showPitchBrief = true
+                        }
                         Button("Import JSON…") {
                             isImporting = true
                         }
@@ -51,6 +55,9 @@ struct PresetListView: View {
                     .accessibilityLabel("Add or import plan")
                 }
             }
+        }
+        .sheet(isPresented: $showPitchBrief) {
+            TaktPitchBriefView()
         }
         .fileImporter(
             isPresented: $isImporting,

@@ -1,13 +1,15 @@
 import Foundation
 
-/// On-device meeting archive and learned knowledge. Nothing here is uploaded.
+/// On-device meeting archive, audio, and learned knowledge. Nothing here is uploaded.
 @MainActor
 final class TaktMeetingStore: ObservableObject {
     @Published private(set) var meetings: [TaktMeetingRecord] = []
     @Published private(set) var knowledge: [TaktKnowledgeCard] = []
 
+    let directory: URL
     private let meetingsURL: URL
     private let knowledgeURL: URL
+    private let audioDirectory: URL
     private let encoder: JSONEncoder = {
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
@@ -22,10 +24,35 @@ final class TaktMeetingStore: ObservableObject {
 
     init(directory: URL? = nil) {
         let root = directory ?? Self.defaultDirectory()
+        self.directory = root
         try? FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
         meetingsURL = root.appendingPathComponent("meetings.json")
         knowledgeURL = root.appendingPathComponent("knowledge.json")
+        audioDirectory = root.appendingPathComponent("audio", isDirectory: true)
+        try? FileManager.default.createDirectory(at: audioDirectory, withIntermediateDirectories: true)
         load()
+    }
+
+    var unfinishedMeetings: [TaktMeetingRecord] {
+        meetings.filter(\.isUnfinished)
+    }
+
+    var sortedKnowledge: [TaktKnowledgeCard] {
+        TaktKnowledgeLearner.sorted(knowledge)
+    }
+
+    func audioURL(for meeting: TaktMeetingRecord) -> URL? {
+        guard let name = meeting.audioFileName else { return nil }
+        let url = audioDirectory.appendingPathComponent(name)
+        return FileManager.default.fileExists(atPath: url.path) ? url : nil
+    }
+
+    func makeAudioFileName(for meetingID: UUID) -> String {
+        "\(meetingID.uuidString).caf"
+    }
+
+    func audioFileURL(named name: String) -> URL {
+        audioDirectory.appendingPathComponent(name)
     }
 
     func upsert(_ meeting: TaktMeetingRecord) {
@@ -38,8 +65,40 @@ final class TaktMeetingStore: ObservableObject {
     }
 
     func learn(from meeting: TaktMeetingRecord, interpretation: TaktMeetingInterpretation) {
+        knowledge.removeAll { $0.meetingID == meeting.id && !$0.userEntered }
         let learned = TaktKnowledgeLearner.cards(from: meeting, interpretation: interpretation)
         knowledge = TaktKnowledgeLearner.merge(existing: knowledge, learned: learned)
+        saveKnowledge()
+    }
+
+    func updateInterpretation(_ meeting: TaktMeetingRecord) {
+        upsert(meeting)
+        if let interpretation = meeting.interpretation {
+            learn(from: meeting, interpretation: interpretation)
+        }
+    }
+
+    func deleteMeeting(id: UUID) {
+        if let meeting = meetings.first(where: { $0.id == id }), let name = meeting.audioFileName {
+            try? FileManager.default.removeItem(at: audioFileURL(named: name))
+        }
+        meetings.removeAll { $0.id == id }
+        knowledge.removeAll { $0.meetingID == id && !$0.userEntered }
+        saveMeetings()
+        saveKnowledge()
+    }
+
+    func upsertKnowledge(_ card: TaktKnowledgeCard) {
+        if let index = knowledge.firstIndex(where: { $0.id == card.id }) {
+            knowledge[index] = card
+        } else {
+            knowledge.append(card)
+        }
+        saveKnowledge()
+    }
+
+    func deleteKnowledge(id: UUID) {
+        knowledge.removeAll { $0.id == id }
         saveKnowledge()
     }
 
