@@ -1,19 +1,19 @@
-# takt-app.org
+# takt-it.com
 
-Share links use `https://takt-app.org/import?p=…`. Associated Domains already list `applinks:takt-app.org` and `applinks:www.takt-app.org`.
+The public host is `takt-it.com`. Share links use `https://takt-it.com/import?p=…`. Associated Domains list `applinks:takt-it.com` and `applinks:www.takt-it.com`. Legacy `takt://import?p=…` links still import. Import also still accepts leftover `https://takt-app.org/import?p=…` payloads.
 
 ## Current public status
 
-The repository now contains a runnable public site in `WebHostingTemplate/`: home, privacy, shared-plan fallback, and the AASA file. Serve it locally with `python3 scripts/serve_takt_web.py`.
+The repository contains a runnable public site in `WebHostingTemplate/`: home, privacy, shared-plan fallback, and the AASA file. Serve it locally with `python3 scripts/serve_takt_web.py`.
 
-As of 23 December 2026 the domain was registered at Dynadot with Cloudflare nameservers and a **client hold**. This environment could not complete a TLS handshake to `takt-app.org` on 24 December 2026, so the live host is not treated as verified. Universal Links stay unverified until the public site and AASA file actually respond.
+`takt-it.com` is not purchased from this environment, DNS is unchanged, and the live host is not treated as verified. Universal Links stay unverified until the domain is bought, DNS points at the host, the public site and AASA file actually respond, and a paid-team iOS build with Associated Domains is installed.
 
-This repository does not contain registrar or Cloudflare credentials and does not invent an Apple Team ID.
+This repository does not contain registrar or Cloudflare credentials and does not invent an Apple Team ID. Personal-team Debug builds omit Associated Domains, iCloud, and App Groups.
 
-## What has to happen before links open the app
+## Checklist before links open the app
 
-1. Lift the client hold at the registrar.
-2. Confirm Cloudflare serves the domain.
+1. Buy `takt-it.com`.
+2. Add DNS for the domain (Cloudflare or the host you choose).
 3. Fill the real Apple Team ID and numeric App Store id:
 
 ```bash
@@ -21,10 +21,13 @@ python3 scripts/configure_web_template.py \
   --team-id ABCDE12345 --appstore-id 1234567890 --zip
 ```
 
-4. Publish `build/takt-web/` so these URLs respond:
-   - `https://takt-app.org/`
-   - `https://takt-app.org/privacy/`
-   - `https://takt-app.org/.well-known/apple-app-site-association`
-   - `https://takt-app.org/import/`
+4. Deploy `WebHostingTemplate/` (`build/takt-web/`, or the generated zip) and attach `takt-it.com` on the host so these URLs respond:
+   - `https://takt-it.com/`
+   - `https://takt-it.com/privacy/`
+   - `https://takt-it.com/.well-known/apple-app-site-association`
+   - `https://takt-it.com/import/`
+
+5. Verify AASA: HTTP 200 and `Content-Type` that includes `application/json`.
+6. Install the new iOS build so Universal Links match `takt-it.com`.
 
 The site in `WebHostingTemplate/` is ready for that upload. `apple-app-site-association` still contains the placeholder `TEAM_ID` until the script is run with a real id.

@@ -32,7 +32,7 @@ final class TaktPresetURLTests: XCTestCase {
     func testShareURLIsCanonicalHTTPSImportLink() throws {
         let url = try TaktPresetURL.shareURL(for: makePreset())
         XCTAssertEqual(url.scheme, "https")
-        XCTAssertEqual(url.host, "takt-app.org")
+        XCTAssertEqual(url.host, "takt-it.com")
         XCTAssertEqual(url.path, "/import")
         XCTAssertNotNil(payloadParameter(from: url))
     }
@@ -74,6 +74,16 @@ final class TaktPresetURLTests: XCTestCase {
         let preset = makePreset()
         let url = try TaktPresetURL.shareURL(for: preset)
         var components = try XCTUnwrap(URLComponents(url: url, resolvingAgainstBaseURL: false))
+        components.host = "www.takt-it.com"
+        XCTAssertEqual(try TaktPresetURL.importPreset(from: try XCTUnwrap(components.url)), preset)
+    }
+
+    func testLegacyHTTPSHostIsAccepted() throws {
+        let preset = makePreset()
+        let url = try TaktPresetURL.shareURL(for: preset)
+        var components = try XCTUnwrap(URLComponents(url: url, resolvingAgainstBaseURL: false))
+        components.host = "takt-app.org"
+        XCTAssertEqual(try TaktPresetURL.importPreset(from: try XCTUnwrap(components.url)), preset)
         components.host = "www.takt-app.org"
         XCTAssertEqual(try TaktPresetURL.importPreset(from: try XCTUnwrap(components.url)), preset)
     }
@@ -98,19 +108,19 @@ final class TaktPresetURLTests: XCTestCase {
     func testUnrelatedPathIsRejected() throws {
         let preset = makePreset()
         let p = try XCTUnwrap(payloadParameter(from: try TaktPresetURL.shareURL(for: preset)))
-        let url = try XCTUnwrap(URL(string: "https://takt-app.org/other?p=\(p)"))
+        let url = try XCTUnwrap(URL(string: "https://takt-it.com/other?p=\(p)"))
         XCTAssertThrowsError(try TaktPresetURL.importPreset(from: url))
     }
 
     func testMissingPayloadParameterIsRejected() {
-        let url = URL(string: "https://takt-app.org/import")!
+        let url = URL(string: "https://takt-it.com/import")!
         XCTAssertThrowsError(try TaktPresetURL.importPreset(from: url))
     }
 
     func testCorruptedBase64PayloadIsRejected() throws {
         var components = URLComponents()
         components.scheme = "https"
-        components.host = "takt-app.org"
+        components.host = "takt-it.com"
         components.path = "/import"
         components.queryItems = [URLQueryItem(name: "p", value: "***not-base64***")]
         let url = try XCTUnwrap(components.url)
@@ -123,7 +133,7 @@ final class TaktPresetURLTests: XCTestCase {
             .replacingOccurrences(of: "+", with: "-")
             .replacingOccurrences(of: "/", with: "_")
             .replacingOccurrences(of: "=", with: "")
-        let url = URL(string: "https://takt-app.org/import?p=\(p)")!
+        let url = URL(string: "https://takt-it.com/import?p=\(p)")!
         XCTAssertThrowsError(try TaktPresetURL.importPreset(from: url))
     }
 }

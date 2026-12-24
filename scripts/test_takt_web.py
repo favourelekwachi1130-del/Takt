@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Checks for the local takt-app.org site. Run from the repo root:
+"""Checks for the local takt-it.com site. Run from the repo root:
 
     python3 scripts/test_takt_web.py
 """
@@ -64,6 +64,8 @@ class TaktWebTests(unittest.TestCase):
         self.assertIn("MagSafe", text)
         self.assertIn("Grok", text)
         self.assertIn("does not claim that model is installed", text)
+        self.assertIn("takt-it.com", text)
+        self.assertNotIn("takt-app.org", text)
         lowered = text.lower()
         for needle in FORBIDDEN_HERO:
             self.assertNotIn(needle, lowered)
@@ -74,7 +76,10 @@ class TaktWebTests(unittest.TestCase):
         self.assertEqual(privacy_status, 200)
         self.assertEqual(import_status, 200)
         self.assertIn("The meeting stays on the iPhone.", privacy.decode("utf-8"))
-        self.assertIn("This link opens in Takt.", imported.decode("utf-8"))
+        imported_text = imported.decode("utf-8")
+        self.assertIn("This link opens in Takt.", imported_text)
+        self.assertIn("takt-it.com", imported_text)
+        self.assertNotIn("takt-app.org", imported_text)
 
     def test_import_redirect_keeps_query(self) -> None:
         conn = HTTPConnection("127.0.0.1", self.port, timeout=5)
@@ -110,6 +115,14 @@ class TaktWebTests(unittest.TestCase):
         self.assertNotIn("grok is installed", text)
         self.assertNotIn("child model is running", text)
         self.assertIn("rooted", text)
+
+    def test_canonical_host_is_takt_it_com(self) -> None:
+        sitemap = (SITE_ROOT / "sitemap.xml").read_text(encoding="utf-8")
+        robots = (SITE_ROOT / "robots.txt").read_text(encoding="utf-8")
+        self.assertIn("https://takt-it.com/", sitemap)
+        self.assertIn("https://takt-it.com/sitemap.xml", robots)
+        self.assertNotIn("takt-app.org", sitemap)
+        self.assertNotIn("takt-app.org", robots)
 
 
 if __name__ == "__main__":

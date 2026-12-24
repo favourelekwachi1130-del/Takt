@@ -23,7 +23,7 @@ stay on the iPhone and read back as Messages.
   App Group.
 - **Session stats & rehearsal recap** — wall-clock actuals per segment on the summary screen.
 - **Gantt timeline** — in-app preset timeline view with PNG export, plus Mermaid markdown export.
-- **Share presets as links** — `https://takt-app.org/import?p=…` Universal Links (with legacy
+- **Share presets as links** — `https://takt-it.com/import?p=…` Universal Links (with legacy
   `takt://import?p=…` deep links still accepted). Recipients without the app land on a web
   fallback page with an App Store button.
 - **iCloud sync** — presets mirror to the user's private CloudKit database when available.
@@ -118,8 +118,9 @@ Then open [http://127.0.0.1:8080/](http://127.0.0.1:8080/). Site checks:
 python3 scripts/test_takt_web.py
 ```
 
-The live domain `takt-app.org` is a separate hosting step. This repository does not
-claim the public host is serving until that deploy is verified.
+The public host is `takt-it.com`. You still need to buy that domain, point DNS,
+and attach it on the host. This repository does not purchase the domain, change
+DNS, or claim the public host is serving until that deploy is verified.
 
 ## Build & test
 
@@ -141,26 +142,32 @@ xcodebuild \
 | `PresentationTimer/` | App source: `Engine/` timer core, `Views/`, `Services/`, `Models/`, `Theme/`, `AppIntents/` |
 | `PresentationTimerTests/` | XCTest unit tests (timer engine, preset share URLs) |
 | `TaktWidgetExtension/` | Widgets + Live Activity extension |
-| `WebHostingTemplate/` | Public site for `takt-app.org`: home, privacy, AASA file, `/import/` fallback, Cloudflare Pages config |
+| `WebHostingTemplate/` | Public site for `takt-it.com`: home, privacy, AASA file, `/import/` fallback, Cloudflare Pages config |
 | `scripts/` | Helper scripts (see below) |
 | `docs/` | `ARCHITECTURE.md`, `MagSafeListener.md`, `DomainHosting.md`, `preset.schema.json`, `OptionalCloud.md` |
 
-## Sharing & universal links (takt-app.org)
+## Sharing & universal links (takt-it.com)
 
-Preset share links are HTTPS URLs on `takt-app.org`, so they open in the app when installed
-and fall back to a web page otherwise. To publish the fallback/AASA site:
+Preset share links are HTTPS URLs on `takt-it.com`, so they open in the app when installed
+and fall back to a web page otherwise. Legacy `takt://import?p=…` links still import.
+Personal-team Debug builds omit Associated Domains, so Universal Links need a paid-team
+build after the domain is live.
 
-1. Fill in your Apple Team ID and numeric App Store id and produce a deploy-ready folder:
+To publish the fallback/AASA site:
+
+1. Buy `takt-it.com`, point DNS, and attach the domain on the host.
+2. Fill in your Apple Team ID and numeric App Store id and produce a deploy-ready folder:
 
 ```bash
 python3 scripts/configure_web_template.py \
   --team-id ABCDE12345 --appstore-id 1234567890 --zip
 ```
 
-2. Deploy the output (`build/takt-web/`, or the generated zip) to Cloudflare Pages and
+3. Deploy the output (`build/takt-web/`, or the generated zip) to Cloudflare Pages and
    attach the domain — full click-path in `WebHostingTemplate/CLOUDFLARE-PAGES.txt`.
+4. Verify AASA, then install the new iOS build so Universal Links match `takt-it.com`.
 
-The app's Associated Domains (`applinks:takt-app.org`, `applinks:www.takt-app.org`) are
+The app's Associated Domains (`applinks:takt-it.com`, `applinks:www.takt-it.com`) are
 already configured in `PresentationTimer/PresentationTimer.entitlements`. See
 [`docs/DomainHosting.md`](docs/DomainHosting.md) for the live-domain checklist.
 

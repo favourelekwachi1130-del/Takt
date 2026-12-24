@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Serve the takt-app.org site locally.
+"""Serve the takt-it.com site locally.
 
     python3 scripts/serve_takt_web.py
     python3 scripts/serve_takt_web.py --port 8080

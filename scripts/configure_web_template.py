@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build a deploy-ready copy of WebHostingTemplate/ for takt-app.org.
+"""Build a deploy-ready copy of WebHostingTemplate/ for takt-it.com.
 
 Fills the two placeholders the raw template ships with:
 
@@ -130,9 +130,9 @@ def main() -> None:
     print(
         "\nNext steps:\n"
         "  1. Deploy the folder (or zip) per WebHostingTemplate/CLOUDFLARE-PAGES.txt.\n"
-        "  2. Verify: curl -sI https://takt-app.org/.well-known/apple-app-site-association\n"
+        "  2. Verify: curl -sI https://takt-it.com/.well-known/apple-app-site-association\n"
         "     → expect HTTP 200 and content-type: application/json\n"
-        "  3. Open https://takt-app.org/ and https://takt-app.org/import/ and check the App Store button."
+        "  3. Open https://takt-it.com/ and https://takt-it.com/import/ and check the App Store button."
     )
 
 

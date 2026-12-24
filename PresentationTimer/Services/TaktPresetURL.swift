@@ -3,20 +3,22 @@ import Foundation
 /// Public web domain for **Universal Links** — host `apple-app-site-association` on this domain (see `WebHostingTemplate/`).
 enum TaktWebLink {
     /// Canonical host used in shared URLs (no `www`).
-    static let canonicalHost = "takt-app.org"
+    static let canonicalHost = "takt-it.com"
+    /// Previous public host. Import still accepts it so leftover HTTPS payloads parse.
+    static let legacyCanonicalHost = "takt-app.org"
 
-    /// `https://takt-app.org/import?p=<base64url(JSON)>`
+    /// `https://takt-it.com/import?p=<base64url(JSON)>`
     static var importPath: String { "/import" }
 }
 
-/// Builds shareable **HTTPS** links on **takt-app.org** (opens in Takt via Universal Links) and still accepts legacy `takt://` links.
+/// Builds shareable **HTTPS** links on **takt-it.com** (opens in Takt via Universal Links) and still accepts legacy `takt://` links.
 enum TaktPresetURL {
     static let scheme = "takt"
     static let hostImport = "import"
 
     // MARK: - Share
 
-    /// Primary share URL: **`https://takt-app.org/import?p=…`** (Universal Link when the domain is configured).
+    /// Primary share URL: **`https://takt-it.com/import?p=…`** (Universal Link when the domain is configured).
     static func shareURL(for preset: Preset) throws -> URL {
         let p = try encodedPayloadBase64URL(for: preset)
         var c = URLComponents()
@@ -53,7 +55,7 @@ enum TaktPresetURL {
 
     // MARK: - Import
 
-    /// Parses **`https://takt-app.org/import?p=…`**, **`https://www.takt-app.org/...`**, or **`takt://import?p=…`**.
+    /// Parses **`https://takt-it.com/import?p=…`**, **`https://www.takt-it.com/...`**, leftover **`https://takt-app.org/...`**, or **`takt://import?p=…`**.
     static func importPreset(from url: URL) throws -> Preset {
         guard let raw = extractPayloadParameter(from: url), !raw.isEmpty else {
             throw URLError(.badURL)
@@ -90,7 +92,10 @@ enum TaktPresetURL {
 
     private static func isApprovedWebHost(_ host: String?) -> Bool {
         guard let h = host?.lowercased() else { return false }
-        return h == TaktWebLink.canonicalHost || h == "www.\(TaktWebLink.canonicalHost)"
+        if h == TaktWebLink.canonicalHost || h == "www.\(TaktWebLink.canonicalHost)" {
+            return true
+        }
+        return h == TaktWebLink.legacyCanonicalHost || h == "www.\(TaktWebLink.legacyCanonicalHost)"
     }
 
     private static func pathMatchesImport(_ path: String) -> Bool {

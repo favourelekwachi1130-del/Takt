@@ -79,7 +79,7 @@ struct PresentationTimerApp: App {
         handleIncomingPresetURL(url, presetStore: presetStore)
     }
 
-    /// Universal Links (`https://takt-app.org/import?p=…`) and custom scheme (`takt://import?p=…`).
+    /// Universal Links (`https://takt-it.com/import?p=…`) and custom scheme (`takt://import?p=…`).
     private static func handleIncomingPresetURL(_ url: URL, presetStore: PresetStore) {
         guard let imported = try? TaktPresetURL.importPreset(from: url) else { return }
         presetStore.upsert(imported)

@@ -79,7 +79,7 @@ struct PresetEditorView: View {
                     ShareLink(
                         item: url,
                         subject: Text(preset.name),
-                        message: Text("Opens in Takt if installed (takt-app.org). Otherwise use the App Store page for Takt, then open the link again."),
+                        message: Text("Opens in Takt if installed (takt-it.com). Otherwise use the App Store page for Takt, then open the link again."),
                         preview: SharePreview(preset.name, image: Image(systemName: "link"))
                     ) {
                         Label("Plan link", systemImage: "link")

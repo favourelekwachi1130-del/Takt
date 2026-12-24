@@ -17,7 +17,7 @@ final class TaktLiveSessionTests: XCTestCase {
 
     func testUnknownLivePathIsIgnored() {
         XCTAssertNil(TaktLiveSessionURL.destination(from: URL(string: "takt://live/settings")!))
-        XCTAssertNil(TaktLiveSessionURL.destination(from: URL(string: "https://takt-app.org/live/talk")!))
+        XCTAssertNil(TaktLiveSessionURL.destination(from: URL(string: "https://takt-it.com/live/talk")!))
     }
 
     func testIslandConversionStaysInsideLiveActivityLimit() {

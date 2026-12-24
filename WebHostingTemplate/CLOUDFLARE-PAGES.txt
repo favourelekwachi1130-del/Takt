@@ -1,7 +1,10 @@
-Deploy takt-app.org on Cloudflare (Pages) — step by step
+Deploy takt-it.com on Cloudflare (Pages) — step by step
 =========================================================
 
-Assumptions: takt-app.org is already in your Cloudflare account (DNS tab exists).
+The public host is takt-it.com. Buy that domain first, add it to Cloudflare
+(or point its DNS at the host), then attach it to the Pages project.
+This repository does not purchase the domain or change DNS.
+
 You are only publishing static files (no server to buy).
 
 ------------------------------------------------------------
@@ -47,17 +50,18 @@ Option 2 — Git (good for updates)
   4. Save and deploy.
 
 ------------------------------------------------------------
-C) Attach your real domain (takt-app.org)
+C) Attach your real domain (takt-it.com)
 ------------------------------------------------------------
 
-1. In the Pages project → Custom domains → Set up a domain.
-2. Enter: takt-app.org
-3. Cloudflare will add the DNS records for you if the zone is already on Cloudflare.
+1. After you buy takt-it.com, add the zone in Cloudflare (or point DNS at the host).
+2. In the Pages project → Custom domains → Set up a domain.
+3. Enter: takt-it.com
+4. Cloudflare will add the DNS records for you if the zone is already on Cloudflare.
    - Apex: often CNAME flattening to your *.pages.dev hostname.
-4. Wait until SSL shows “Active” (usually minutes).
+5. Wait until SSL shows “Active” (usually minutes).
 
-Optional: add www.takt-app.org the same way, then add a redirect rule:
-  Rules → Redirect Rules → e.g. “If hostname equals www.takt-app.org → redirect to https://takt-app.org/$1”
+Optional: add www.takt-it.com the same way, then add a redirect rule:
+  Rules → Redirect Rules → e.g. “If hostname equals www.takt-it.com → redirect to https://takt-it.com/$1”
   (So shared links stay on the apex you use in the app.)
 
 ------------------------------------------------------------
@@ -66,21 +70,21 @@ D) Verify (do not skip)
 
 In Terminal:
 
-  curl -sI "https://takt-app.org/.well-known/apple-app-site-association"
+  curl -sI "https://takt-it.com/.well-known/apple-app-site-association"
 
 You should see:
   HTTP/2 200
   content-type: application/json   (or includes application/json)
 
-  curl -s "https://takt-app.org/.well-known/apple-app-site-association" | head
+  curl -s "https://takt-it.com/.well-known/apple-app-site-association" | head
 
 Should print JSON starting with { "applinks"
 
 Open in a browser:
-  https://takt-app.org/
-  https://takt-app.org/privacy/
-  https://takt-app.org/import/
-  https://takt-app.org/import?p=test
+  https://takt-it.com/
+  https://takt-it.com/privacy/
+  https://takt-it.com/import/
+  https://takt-it.com/import?p=test
   (After _redirects: /import should 308 to /import/ and preserve query string on the landing page.)
 
 Apple’s CDN caches AASA; after you change it, validation can take a short time.
@@ -89,8 +93,9 @@ Apple’s CDN caches AASA; after you change it, validation can take a short time
 E) iOS app checklist (already in your Xcode project)
 ------------------------------------------------------------
 
-- Associated Domains: applinks:takt-app.org (and www if you use it).
-- Install a build on device, paste a real share link from the app in Notes, tap it:
+- Associated Domains: applinks:takt-it.com (and www if you use it).
+- Personal-team Debug builds omit Associated Domains.
+- Install a paid-team build on device, paste a real share link from the app in Notes, tap it:
   - With app installed → should open Takt and import.
   - Without app → Safari opens fallback page → App Store link.
 
