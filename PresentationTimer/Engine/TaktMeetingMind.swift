@@ -82,7 +82,7 @@ struct TaktMeetingRecord: Equatable, Codable, Sendable, Identifiable {
     var audioFileName: String?
     /// How speaker turns were sensed. Labels stay anonymous either way.
     var speakerSense: TaktSpeakerSense?
-    /// Last time the live transcript was written. Stop uses this to skip a CAF re-read.
+    /// Last time the live transcript was written. A fresh value does not prove the opening was kept.
     var lastLiveCaptureAt: Date?
     /// True while this unfinished meeting was still supposed to be listening.
     var listeningWasActive: Bool?

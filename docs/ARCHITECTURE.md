@@ -80,7 +80,9 @@ Dependencies point DOWN only. Domain never imports SwiftUI or talks to the syste
    source is still valid. A killed process restores the unfinished meeting and
    auto-resumes listening when consent, microphone permission, and the original source
    still hold. Stop interprets the durable live transcript and re-reads the CAF only
-   when that transcript is missing, truncated, or clearly shorter than the recording.
+   when that transcript is missing, truncated, or does not cover the recording from
+   near the start through near the end. A recent live-capture timestamp is not proof
+   that the opening was kept.
    The MagSafe source runs only when the Takt listener is the current audio input; a
    missing accessory fails closed and never falls back to the phone mic. The transcript is verbatim speech in the language
    that was spoken. Engines that can detect language tag each line; engines that

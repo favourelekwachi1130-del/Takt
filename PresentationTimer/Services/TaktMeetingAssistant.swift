@@ -759,9 +759,9 @@ final class TaktMeetingAssistant: ObservableObject {
     }
 
     /// Re-reads the on-device CAF only when the live transcript is missing,
-    /// truncated, or clearly shorter than the recording. A complete live
-    /// transcript is interpreted immediately. A trailing window is never stored
-    /// as the whole meeting.
+    /// truncated, or does not cover the recording from near the start through
+    /// near the end. A complete live transcript is interpreted immediately.
+    /// A trailing window is never stored as the whole meeting.
     private func transcriptCoveringWholeRecording(
         meeting: TaktMeetingRecord,
         liveLines: [TaktTranscriptLine]

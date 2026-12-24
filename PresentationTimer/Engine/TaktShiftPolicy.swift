@@ -117,9 +117,23 @@ enum TaktBackgroundWorkPolicy {
 }
 
 /// Decide whether Stop must re-read the CAF. A complete live transcript is enough.
+/// Coverage is the span of final `spokenAt` values from near `startedAt` through
+/// near `endedAt`. A recent `lastLiveCaptureAt` only shows capture was still
+/// writing; it does not prove the opening was kept.
 enum TaktTranscriptCoverage {
+    /// Long meetings may sit silent this long at either edge and still count as covered.
     static let trailingGapSeconds: TimeInterval = 90
-    static let openingGapSeconds: TimeInterval = 180
+    static let openingGapSeconds: TimeInterval = 90
+    /// Short clips still need a few seconds of slack around the first and last line.
+    static let minimumEdgeSlackSeconds: TimeInterval = 8
+    static let shortRecordingSeconds: TimeInterval = 1.5
+
+    /// How far the first or last final line may sit from an edge and still cover it.
+    /// Scales with duration so an 80-second clip and an hour-plus meeting share one rule.
+    static func edgeSlack(for recordingDuration: TimeInterval) -> TimeInterval {
+        let scaled = recordingDuration * 0.25
+        return min(openingGapSeconds, max(minimumEdgeSlackSeconds, scaled))
+    }
 
     static func needsFileReread(
         liveLines: [TaktTranscriptLine],
@@ -128,30 +142,34 @@ enum TaktTranscriptCoverage {
         recordingDuration: TimeInterval,
         lastLiveCaptureAt: Date?
     ) -> Bool {
-        let finals = liveLines.filter {
-            $0.isFinal && !$0.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-        }
-        if recordingDuration <= 1.5 {
-            return finals.isEmpty && recordingDuration > 1.5
+        let finals = liveLines
+            .filter {
+                $0.isFinal && !$0.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+            }
+            .sorted { $0.spokenAt < $1.spokenAt }
+        if recordingDuration <= shortRecordingSeconds {
+            return false
         }
         if finals.isEmpty {
             return true
         }
-        if let lastLiveCaptureAt, endedAt.timeIntervalSince(lastLiveCaptureAt) > trailingGapSeconds {
+        guard let first = finals.first, let last = finals.last else {
             return true
         }
-        if recordingDuration > 10 * 60,
-           let first = finals.first {
-            let openingGap = first.spokenAt.timeIntervalSince(startedAt)
-            if openingGap > openingGapSeconds, openingGap > recordingDuration * 0.25 {
-                return true
-            }
+        let slack = edgeSlack(for: recordingDuration)
+        let openingGap = first.spokenAt.timeIntervalSince(startedAt)
+        if openingGap > slack {
+            return true
         }
-        if lastLiveCaptureAt == nil, let last = finals.last {
-            let uncovered = endedAt.timeIntervalSince(last.spokenAt)
-            if uncovered > max(trailingGapSeconds, recordingDuration * 0.35) {
-                return true
-            }
+        let trailingGap = endedAt.timeIntervalSince(last.spokenAt)
+        if trailingGap > slack {
+            return true
+        }
+        // A heartbeat that died long before Stop is extra evidence the file may hold more.
+        // A fresh heartbeat never overrides a late first line or an early last line.
+        if let lastLiveCaptureAt,
+           endedAt.timeIntervalSince(lastLiveCaptureAt) > trailingGapSeconds {
+            return true
         }
         return false
     }

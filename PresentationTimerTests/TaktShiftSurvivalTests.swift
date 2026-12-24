@@ -230,6 +230,107 @@ final class TaktShiftSurvivalTests: XCTestCase {
         )
     }
 
+    func testEightySecondTrailingLiveWindowMustRereadTheCAF() {
+        let start = Date(timeIntervalSince1970: 1_800_410_000)
+        let end = start.addingTimeInterval(80)
+        let trailingOnly = [
+            TaktTranscriptLine(spokenAt: start.addingTimeInterval(60), text: "Only the last twenty seconds.", isFinal: true),
+            TaktTranscriptLine(spokenAt: start.addingTimeInterval(78), text: "The ending stayed.", isFinal: true)
+        ]
+        XCTAssertTrue(
+            TaktTranscriptCoverage.needsFileReread(
+                liveLines: trailingOnly,
+                startedAt: start,
+                endedAt: end,
+                recordingDuration: 80,
+                lastLiveCaptureAt: end.addingTimeInterval(-1)
+            ),
+            "A fresh lastLiveCaptureAt must not hide a missing opening on a short clip."
+        )
+    }
+
+    func testEightySecondCompleteLiveTranscriptSkipsTheCAFReread() {
+        let start = Date(timeIntervalSince1970: 1_800_410_080)
+        let end = start.addingTimeInterval(80)
+        let covered = [
+            TaktTranscriptLine(spokenAt: start.addingTimeInterval(3), text: "Opening stayed.", isFinal: true),
+            TaktTranscriptLine(spokenAt: start.addingTimeInterval(40), text: "The middle stayed.", isFinal: true),
+            TaktTranscriptLine(spokenAt: start.addingTimeInterval(77), text: "Closing stayed.", isFinal: true)
+        ]
+        XCTAssertFalse(
+            TaktTranscriptCoverage.needsFileReread(
+                liveLines: covered,
+                startedAt: start,
+                endedAt: end,
+                recordingDuration: 80,
+                lastLiveCaptureAt: end.addingTimeInterval(-1)
+            )
+        )
+    }
+
+    func testHourPlusCompleteLiveTranscriptSkipsTheCAFReread() {
+        let start = Date(timeIntervalSince1970: 1_800_420_000)
+        let duration: TimeInterval = 3_900
+        let end = start.addingTimeInterval(duration)
+        let covered = [
+            TaktTranscriptLine(spokenAt: start.addingTimeInterval(6), text: "Hour opening stayed.", isFinal: true),
+            TaktTranscriptLine(spokenAt: start.addingTimeInterval(1_800), text: "The middle stayed.", isFinal: true),
+            TaktTranscriptLine(spokenAt: end.addingTimeInterval(-10), text: "Hour closing stayed.", isFinal: true)
+        ]
+        XCTAssertFalse(
+            TaktTranscriptCoverage.needsFileReread(
+                liveLines: covered,
+                startedAt: start,
+                endedAt: end,
+                recordingDuration: duration,
+                lastLiveCaptureAt: end.addingTimeInterval(-2)
+            )
+        )
+    }
+
+    func testEmptyLiveLinesWithARealRecordingMustRereadTheCAF() {
+        let start = Date(timeIntervalSince1970: 1_800_430_000)
+        let end = start.addingTimeInterval(80)
+        XCTAssertTrue(
+            TaktTranscriptCoverage.needsFileReread(
+                liveLines: [],
+                startedAt: start,
+                endedAt: end,
+                recordingDuration: 80,
+                lastLiveCaptureAt: end
+            )
+        )
+        XCTAssertTrue(
+            TaktTranscriptCoverage.needsFileReread(
+                liveLines: [
+                    TaktTranscriptLine(spokenAt: start.addingTimeInterval(10), text: "   ", isFinal: true)
+                ],
+                startedAt: start,
+                endedAt: end,
+                recordingDuration: 80,
+                lastLiveCaptureAt: end
+            )
+        )
+    }
+
+    func testEightySecondLiveTranscriptThatEndsEarlyMustRereadTheCAF() {
+        let start = Date(timeIntervalSince1970: 1_800_440_000)
+        let end = start.addingTimeInterval(80)
+        let endedEarly = [
+            TaktTranscriptLine(spokenAt: start.addingTimeInterval(4), text: "Opening stayed.", isFinal: true),
+            TaktTranscriptLine(spokenAt: start.addingTimeInterval(40), text: "Then the live window stopped.", isFinal: true)
+        ]
+        XCTAssertTrue(
+            TaktTranscriptCoverage.needsFileReread(
+                liveLines: endedEarly,
+                startedAt: start,
+                endedAt: end,
+                recordingDuration: 80,
+                lastLiveCaptureAt: end.addingTimeInterval(-1)
+            )
+        )
+    }
+
     func testIdleTimerSleepsUnlessTheLiveSurfaceIsVisible() {
         XCTAssertTrue(
             TaktIdleTimerPolicy.shouldKeepScreenAwake(
