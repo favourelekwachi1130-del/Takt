@@ -80,6 +80,30 @@ enum HapticsService {
         }
     }
 
+    /// Talk is live. One quiet tap; countdown already has its own beats.
+    static func talkStarted() {
+        lightImpact.prepare()
+        lightImpact.impactOccurred(intensity: 0.72)
+    }
+
+    /// Pause or resume from the timer or the Island.
+    static func sessionPausedOrResumed() {
+        lightImpact.prepare()
+        lightImpact.impactOccurred(intensity: 0.64)
+    }
+
+    /// Meeting listening started. Slightly firmer than a timer tap so the mic handoff is felt.
+    static func listenStarted() {
+        mediumImpact.prepare()
+        mediumImpact.impactOccurred(intensity: 0.78)
+    }
+
+    /// Stop and Interpret. Confirms the recording ended without a success fanfare.
+    static func listenStopped() {
+        mediumImpact.prepare()
+        mediumImpact.impactOccurred(intensity: 0.7)
+    }
+
     /// Session finished.
     static func playSessionComplete(intensity user: TaktUserSettings.HapticIntensity = TaktUserSettings.hapticIntensity) {
         notification.prepare()

@@ -49,11 +49,11 @@ struct PresentationTimerApp: App {
                     .environmentObject(rehearsalCoach)
                     .environment(\.taktLaunchSplashDismissed, !showLaunchSplash)
                     .onOpenURL { url in
-                        Self.handleIncomingPresetURL(url, presetStore: presetStore)
+                        Self.handleIncomingURL(url, presetStore: presetStore)
                     }
                     .onContinueUserActivity(NSUserActivityTypeBrowsingWeb) { activity in
                         guard let url = activity.webpageURL else { return }
-                        Self.handleIncomingPresetURL(url, presetStore: presetStore)
+                        Self.handleIncomingURL(url, presetStore: presetStore)
                     }
 
                 if showLaunchSplash {
@@ -67,6 +67,16 @@ struct PresentationTimerApp: App {
                 }
             }
         }
+    }
+
+    /// Live Activity taps (`takt://live/talk`, `takt://live/meeting`) and preset import links.
+    private static func handleIncomingURL(_ url: URL, presetStore: PresetStore) {
+        if let destination = TaktLiveSessionURL.destination(from: url) {
+            TaktPendingLiveSession.set(destination)
+            NotificationCenter.default.post(name: .taktOpenLiveSession, object: destination.rawValue)
+            return
+        }
+        handleIncomingPresetURL(url, presetStore: presetStore)
     }
 
     /// Universal Links (`https://takt-app.org/import?p=…`) and custom scheme (`takt://import?p=…`).

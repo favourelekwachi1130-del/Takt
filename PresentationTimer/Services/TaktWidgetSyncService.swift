@@ -102,6 +102,13 @@ enum TaktWidgetSyncService {
         )
         snap.save()
 
+        // Request the Live Activity on this turn so leaving the app hands the session
+        // to the Island instead of waiting for the next run-loop hop.
+        TaktLiveActivityController.shared.startIfNeeded(
+            engine: engine,
+            snapshot: snap,
+            presetName: preset.name
+        )
         Task { @MainActor in
             await TaktLiveActivityController.shared.reconcileLiveActivity(
                 engine: engine,
@@ -143,14 +150,22 @@ enum TaktWidgetSyncService {
 
     /// Meeting recording occupies the Island with the Takt mark instead of the system mic.
     static func syncMeeting(title: String, elapsed: TimeInterval, listening: Bool) {
-        Task { @MainActor in
-            if listening {
+        let seconds = max(0, Int(elapsed.rounded(.down)))
+        if listening {
+            TaktMeetingLiveActivityController.shared.startIfNeeded(
+                title: title,
+                elapsedSeconds: seconds,
+                accentPaletteRaw: currentAccentPaletteRaw()
+            )
+            Task { @MainActor in
                 await TaktMeetingLiveActivityController.shared.reconcile(
                     title: title,
-                    elapsedSeconds: max(0, Int(elapsed.rounded(.down))),
+                    elapsedSeconds: seconds,
                     accentPaletteRaw: currentAccentPaletteRaw()
                 )
-            } else {
+            }
+        } else {
+            Task { @MainActor in
                 await TaktMeetingLiveActivityController.shared.endAll()
             }
         }
@@ -212,6 +227,41 @@ private final class TaktLiveActivityController {
         }
     }
 
+    /// Starts the Island immediately when a talk is live and no activity is cached.
+    func startIfNeeded(
+        engine: TimerEngine,
+        snapshot: TaktTimerSnapshot,
+        presetName: String
+    ) {
+        guard #available(iOS 16.2, *) else { return }
+        guard cached == nil, isLiveTalk(engine) else { return }
+        // A leftover activity from a previous launch must be ended first so the Island
+        // does not keep drawing with an old widget.
+        guard Activity<TaktTimerAttributes>.activities.isEmpty else { return }
+        let auth = ActivityAuthorizationInfo()
+        guard auth.areActivitiesEnabled else { return }
+
+        let state = snapshot.contentState()
+        let stale = TaktWidgetSyncService.liveActivityStaleDate(
+            talkEndDate: snapshot.talkEndDate,
+            segmentEndDate: snapshot.segmentEndDate,
+            updatedAt: snapshot.updatedAt,
+            isPaused: snapshot.isPaused
+        )
+        let content = ActivityContent(state: state, staleDate: stale)
+        do {
+            cached = try Activity.request(
+                attributes: TaktTimerAttributes(presetName: presetName),
+                content: content,
+                pushType: nil
+            )
+            log.debug("Live Activity started.")
+        } catch {
+            log.error("Live Activity request failed: \(error.localizedDescription, privacy: .public)")
+            cached = nil
+        }
+    }
+
     func reconcileLiveActivity(
         engine: TimerEngine,
         snapshot: TaktTimerSnapshot,
@@ -254,17 +304,7 @@ private final class TaktLiveActivityController {
         }
 
         if cached == nil {
-            do {
-                cached = try Activity.request(
-                    attributes: TaktTimerAttributes(presetName: presetName),
-                    content: content,
-                    pushType: nil
-                )
-                log.debug("Live Activity started.")
-            } catch {
-                log.error("Live Activity request failed: \(error.localizedDescription, privacy: .public)")
-                cached = nil
-            }
+            startIfNeeded(engine: engine, snapshot: snapshot, presetName: presetName)
         } else {
             await cached?.update(content)
         }
@@ -286,6 +326,32 @@ private final class TaktMeetingLiveActivityController {
     private let log = Logger(subsystem: "com.presentationtimer.PresentationTimer", category: "MeetingLiveActivity")
     private var cached: Activity<TaktMeetingAttributes>?
 
+    func startIfNeeded(title: String, elapsedSeconds: Int, accentPaletteRaw: String) {
+        guard #available(iOS 16.2, *) else { return }
+        guard cached == nil else { return }
+        guard Activity<TaktMeetingAttributes>.activities.isEmpty else { return }
+        let auth = ActivityAuthorizationInfo()
+        guard auth.areActivitiesEnabled else { return }
+
+        let state = TaktMeetingAttributes.ContentState(
+            title: title,
+            elapsedSeconds: elapsedSeconds,
+            accentPaletteRaw: accentPaletteRaw
+        )
+        let content = ActivityContent(state: state, staleDate: Date().addingTimeInterval(8 * 3600))
+        do {
+            cached = try Activity.request(
+                attributes: TaktMeetingAttributes(meetingTitle: title),
+                content: content,
+                pushType: nil
+            )
+            log.debug("Meeting Live Activity started.")
+        } catch {
+            log.error("Meeting Live Activity request failed: \(error.localizedDescription, privacy: .public)")
+            cached = nil
+        }
+    }
+
     func reconcile(title: String, elapsedSeconds: Int, accentPaletteRaw: String) async {
         guard #available(iOS 16.2, *) else { return }
         let auth = ActivityAuthorizationInfo()
@@ -303,17 +369,7 @@ private final class TaktMeetingLiveActivityController {
 
         if cached == nil {
             await endAll()
-            do {
-                cached = try Activity.request(
-                    attributes: TaktMeetingAttributes(meetingTitle: title),
-                    content: content,
-                    pushType: nil
-                )
-                log.debug("Meeting Live Activity started.")
-            } catch {
-                log.error("Meeting Live Activity request failed: \(error.localizedDescription, privacy: .public)")
-                cached = nil
-            }
+            startIfNeeded(title: title, elapsedSeconds: elapsedSeconds, accentPaletteRaw: accentPaletteRaw)
         } else {
             await cached?.update(content)
         }

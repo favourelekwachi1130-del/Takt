@@ -47,6 +47,10 @@ Dependencies point DOWN only. Domain never imports SwiftUI or talks to the syste
 3. **Live Island clock.** The Island shows the remaining time Takt pushes each second.
    It does not run its own countdown, so a finished talk cannot restart the Island clock.
    Finishing a talk, or launching with no active talk, ends the Live Activity.
+   Starting a talk or meeting requests the Live Activity immediately. Compact and
+   minimal presentations keep the Takt mark; expanded converts that mark to a
+   microphone. Tapping the Island opens `takt://live/talk` or `takt://live/meeting`
+   and lands on the live session.
 4. **Coalesced persistence.** `PresetStore` collapses edit bursts into one encode + atomic
    write + index publish per 250 ms of quiet; `flushSaves()` runs on backgrounding so the
    debounce window never loses data.

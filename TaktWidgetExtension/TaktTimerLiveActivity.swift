@@ -14,12 +14,13 @@ struct TaktTimerLiveActivityWidget: Widget {
                 presetName: context.attributes.presetName,
                 isStale: context.isStale
             )
+            .widgetURL(TaktLiveSessionURL.talk)
         } dynamicIsland: { context in
             let accent = taktIslandAccent(context.state.accentPaletteRaw)
             DynamicIsland {
                 DynamicIslandExpandedRegion(.leading) {
                     HStack(alignment: .center, spacing: 8) {
-                        TaktIslandExpandedMark(paletteRaw: context.state.accentPaletteRaw, size: 22)
+                        TaktIslandExpandedMark(paletteRaw: context.state.accentPaletteRaw, size: TaktIslandCraft.expandedMarkSize)
                         VStack(alignment: .leading, spacing: 2) {
                             Text(context.state.segmentTitle)
                                 .font(.caption.weight(.semibold))
@@ -64,7 +65,7 @@ struct TaktTimerLiveActivityWidget: Widget {
                     .frame(maxWidth: .infinity, alignment: .leading)
                 }
             } compactLeading: {
-                TaktIslandLogo(paletteRaw: context.state.accentPaletteRaw, size: 20, forceDarkBars: true)
+                TaktIslandCompactMark(paletteRaw: context.state.accentPaletteRaw)
             } compactTrailing: {
                 islandTimerText(context.state, isStale: context.isStale)
                     .font(.caption.weight(.bold).monospacedDigit())
@@ -73,9 +74,10 @@ struct TaktTimerLiveActivityWidget: Widget {
                     .minimumScaleFactor(0.5)
                     .frame(width: 44, alignment: .trailing)
             } minimal: {
-                TaktIslandLogo(paletteRaw: context.state.accentPaletteRaw, size: 18, forceDarkBars: true)
+                TaktIslandMinimalMark(paletteRaw: context.state.accentPaletteRaw)
             }
             .keylineTint(accent)
+            .widgetURL(TaktLiveSessionURL.talk)
         }
     }
 }
@@ -88,13 +90,14 @@ struct TaktMeetingLiveActivityWidget: Widget {
                 elapsedSeconds: context.state.elapsedSeconds,
                 paletteRaw: context.state.accentPaletteRaw
             )
+            .widgetURL(TaktLiveSessionURL.meeting)
         } dynamicIsland: { context in
             let accent = taktIslandAccent(context.state.accentPaletteRaw)
             let title = context.state.title.isEmpty ? context.attributes.meetingTitle : context.state.title
             DynamicIsland {
                 DynamicIslandExpandedRegion(.leading) {
                     HStack(alignment: .center, spacing: 8) {
-                        TaktIslandExpandedMark(paletteRaw: context.state.accentPaletteRaw, size: 22)
+                        TaktIslandExpandedMark(paletteRaw: context.state.accentPaletteRaw, size: TaktIslandCraft.expandedMarkSize)
                         VStack(alignment: .leading, spacing: 2) {
                             Text("Listening")
                                 .font(.caption.weight(.semibold))
@@ -110,9 +113,11 @@ struct TaktMeetingLiveActivityWidget: Widget {
                     .frame(maxWidth: .infinity, alignment: .leading)
                 }
                 DynamicIslandExpandedRegion(.trailing) {
-                    meetingElapsedText(context.state.elapsedSeconds)
-                        .font(.caption.weight(.bold).monospacedDigit())
-                        .foregroundStyle(.white)
+                    Text("On this iPhone")
+                        .font(.caption2.weight(.semibold))
+                        .foregroundStyle(.white.opacity(0.55))
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.7)
                         .frame(maxWidth: .infinity, alignment: .trailing)
                 }
                 DynamicIslandExpandedRegion(.center) {
@@ -133,7 +138,7 @@ struct TaktMeetingLiveActivityWidget: Widget {
                         .frame(maxWidth: .infinity, alignment: .leading)
                 }
             } compactLeading: {
-                TaktIslandLogo(paletteRaw: context.state.accentPaletteRaw, size: 20, forceDarkBars: true)
+                TaktIslandCompactMark(paletteRaw: context.state.accentPaletteRaw)
             } compactTrailing: {
                 meetingElapsedText(context.state.elapsedSeconds)
                     .font(.caption.weight(.bold).monospacedDigit())
@@ -142,10 +147,38 @@ struct TaktMeetingLiveActivityWidget: Widget {
                     .minimumScaleFactor(0.5)
                     .frame(width: 44, alignment: .trailing)
             } minimal: {
-                TaktIslandLogo(paletteRaw: context.state.accentPaletteRaw, size: 18, forceDarkBars: true)
+                TaktIslandMinimalMark(paletteRaw: context.state.accentPaletteRaw)
             }
             .keylineTint(accent)
+            .widgetURL(TaktLiveSessionURL.meeting)
         }
+    }
+}
+
+/// Compact leading mark, sized for the 36.67 pt Island slot and limited-width landscape.
+private struct TaktIslandCompactMark: View {
+    var paletteRaw: String
+    @Environment(\.isDynamicIslandLimitedInWidth) private var limitedWidth
+
+    var body: some View {
+        TaktIslandLogo(
+            paletteRaw: paletteRaw,
+            size: limitedWidth ? TaktIslandCraft.limitedMarkSize : TaktIslandCraft.compactMarkSize,
+            forceDarkBars: true
+        )
+    }
+}
+
+private struct TaktIslandMinimalMark: View {
+    var paletteRaw: String
+    @Environment(\.isDynamicIslandLimitedInWidth) private var limitedWidth
+
+    var body: some View {
+        TaktIslandLogo(
+            paletteRaw: paletteRaw,
+            size: limitedWidth ? TaktIslandCraft.limitedMarkSize : TaktIslandCraft.minimalMarkSize,
+            forceDarkBars: true
+        )
     }
 }
 
@@ -184,64 +217,78 @@ private struct TaktIslandLogo: View {
                     .foregroundStyle(.primary)
             }
         }
-        .frame(width: size, height: size)
+        .frame(width: size, height: size, alignment: .center)
         .environment(\.colorScheme, forceDarkBars ? .dark : colorScheme)
         .accessibilityLabel("Takt")
     }
 }
 
-/// Expanded Island identity: start as the Takt mark, then convert to a microphone.
-/// Live Activities can animate opacity/scale transitions for up to two seconds.
-/// A true vector morph from the custom mark into `mic.fill` is not available, and
-/// repeating `symbolEffect` animations are ignored, so this is a native crossfade.
+/// Expanded Island identity: the Takt mark is already present as the Island opens,
+/// then settles into a microphone. Both layers stay mounted so the change is a
+/// continuous crossfade, not a delayed swap. A true vector morph is not available
+/// in Live Activities, and repeating `symbolEffect` animations are ignored.
 private struct TaktIslandExpandedMark: View {
     var paletteRaw: String
-    var size: CGFloat = 22
+    var size: CGFloat = TaktIslandCraft.expandedMarkSize
 
     @Environment(\.isLuminanceReduced) private var isLuminanceReduced
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var convertedToMic = false
     @State private var conversionID = 0
+    /// Live Activities ignore `Transaction`, so collapse snaps the mark back by clearing animation.
+    @State private var animateConversion = true
 
     var body: some View {
         ZStack {
-            if convertedToMic {
-                Image(systemName: "mic.fill")
-                    .font(.system(size: size * 0.72, weight: .semibold))
-                    .foregroundStyle(taktIslandAccent(paletteRaw))
-                    .widgetAccentable()
-                    .transition(.opacity.combined(with: .scale(scale: 0.72)))
-                    .accessibilityLabel("Recording")
-            } else {
-                TaktIslandLogo(paletteRaw: paletteRaw, size: size, forceDarkBars: true)
-                    .transition(.opacity.combined(with: .scale(scale: 0.72)))
-            }
+            TaktIslandLogo(paletteRaw: paletteRaw, size: size, forceDarkBars: true)
+                .opacity(convertedToMic ? 0 : 1)
+                .scaleEffect(convertedToMic ? TaktIslandCraft.conversionScale : 1)
+                .accessibilityHidden(convertedToMic)
+            Image(systemName: "mic.fill")
+                .font(.system(size: size * 0.72, weight: .semibold))
+                .foregroundStyle(taktIslandAccent(paletteRaw))
+                .widgetAccentable()
+                .opacity(convertedToMic ? 1 : 0)
+                .scaleEffect(convertedToMic ? 1 : TaktIslandCraft.conversionScale)
+                .accessibilityHidden(!convertedToMic)
+                .accessibilityLabel("Recording")
         }
         .frame(width: size, height: size)
         .animation(conversionAnimation, value: convertedToMic)
         .onAppear(perform: startConversion)
-        .onDisappear {
-            conversionID += 1
-            convertedToMic = false
-        }
+        .onDisappear(perform: restoreMark)
+    }
+
+    private var skipsMotion: Bool {
+        isLuminanceReduced || reduceMotion
     }
 
     private var conversionAnimation: Animation? {
-        isLuminanceReduced ? nil : .easeInOut(duration: 0.45)
+        (skipsMotion || !animateConversion) ? nil : .timingCurve(0.22, 0.08, 0.16, 1.0, duration: TaktIslandCraft.conversionDuration)
     }
 
     private func startConversion() {
         conversionID += 1
         let id = conversionID
-        if isLuminanceReduced {
+        animateConversion = false
+        convertedToMic = false
+        if skipsMotion {
             convertedToMic = true
             return
         }
-        convertedToMic = false
+        animateConversion = true
         Task { @MainActor in
-            try? await Task.sleep(for: .milliseconds(280))
+            try? await Task.sleep(for: .milliseconds(TaktIslandCraft.conversionHoldMilliseconds))
             guard id == conversionID else { return }
             convertedToMic = true
         }
+    }
+
+    /// Collapse restores the mark immediately so the next expand starts from the same object.
+    private func restoreMark() {
+        conversionID += 1
+        animateConversion = false
+        convertedToMic = false
     }
 }
 
@@ -274,10 +321,12 @@ private func segmentBadge(_ state: TaktTimerAttributes.ContentState) -> String {
 @ViewBuilder
 private func islandTimerText(_ state: TaktTimerAttributes.ContentState, isStale: Bool) -> some View {
     Text(taktFormatTime(frozenRemainingSeconds(state, isStale: isStale)))
+        .contentTransition(.numericText(countsDown: true))
 }
 
-private func meetingElapsedText(_ seconds: Int) -> Text {
+private func meetingElapsedText(_ seconds: Int) -> some View {
     Text(taktFormatTime(max(0, seconds)))
+        .contentTransition(.numericText())
 }
 
 private func frozenRemainingSeconds(_ state: TaktTimerAttributes.ContentState, isStale: Bool) -> Int {
@@ -385,7 +434,7 @@ private struct TaktLiveActivityLockView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack(alignment: .center, spacing: 12) {
-                TaktIslandLogo(paletteRaw: state.accentPaletteRaw, size: 28, forceDarkBars: !isLight)
+                TaktIslandLogo(paletteRaw: state.accentPaletteRaw, size: TaktIslandCraft.lockMarkSize, forceDarkBars: !isLight)
                 VStack(alignment: .leading, spacing: 3) {
                     Text(state.segmentTitle)
                         .font(.headline.weight(.semibold))
@@ -433,7 +482,7 @@ private struct TaktMeetingLiveActivityLockView: View {
 
     var body: some View {
         HStack(alignment: .center, spacing: 12) {
-            TaktIslandLogo(paletteRaw: paletteRaw, size: 28, forceDarkBars: !isLight)
+            TaktIslandLogo(paletteRaw: paletteRaw, size: TaktIslandCraft.lockMarkSize, forceDarkBars: !isLight)
             VStack(alignment: .leading, spacing: 3) {
                 Text("Listening")
                     .font(.headline.weight(.semibold))

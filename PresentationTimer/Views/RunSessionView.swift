@@ -13,6 +13,7 @@ struct RunSessionView: View {
     @EnvironmentObject private var meetingAssistant: TaktMeetingAssistant
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @AppStorage(TaktUserSettings.coachEnabledKey) private var coachDefaultEnabled = false
     @State private var coachEnabled = false
     @State private var coachError: String?
@@ -136,6 +137,7 @@ struct RunSessionView: View {
                 } else {
                     prelaunch = .live
                     beginRunningSession()
+                    HapticsService.talkStarted()
                 }
             }
             refreshClock()
@@ -200,7 +202,7 @@ struct RunSessionView: View {
                     EmptyView()
                 }
             }
-            .animation(.spring(response: 0.38, dampingFraction: 0.72), value: prelaunch)
+            .animation(reduceMotion ? nil : .spring(response: 0.38, dampingFraction: 0.72), value: prelaunch)
         }
         .accessibilityHidden(true)
     }
@@ -220,8 +222,12 @@ struct RunSessionView: View {
             beginRunningSession()
             try? await Task.sleep(nanoseconds: 420_000_000)
             guard !Task.isCancelled else { return }
-            withAnimation(.spring(response: 0.45, dampingFraction: 0.82)) {
+            if reduceMotion {
                 prelaunch = .live
+            } else {
+                withAnimation(.spring(response: 0.45, dampingFraction: 0.82)) {
+                    prelaunch = .live
+                }
             }
         }
     }
@@ -245,6 +251,7 @@ struct RunSessionView: View {
         guard timerEngine.runState == .idle else { return }
         timerEngine.start()
         refreshClock()
+        syncWidgets()
         if coachEnabled {
             startCoachIfPossible()
         }
@@ -277,7 +284,7 @@ struct RunSessionView: View {
                     )
                     .rotationEffect(.degrees(-90))
                     .frame(width: ringSize, height: ringSize)
-                    .animation(.easeInOut(duration: 0.35), value: phase)
+                    .animation(reduceMotion ? nil : .easeInOut(duration: 0.35), value: phase)
                 VStack(spacing: 4) {
                     Text(timeRemainingLabel)
                         .font(.system(size: clockSize, weight: .semibold))
@@ -333,6 +340,7 @@ struct RunSessionView: View {
                 if timerEngine.runState == .running {
                     Button {
                         timerEngine.pause()
+                        HapticsService.sessionPausedOrResumed()
                         refreshClock()
                         Task { notifications.cancelAll() }
                     } label: {
@@ -345,6 +353,7 @@ struct RunSessionView: View {
                 } else if timerEngine.runState == .paused {
                     Button {
                         timerEngine.resume()
+                        HapticsService.sessionPausedOrResumed()
                         refreshClock()
                         Task { await notifications.reschedule(engine: timerEngine) }
                     } label: {
@@ -455,8 +464,12 @@ struct RunSessionView: View {
                 .padding(.vertical, 4)
             }
             .onChange(of: timerEngine.currentSegmentIndex) { _, idx in
-                withAnimation(.easeInOut(duration: 0.25)) {
+                if reduceMotion {
                     proxy.scrollTo(idx, anchor: .center)
+                } else {
+                    withAnimation(.easeInOut(duration: 0.25)) {
+                        proxy.scrollTo(idx, anchor: .center)
+                    }
                 }
             }
         }

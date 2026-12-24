@@ -7,6 +7,7 @@ struct TaktMeetingsView: View {
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.taktHasActiveSession) private var hasActiveSession
     @Environment(\.taktOpenSettings) private var openSettings
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @ScaledMetric(relativeTo: .largeTitle) private var recordingFigureSize: CGFloat = 44
 
     @State private var title = ""
@@ -195,6 +196,14 @@ struct TaktMeetingsView: View {
             Toggle("Everyone in the room has been told this is being recorded", isOn: $consent)
             Button {
                 assistant.startListening(title: title, source: source, consentGranted: consent)
+                if assistant.isListening {
+                    HapticsService.listenStarted()
+                    TaktWidgetSyncService.syncMeeting(
+                        title: assistant.activeMeeting?.title ?? "Meeting",
+                        elapsed: assistant.elapsed,
+                        listening: true
+                    )
+                }
             } label: {
                 Label("Start Listening", systemImage: "waveform")
                     .frame(maxWidth: .infinity)
@@ -213,19 +222,24 @@ struct TaktMeetingsView: View {
 
     private var listeningCard: some View {
         VStack(alignment: .leading, spacing: 10) {
-            if assistant.isFinishing {
-                Label("Finishing", systemImage: "text.badge.checkmark")
-                    .foregroundStyle(.secondary)
-                    .font(.headline)
-            } else {
-                Label("Recording", systemImage: "record.circle.fill")
-                    .foregroundStyle(.red)
-                    .font(.headline)
+            HStack(alignment: .center, spacing: 10) {
+                TaktListeningMark()
+                    .accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(assistant.isFinishing ? "Finishing" : "Listening")
+                        .font(.headline)
+                        .foregroundStyle(.primary)
+                    Text(assistant.activeMeeting?.title ?? "Meeting")
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                }
             }
+            .accessibilityElement(children: .combine)
             Text(TaktTimeDisplay.elapsedClock(assistant.elapsed))
                 .font(.system(size: recordingFigureSize, weight: .semibold))
                 .monospacedDigit()
-                .contentTransition(.numericText())
+                .contentTransition(reduceMotion ? .identity : .numericText())
                 .lineLimit(1)
                 .minimumScaleFactor(0.6)
                 .accessibilityLabel("Elapsed \(TaktTimeDisplay.elapsedClock(assistant.elapsed))")
@@ -261,6 +275,7 @@ struct TaktMeetingsView: View {
                 finishingProgress(assistant.stopPhase.progressCopy ?? "Finishing the transcript…")
             }
             Button {
+                HapticsService.listenStopped()
                 Task {
                     if let finished = await assistant.stopAndInterpret() {
                         selected = finished
@@ -305,6 +320,25 @@ struct TaktMeetingsView: View {
             Text("MagSafe listener is not connected.")
                 .font(.caption)
                 .foregroundStyle(.secondary)
+        }
+    }
+
+    /// Same three-bar mark as the Dynamic Island, following Light/Dark and the current accent.
+    private struct TaktListeningMark: View {
+        var body: some View {
+            ZStack {
+                Image("TaktMarkBars")
+                    .resizable()
+                    .interpolation(.high)
+                    .scaledToFit()
+                Image("TaktMarkAccent")
+                    .renderingMode(.template)
+                    .resizable()
+                    .interpolation(.high)
+                    .scaledToFit()
+                    .foregroundStyle(TaktTheme.accent)
+            }
+            .frame(width: 28, height: 28)
         }
     }
 

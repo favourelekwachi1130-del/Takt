@@ -129,6 +129,7 @@ struct ContentView: View {
         .onAppear {
             TaktLiveSessionCommand.startObserving()
             clearOrphanedLiveActivitiesIfIdle()
+            consumePendingLiveSession()
             if launchSplashDismissed {
                 runPostSplashForegroundWork()
             }
@@ -143,8 +144,12 @@ struct ContentView: View {
         .onReceive(NotificationCenter.default.publisher(for: TaktLiveSessionCommand.resumeNotification)) { _ in
             applyLiveSessionResume()
         }
+        .onReceive(NotificationCenter.default.publisher(for: .taktOpenLiveSession)) { note in
+            openLiveSession(from: note.object as? String)
+        }
         .onChange(of: launchSplashDismissed) { _, dismissed in
             guard dismissed else { return }
+            consumePendingLiveSession()
             runPostSplashForegroundWork()
         }
         .background {
@@ -178,9 +183,7 @@ struct ContentView: View {
             guard let p = activeRunPreset else { return }
             switch phase {
             case .active:
-                if presentedRunSession == nil {
-                    _ = timerEngine.recordTiming()
-                }
+                _ = timerEngine.recordTiming()
                 TaktWidgetSyncService.syncSession(engine: timerEngine, preset: p, sessionActive: true)
             case .inactive, .background:
                 TaktWidgetSyncService.syncSession(engine: timerEngine, preset: p, sessionActive: true)
@@ -245,6 +248,7 @@ struct ContentView: View {
     private func applyLiveSessionPause() {
         guard activeRunPreset != nil else { return }
         timerEngine.pause()
+        HapticsService.sessionPausedOrResumed()
         NotificationCueScheduler().cancelAll()
         if let preset = activeRunPreset {
             TaktWidgetSyncService.syncSession(engine: timerEngine, preset: preset, sessionActive: true)
@@ -254,9 +258,37 @@ struct ContentView: View {
     private func applyLiveSessionResume() {
         guard activeRunPreset != nil else { return }
         timerEngine.resume()
+        HapticsService.sessionPausedOrResumed()
         Task { await NotificationCueScheduler().reschedule(engine: timerEngine) }
         if let preset = activeRunPreset {
             TaktWidgetSyncService.syncSession(engine: timerEngine, preset: preset, sessionActive: true)
+        }
+    }
+
+    private func consumePendingLiveSession() {
+        guard let destination = TaktPendingLiveSession.consume() else { return }
+        openLiveSession(from: destination.rawValue)
+    }
+
+    /// Island and Lock Screen taps land on the live talk or the listening meeting.
+    private func openLiveSession(from raw: String?) {
+        _ = TaktPendingLiveSession.consume()
+        guard let raw, let destination = TaktLiveSessionDestination(rawValue: raw) else { return }
+        switch destination {
+        case .talk:
+            guard let preset = activeRunPreset else { return }
+            _ = timerEngine.recordTiming()
+            presentedRunSession = preset
+            TaktWidgetSyncService.syncSession(engine: timerEngine, preset: preset, sessionActive: true)
+        case .meeting:
+            selectedTab = 2
+            if meetingAssistant.isListening {
+                TaktWidgetSyncService.syncMeeting(
+                    title: meetingAssistant.activeMeeting?.title ?? "Meeting",
+                    elapsed: meetingAssistant.elapsed,
+                    listening: true
+                )
+            }
         }
     }
 
