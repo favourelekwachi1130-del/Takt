@@ -31,6 +31,8 @@ struct RunSessionView: View {
     @State private var prelaunch: Prelaunch = .live
     @State private var launchTask: Task<Void, Never>?
     @State private var confirmEndTalk = false
+    /// Prevents a second `onAppear` from starting the talk again after it finishes.
+    @State private var didBeginSession = false
 
     private enum Prelaunch: Equatable {
         case countdown(Int)
@@ -115,6 +117,8 @@ struct RunSessionView: View {
                 microphoneGate.release(.coach)
                 coachEnabled = false
             case .idle:
+                guard !didBeginSession else { break }
+                didBeginSession = true
                 coachEnabled = coachDefaultEnabled
                 timerEngine.loadPreset(preset)
                 if countdownRitualEnabled {

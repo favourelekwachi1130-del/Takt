@@ -179,6 +179,7 @@ private final class TaktLiveActivityController {
         guard #available(iOS 16.2, *) else { return }
         for activity in Activity<TaktTimerAttributes>.activities {
             await activity.end(nil, dismissalPolicy: .immediate)
+            log.debug("Live Activity ended.")
         }
     }
 
@@ -202,16 +203,11 @@ private final class TaktLiveActivityController {
             return
         }
 
-        var existing = Activity<TaktTimerAttributes>.activities
-        if existing.count > 1 {
-            for extra in existing.dropFirst() {
-                await extra.end(nil, dismissalPolicy: .immediate)
-            }
-            await Task.yield()
-            existing = Activity<TaktTimerAttributes>.activities
-        }
+        // Never reuse a Live Activity from an earlier install. The Island keeps
+        // drawing with the widget that started it, including an old countdown
+        // that jumps back to the full duration after the talk finishes.
         if cached == nil {
-            cached = existing.first
+            await endAllLiveActivities()
         }
 
         // Stay fresh until this segment ends, then re-render at 0:00.
