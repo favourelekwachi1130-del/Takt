@@ -160,45 +160,53 @@ struct TaktTemplatePitchWriter: TaktPitchWriterEngine {
         let (topic, audience) = framing(brief)
         switch (role, brief.tone) {
         case (.opening, .keynote): return "Open on the stakes: why \(topic) matters to \(audience) right now."
-        case (.opening, .investor): return "Lead with the problem and the size of the prize."
-        case (.opening, .lecture): return "Frame the question today answers, and why it’s worth \(audience)’s time."
-        case (.opening, .celebration): return "Open warm: one specific moment that captures why we’re here."
-        case (.core, _): return "One idea per slide — \(slide.title): claim, proof, then move."
-        case (.closing, .keynote): return "Land it: the one thing \(audience) should repeat tomorrow."
-        case (.closing, .investor): return "The ask, exact: round size, use of funds, the milestone it buys."
-        case (.closing, .lecture): return "Close the loop: answer the opening question in one sentence."
-        case (.closing, .celebration): return "Toast the people, name the next chapter, end on a high note."
+        case (.opening, .investor): return "Lead with the \(topic) problem and the size of the prize for \(audience)."
+        case (.opening, .lecture): return "Frame the question today answers about \(topic), and why it’s worth \(audience)’s time."
+        case (.opening, .celebration): return "Open warm: one specific moment that captures why \(topic) brought \(audience) here."
+        case (.core, _): return "One idea — \(spokenTitle(slide, topic: topic)): claim, proof, then move."
+        case (.closing, .keynote): return "Land it: the one thing about \(topic) that \(audience) should repeat tomorrow."
+        case (.closing, .investor): return "The ask for \(topic), exact: round size, use of funds, the milestone it buys."
+        case (.closing, .lecture): return "Close the loop on \(topic): answer the opening question in one sentence."
+        case (.closing, .celebration): return "Toast the people behind \(topic), name the next chapter, end on a high note."
         }
     }
 
     private func talkingPoints(for role: TaktSlideRole, brief: TaktPitchBrief, slide: TaktPitchSlide) -> [String] {
         let (topic, audience) = framing(brief)
+        let title = spokenTitle(slide, topic: topic)
         switch role {
         case .opening:
             return [
-                "Hook: a number, story, or question about \(topic) that earns the next minute.",
-                "Promise: what \(audience) walks away with.",
-                "Roadmap in one breath — no details yet."
+                "Why \(topic) matters to \(audience) right now.",
+                "What \(audience) should leave knowing about \(topic).",
+                "The path this talk will take, in one breath."
             ]
         case .core:
             var points = [
-                "Claim: the single point of “\(slide.title)” in one sentence.",
-                "Proof: the strongest evidence or example you have — specifics over adjectives.",
-                "So-what: tie it back to \(audience) before advancing."
+                "The single claim of \(title).",
+                "The strongest proof or example for \(title).",
+                "Why \(title) matters to \(audience)."
             ]
-            // Vision upstream (OCR of the slide render): when the slide's text is known,
-            // coach the speaker to add value beyond reading it aloud.
-            if !slide.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                points.append("Call out the slide's key line — don't read it verbatim.")
+            // When slide text is known, the speaker should land that line in their own words.
+            let visible = slide.text.trimmingCharacters(in: .whitespacesAndNewlines)
+            if !visible.isEmpty {
+                points.append("The key line, in your own words: \(visible)")
             }
             return points
         case .closing:
             return [
-                "Recap the arc in three beats — problem, turn, payoff.",
-                "The ask or takeaway, stated once, plainly.",
-                "Stop talking. Let the last line land."
+                "The arc of \(topic): problem, turn, payoff.",
+                "The ask or takeaway for \(audience), stated once.",
+                "The one line about \(topic) \(audience) should repeat."
             ]
         }
+    }
+
+    private func spokenTitle(_ slide: TaktPitchSlide, topic: String) -> String {
+        let title = slide.title.trimmingCharacters(in: .whitespacesAndNewlines)
+        if title.isEmpty { return topic }
+        let generic = title.range(of: #"^Slide \d+$"#, options: [.regularExpression, .caseInsensitive]) != nil
+        return generic ? "\(topic) on \(title.lowercased())" : title
     }
 
     private func transition(for role: TaktSlideRole, brief: TaktPitchBrief) -> String {
@@ -233,6 +241,12 @@ struct TaktPitchDeckComposer: Sendable {
             guard slide.emphasis == 1 else { return slide }
             var s = slide
             s.emphasis = TaktSlideRole.role(for: slide.index, count: count).defaultEmphasis
+            let words = slide.text.split { $0.isWhitespace || $0.isNewline }.count
+            if words >= 40 {
+                s.emphasis = min(2, s.emphasis * 1.15)
+            } else if words > 0, words <= 8 {
+                s.emphasis = max(0.5, s.emphasis * 0.9)
+            }
             return s
         }
         let pacingRequest = TaktPitchPacingRequest(
@@ -248,7 +262,49 @@ struct TaktPitchDeckComposer: Sendable {
         guard written.count == count, zip(written, brief.slides).allSatisfy({ $0.0.index == $0.1.index }) else {
             throw TaktPitchComposeError.slideCoverageMismatch
         }
-        return TaktPitchDeck(slides: written, pacing: plan)
+        let grounded = TaktPitchPacingGrounding.apply(pitches: written, plan: plan, brief: brief)
+        return TaktPitchDeck(slides: grounded, pacing: plan)
+    }
+}
+
+/// After numbers and words exist, trim or keep talking points so a short slide is not
+/// asked to land a long-slide script. Points stay speakable; the clock stays on the hook.
+enum TaktPitchPacingGrounding {
+    static func apply(pitches: [TaktSlidePitch], plan: TaktPitchPacingPlan, brief: TaktPitchBrief) -> [TaktSlidePitch] {
+        guard pitches.count == plan.allocations.count else { return pitches }
+        return zip(pitches, plan.allocations).map { pitch, allocation in
+            var grounded = pitch
+            grounded.talkingPoints = points(pitch.talkingPoints, seconds: allocation.seconds)
+            grounded.hook = hook(pitch.hook, seconds: allocation.seconds, role: pitch.role)
+            return grounded
+        }
+    }
+
+    static func pointBudget(seconds: Int) -> Int {
+        if seconds < 25 { return 2 }
+        if seconds < 50 { return 3 }
+        return 4
+    }
+
+    private static func points(_ points: [String], seconds: Int) -> [String] {
+        let budget = pointBudget(seconds: seconds)
+        guard points.count > budget else { return points }
+        // Keep the last point when it is the slide's own key line.
+        if let last = points.last, last.hasPrefix("The key line"), budget >= 2 {
+            return Array(points.prefix(budget - 1)) + [last]
+        }
+        return Array(points.prefix(budget))
+    }
+
+    private static func hook(_ hook: String, seconds: Int, role: TaktSlideRole) -> String {
+        let clock = String(format: "%d:%02d", seconds / 60, seconds % 60)
+        if seconds < 25 {
+            return "\(hook) Keep it to one beat — about \(clock)."
+        }
+        if role == .closing, seconds >= 50 {
+            return "\(hook) You have about \(clock) to land it."
+        }
+        return hook
     }
 }
 

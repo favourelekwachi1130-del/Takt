@@ -245,7 +245,8 @@ enum TaktTranscriptTurns {
 }
 
 /// Deterministic interpreter. Every decision, action, and question is copied from a
-/// transcript line. Prior knowledge is attached only when retrieval finds a real card.
+/// transcript line. Prior knowledge is attached only when retrieval finds a real card
+/// whose words overlap what was actually said.
 struct TaktRootedMeetingInterpreter: TaktMeetingInterpreting {
     func interpret(
         meeting: TaktMeetingRecord,
@@ -256,17 +257,21 @@ struct TaktRootedMeetingInterpreter: TaktMeetingInterpreting {
             guard Self.isDecision(line.text) else { return nil }
             return TaktCitedNote(text: line.text, sourceID: line.id.uuidString, sourceLabel: "Said in this meeting")
         }
+        let decisionIDs = Set(decisions.map(\.sourceID))
         let actions = finals.compactMap { line -> TaktCitedNote? in
             guard Self.isAction(line.text) else { return nil }
+            // A decided line stays a decision unless it also assigns work.
+            if decisionIDs.contains(line.id.uuidString), !Self.hasOwnershipCue(line.text) { return nil }
             return TaktCitedNote(text: line.text, sourceID: line.id.uuidString, sourceLabel: "Said in this meeting")
         }
         let questions = finals.compactMap { line -> TaktCitedNote? in
-            guard line.text.contains("?") || Self.matches(line.text, any: ["who will", "what about", "can we"]) else { return nil }
+            guard Self.isQuestion(line.text) else { return nil }
             return TaktCitedNote(text: line.text, sourceID: line.id.uuidString, sourceLabel: "Asked in this meeting")
         }
 
+        let prior = knowledge.filter { $0.meetingID != meeting.id }
         var rag = TaktInMemoryRAGStore()
-        for card in knowledge {
+        for card in prior {
             rag.upsert(
                 TaktRAGCorpusBuilder.make(
                     id: card.id.uuidString,
@@ -276,10 +281,13 @@ struct TaktRootedMeetingInterpreter: TaktMeetingInterpreting {
                 )
             )
         }
-        let query = [meeting.title, meeting.transcriptText].joined(separator: " ")
-        let hits = rag.retrieve(TaktRAGQuery(text: query, topK: 4, minScore: 0.08, kinds: [.recap]))
+        let transcript = finals.map(\.text).joined(separator: " ")
+        let hits = transcript.isEmpty
+            ? TaktRAGResult(hits: [], candidateCount: 0)
+            : rag.retrieve(TaktRAGQuery(text: transcript, topK: 4, minScore: 0.12, kinds: [.recap]))
         let remembered: [TaktCitedNote] = hits.hits.compactMap { hit in
-            guard let card = knowledge.first(where: { $0.id.uuidString == hit.chunk.id }) else { return nil }
+            guard let card = prior.first(where: { $0.id.uuidString == hit.chunk.id }) else { return nil }
+            guard Self.cardOverlapsTranscript(card, transcript: transcript) else { return nil }
             return TaktCitedNote(
                 text: card.note,
                 sourceID: card.id.uuidString,
@@ -287,28 +295,15 @@ struct TaktRootedMeetingInterpreter: TaktMeetingInterpreting {
             )
         }
 
-        let summary: String
-        if finals.isEmpty {
-            summary = "No finished speech was captured, so there is nothing to interpret."
-        } else {
-            var parts = ["\(meeting.title): \(finals.count) captured line\(finals.count == 1 ? "" : "s")."]
-            if let decision = decisions.first {
-                parts.append("Decision: \(decision.text)")
-            }
-            if let action = actions.first {
-                parts.append("Action: \(action.text)")
-            }
-            if decisions.isEmpty && actions.isEmpty {
-                parts.append(finals.prefix(2).map(\.text).joined(separator: " "))
-            }
-            if let memory = remembered.first {
-                parts.append("Earlier note: \(memory.text)")
-            }
-            summary = parts.joined(separator: " ")
-        }
-
         return TaktMeetingInterpretation(
-            summary: summary,
+            summary: Self.summary(
+                meeting: meeting,
+                finals: finals,
+                decisions: decisions,
+                actions: actions,
+                questions: questions,
+                remembered: remembered
+            ),
             decisions: decisions,
             actions: actions,
             openQuestions: questions,
@@ -318,21 +313,136 @@ struct TaktRootedMeetingInterpreter: TaktMeetingInterpreting {
     }
 
     static func isDecision(_ text: String) -> Bool {
-        matches(text, any: ["decided", "agreed", "going with", "approved", "the decision is"])
+        matchesUnnegated(text, any: [
+            "decided", "agreed", "going with", "approved", "the decision is",
+            "settled on", "let's go with", "lets go with", "we're going with", "we are going with"
+        ])
     }
 
     static func isAction(_ text: String) -> Bool {
-        let lowered = text.lowercased()
-        let ownership = ["action item", "follow up", "follow-up", "next step", "owner is", "i will own", "i'll own", "assigned to"]
-        if ownership.contains(where: { lowered.contains($0) }) { return true }
-        let casualWill = lowered.contains("i will") || lowered.contains("i'll") || lowered.contains("we will") || lowered.contains("we'll")
+        if hasOwnershipCue(text) { return true }
+        let lowered = normalized(text)
+        let willCues = ["i will", "i'll", "we will", "we'll"]
+        guard let will = willCues.first(where: { containsCue(lowered, $0) && !isNegated(lowered, cue: $0) }) else {
+            return false
+        }
         let duty = ["follow", "send", "own", "deliver", "update", "review", "by friday", "by monday", "tomorrow"]
-        return casualWill && duty.contains(where: { lowered.contains($0) })
+        let promised = duty.contains { containsCue(lowered, $0) && !isNegated(lowered, cue: $0) }
+        // "I will not send" puts the negation after the will cue.
+        if promised, let willRange = lowered.range(of: will) {
+            let after = String(lowered[willRange.upperBound...])
+            if after.hasPrefix(" not ") || after.hasPrefix("n't ") || after.hasPrefix(" never ") {
+                return false
+            }
+        }
+        return promised
     }
 
-    private static func matches(_ text: String, any cues: [String]) -> Bool {
-        let lowered = text.lowercased()
-        return cues.contains { lowered.contains($0) }
+    static func isQuestion(_ text: String) -> Bool {
+        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        if trimmed.contains("?") { return true }
+        let lowered = normalized(trimmed)
+        let first = lowered.split(separator: " ").first.map(String.init) ?? ""
+        if ["who", "what", "when", "where", "why", "how", "which"].contains(first) { return true }
+        return ["can we", "should we", "could we", "shall we"].contains { lowered.hasPrefix($0) }
+    }
+
+    static func hasOwnershipCue(_ text: String) -> Bool {
+        matchesUnnegated(text, any: [
+            "action item", "follow up", "follow-up", "next step", "owner is",
+            "i will own", "i'll own", "assigned to"
+        ])
+    }
+
+    static func cardOverlapsTranscript(_ card: TaktKnowledgeCard, transcript: String) -> Bool {
+        let said = TaktTextTokens.uniqueTokens(of: transcript)
+        guard !said.isEmpty else { return false }
+        let cardTokens = TaktTextTokens.uniqueTokens(of: "\(card.topic) \(card.note)")
+        return cardTokens.contains { token in
+            said.contains(token) || TaktTextTokens.matches(token, in: said)
+        }
+    }
+
+    private static func summary(
+        meeting: TaktMeetingRecord,
+        finals: [TaktTranscriptLine],
+        decisions: [TaktCitedNote],
+        actions: [TaktCitedNote],
+        questions: [TaktCitedNote],
+        remembered: [TaktCitedNote]
+    ) -> String {
+        if finals.isEmpty {
+            return "No finished speech was captured, so there is nothing to interpret."
+        }
+        let duration = TaktTimeDisplay.elapsedClock(
+            (meeting.endedAt ?? meeting.startedAt).timeIntervalSince(meeting.startedAt)
+        )
+        var parts = [
+            "\(meeting.title) lasted \(duration) with \(finals.count) captured line\(finals.count == 1 ? "" : "s")."
+        ]
+        if decisions.isEmpty && actions.isEmpty && questions.isEmpty {
+            parts.append("No explicit decision, action, or question was captured.")
+            parts.append("The room said: \(finals.prefix(2).map(\.text).joined(separator: " "))")
+        } else {
+            for decision in decisions.prefix(3) {
+                parts.append("Decision: \(decision.text)")
+            }
+            if decisions.count > 3 {
+                parts.append("\(decisions.count - 3) more decision\(decisions.count - 3 == 1 ? "" : "s") listed below.")
+            }
+            for action in actions.prefix(3) {
+                parts.append("Action: \(action.text)")
+            }
+            if actions.count > 3 {
+                parts.append("\(actions.count - 3) more action\(actions.count - 3 == 1 ? "" : "s") listed below.")
+            }
+            for question in questions.prefix(2) {
+                parts.append("Open question: \(question.text)")
+            }
+        }
+        if let memory = remembered.first {
+            parts.append("Earlier note: \(memory.text)")
+        }
+        return parts.joined(separator: " ")
+    }
+
+    private static func matchesUnnegated(_ text: String, any cues: [String]) -> Bool {
+        let lowered = normalized(text)
+        return cues.contains { cue in
+            containsCue(lowered, cue) && !isNegated(lowered, cue: cue)
+        }
+    }
+
+    private static func containsCue(_ lowered: String, _ cue: String) -> Bool {
+        var search = lowered.startIndex
+        while let range = lowered.range(of: cue, range: search..<lowered.endIndex) {
+            let beforeOK = range.lowerBound == lowered.startIndex
+                || !isWordCharacter(lowered[lowered.index(before: range.lowerBound)])
+            let afterOK = range.upperBound == lowered.endIndex
+                || !isWordCharacter(lowered[range.upperBound])
+            if beforeOK && afterOK { return true }
+            search = range.upperBound
+        }
+        return false
+    }
+
+    private static func isNegated(_ lowered: String, cue: String) -> Bool {
+        guard let range = lowered.range(of: cue) else { return false }
+        let windowStart = lowered.index(range.lowerBound, offsetBy: -24, limitedBy: lowered.startIndex) ?? lowered.startIndex
+        let window = String(lowered[windowStart..<range.lowerBound])
+        let markers = [" not ", "n't ", " never ", " no ", " without ", "cannot ", "can't "]
+        let padded = " \(window) "
+        return markers.contains { padded.contains($0) }
+    }
+
+    private static func normalized(_ text: String) -> String {
+        text.lowercased()
+            .replacingOccurrences(of: "\u{2019}", with: "'")
+            .replacingOccurrences(of: "\u{2018}", with: "'")
+    }
+
+    private static func isWordCharacter(_ character: Character) -> Bool {
+        character.unicodeScalars.allSatisfy { CharacterSet.alphanumerics.contains($0) }
     }
 }
 

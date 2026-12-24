@@ -129,11 +129,17 @@ struct SessionSummaryView: View {
     }
 
     private var paceLine: String {
-        let planned = formatDuration(plannedTotalSeconds)
-        guard let wallSeconds else {
-            return "Planned \(planned)"
-        }
-        return "\(deltaLabel(wallSeconds - plannedTotalSeconds)) · planned \(planned)"
+        TaktTalkRecap.paceLine(
+            plannedTotal: plannedTotalSeconds,
+            wallSeconds: wallSeconds,
+            segments: (rehearsalRows ?? []).map {
+                TaktTalkRecap.SegmentTiming(
+                    title: $0.title,
+                    plannedSeconds: $0.plannedSeconds,
+                    actualSeconds: $0.actualSeconds
+                )
+            }
+        )
     }
 
     private func recapImageURL() -> URL? {
@@ -161,15 +167,7 @@ struct SessionSummaryView: View {
     }
 
     private func deltaLabel(_ d: TimeInterval) -> String {
-        let absSec = TaktTimeDisplay.elapsedSeconds(abs(d))
-        if absSec < 2 {
-            return "On plan"
-        }
-        let clock = TaktTimeDisplay.clock(seconds: absSec)
-        if d > 0 {
-            return "\(clock) over"
-        }
-        return "\(clock) under"
+        TaktTalkRecap.deltaLabel(d)
     }
 }
 

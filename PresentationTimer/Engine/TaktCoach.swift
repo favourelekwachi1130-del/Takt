@@ -29,6 +29,8 @@ struct TaktSlideCoverage: Equatable, Sendable {
     var coveredFraction: Double
     /// The first talking point not yet covered — what a coach would nudge about.
     var firstUncoveredPoint: String?
+    /// True after at least one non-empty transcript chunk landed on this slide.
+    var heardSpeech: Bool
 }
 
 /// Tracks which talking points the rehearsal has covered, per slide. Monotone within a
@@ -38,6 +40,7 @@ struct TaktCoverageTracker: Sendable {
     private let points: [[String]]
     private let salientTokens: [[Set<String>]]
     private var seenTokens: [Set<String>]
+    private var heardSpeech: [Bool]
 
     init(deck: TaktPitchDeck) {
         points = deck.slides.map { $0.talkingPoints }
@@ -45,34 +48,56 @@ struct TaktCoverageTracker: Sendable {
             slide.talkingPoints.map { Self.salientTokens(of: $0) }
         }
         seenTokens = [Set<String>](repeating: [], count: deck.slides.count)
+        heardSpeech = [Bool](repeating: false, count: deck.slides.count)
     }
 
     /// Ingests recognized speech attributed to `slideIndex` (the segment live when heard).
     mutating func ingest(transcript: String, slideIndex: Int) {
         guard seenTokens.indices.contains(slideIndex) else { return }
-        seenTokens[slideIndex].formUnion(Self.tokens(of: transcript))
+        let trimmed = transcript.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return }
+        heardSpeech[slideIndex] = true
+        seenTokens[slideIndex].formUnion(Self.tokens(of: trimmed))
     }
 
     func coverage(for slideIndex: Int) -> TaktSlideCoverage {
         guard points.indices.contains(slideIndex) else {
-            return TaktSlideCoverage(slideIndex: slideIndex, coveredPoints: [], coveredFraction: 1, firstUncoveredPoint: nil)
+            return TaktSlideCoverage(
+                slideIndex: slideIndex,
+                coveredPoints: [],
+                coveredFraction: 1,
+                firstUncoveredPoint: nil,
+                heardSpeech: false
+            )
         }
         let seen = seenTokens[slideIndex]
         let covered: [Bool] = points[slideIndex].indices.map { pointIndex in
             let salient = salientTokens[slideIndex][pointIndex]
-            guard !salient.isEmpty else { return true } // nothing checkable → not a nag source
-            let matched = salient.filter { Self.matches($0, in: seen) }.count
-            return Double(matched) / Double(salient.count) >= 0.5
+            guard !salient.isEmpty else { return heardSpeech[slideIndex] } // stopword-only points need speech
+            return Self.covers(salient: salient, seen: seen)
         }
         let coveredCount = covered.filter { $0 }.count
-        let fraction = covered.isEmpty ? 1 : Double(coveredCount) / Double(covered.count)
+        let fraction = covered.isEmpty ? (heardSpeech[slideIndex] ? 1 : 0) : Double(coveredCount) / Double(covered.count)
         let firstUncovered = covered.firstIndex(of: false).map { points[slideIndex][$0] }
         return TaktSlideCoverage(
             slideIndex: slideIndex,
             coveredPoints: covered,
             coveredFraction: fraction,
-            firstUncoveredPoint: firstUncovered
+            firstUncoveredPoint: firstUncovered,
+            heardSpeech: heardSpeech[slideIndex]
         )
+    }
+
+    /// One- and two-token points need every token. Longer points need two-thirds.
+    static func covers(salient: Set<String>, seen: Set<String>) -> Bool {
+        let needed: Int
+        if salient.count <= 2 {
+            needed = salient.count
+        } else {
+            needed = max(2, Int((Double(salient.count) * 2.0 / 3.0).rounded(.up)))
+        }
+        let matched = salient.filter { matches($0, in: seen) }.count
+        return matched >= needed
     }
 
     // MARK: - Tokens
@@ -112,7 +137,7 @@ struct TaktCoachConfiguration: Equatable, Sendable {
 /// What the coach may say. Sparse by design — see `TaktCoachPolicy`.
 enum TaktCoachIntervention: Equatable, Sendable {
     /// Past the time threshold with most content unsaid.
-    case paceBehind(coveredFraction: Double)
+    case paceBehind(coveredFraction: Double, uncoveredPoint: String?)
     /// Slide is ending and a specific point never landed.
     case missedPoint(String)
     /// Everything covered and the slide is ending — exit cleanly.
@@ -151,7 +176,8 @@ enum TaktCoachPolicy {
             if fraction < 0.999, let point = input.coverage.firstUncoveredPoint {
                 return .missedPoint(point)
             }
-            if fraction >= 0.999 {
+            // Wrap-up is a claim that the points landed. Silence is not coverage.
+            if fraction >= 0.999, input.coverage.heardSpeech {
                 return .wrapUp
             }
             return nil
@@ -159,9 +185,11 @@ enum TaktCoachPolicy {
 
         let timeFraction = elapsed / duration
         if timeFraction >= config.behindTimeFraction, fraction < config.behindCoverageFraction {
-            return .paceBehind(coveredFraction: fraction)
+            return .paceBehind(coveredFraction: fraction, uncoveredPoint: input.coverage.firstUncoveredPoint)
         }
-        if timeFraction <= config.aheadTimeFraction, fraction >= config.aheadCoverageFraction {
+        if timeFraction <= config.aheadTimeFraction,
+           fraction >= config.aheadCoverageFraction,
+           input.coverage.heardSpeech {
             return .paceAhead
         }
         return nil
@@ -172,7 +200,10 @@ enum TaktCoachPolicy {
 enum TaktCoachPhrases {
     static func phrase(for intervention: TaktCoachIntervention) -> String {
         switch intervention {
-        case .paceBehind:
+        case .paceBehind(_, let uncoveredPoint):
+            if let uncoveredPoint, !uncoveredPoint.isEmpty {
+                return "Time check — most of this slide's time is gone. Land this next: \(uncoveredPoint)"
+            }
             return "Time check — most of this slide's time is gone and key points are still unsaid. Pick up the pace."
         case .missedPoint(let point):
             return "Before you move on, land this: \(point)"

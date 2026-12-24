@@ -117,4 +117,10 @@ final class TaktRAGTests: XCTestCase {
         XCTAssertEqual(TaktRAGQuery(text: "x", topK: 99).topK, 16)
         XCTAssertEqual(TaktRAGQuery(text: "x", topK: 0).topK, 1)
     }
+
+    func testInflectionMatchRejectsBarePrefixes() {
+        XCTAssertTrue(TaktTextTokens.matches("revenue", in: ["revenues"]))
+        XCTAssertFalse(TaktTextTokens.matches("plan", in: ["planet"]))
+        XCTAssertFalse(TaktTextTokens.matches("form", in: ["format"]))
+    }
 }

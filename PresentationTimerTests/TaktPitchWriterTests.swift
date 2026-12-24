@@ -108,8 +108,19 @@ final class TaktPitchWriterTests: XCTestCase {
         let b = TaktPitchBrief(topic: "growth", slides: slides, totalSeconds: 300)
         let pitches = try await writer.writePitch(for: b)
         let withText = pitches[1]
-        XCTAssertTrue(withText.talkingPoints.contains { $0.contains("verbatim") })
+        XCTAssertTrue(withText.talkingPoints.contains { $0.contains("Revenue grew 3× in 2025") })
         XCTAssertGreaterThan(withText.talkingPoints.count, pitches[2].talkingPoints.count)
+    }
+
+    func testInvestorOpeningNamesTheTopic() async throws {
+        let pitches = try await writer.writePitch(for: brief(tone: .investor, topic: "ambient computing"))
+        XCTAssertTrue(pitches.first?.hook.contains("ambient computing") == true)
+    }
+
+    func testTalkingPointsAreSpeakableAndUseTheTopic() async throws {
+        let pitches = try await writer.writePitch(for: brief(topic: "ambient computing"))
+        XCTAssertTrue(pitches[0].talkingPoints.contains { $0.contains("ambient computing") })
+        XCTAssertFalse(pitches[1].talkingPoints.contains { $0.hasPrefix("Claim:") })
     }
 
     // MARK: - Preset bridge
@@ -129,5 +140,23 @@ final class TaktPitchWriterTests: XCTestCase {
             deck.pacing.allocations.map { TimeInterval($0.seconds) }
         )
         XCTAssertTrue(preset.segments.allSatisfy { !$0.title.isEmpty })
+    }
+
+    func testShortSlidesKeepFewerTalkingPointsThanLongSlides() async throws {
+        let composer = TaktPitchDeckComposer()
+        let short = try await composer.composeDeck(
+            for: TaktPitchBrief(topic: "clocks", audience: "leads", slideCount: 6, totalSeconds: 120)
+        )
+        let long = try await composer.composeDeck(
+            for: TaktPitchBrief(topic: "clocks", audience: "leads", slideCount: 6, totalSeconds: 1200)
+        )
+        XCTAssertTrue(short.pacing.allocations.contains { $0.seconds < 25 })
+        for (slide, allocation) in zip(short.slides, short.pacing.allocations) where allocation.seconds < 25 {
+            XCTAssertLessThanOrEqual(slide.talkingPoints.count, 2)
+            XCTAssertTrue(slide.hook.contains("Keep it to one beat"))
+        }
+        let shortPoints = short.slides.reduce(0) { $0 + $1.talkingPoints.count }
+        let longPoints = long.slides.reduce(0) { $0 + $1.talkingPoints.count }
+        XCTAssertGreaterThan(longPoints, shortPoints)
     }
 }

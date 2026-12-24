@@ -37,13 +37,15 @@ final class TaktCoachTests: XCTestCase {
     private func coverage(
         _ fraction: Double,
         slideIndex: Int = 0,
-        firstUncoveredPoint: String? = nil
+        firstUncoveredPoint: String? = nil,
+        heardSpeech: Bool = true
     ) -> TaktSlideCoverage {
         TaktSlideCoverage(
             slideIndex: slideIndex,
             coveredPoints: fraction >= 0.999 ? [true, true] : [true, false],
             coveredFraction: fraction,
-            firstUncoveredPoint: firstUncoveredPoint
+            firstUncoveredPoint: firstUncoveredPoint,
+            heardSpeech: heardSpeech
         )
     }
 
@@ -106,19 +108,28 @@ final class TaktCoachTests: XCTestCase {
         XCTAssertEqual(tracker.coverage(for: 0).coveredPoints, [true])
     }
 
-    func testTrackerHalfThreshold() {
+    func testTrackerRequiresTwoThirdsOfLongPoints() {
         var tracker = TaktCoverageTracker(deck: makeDeck(points: [["alpha beta gamma delta"]]))
-        tracker.ingest(transcript: "alpha beta", slideIndex: 0)
+        tracker.ingest(transcript: "alpha beta gamma", slideIndex: 0)
         XCTAssertEqual(tracker.coverage(for: 0).coveredPoints, [true])
         var partial = TaktCoverageTracker(deck: makeDeck(points: [["alpha beta gamma delta"]]))
-        partial.ingest(transcript: "alpha", slideIndex: 0)
+        partial.ingest(transcript: "alpha beta", slideIndex: 0)
         XCTAssertEqual(partial.coverage(for: 0).coveredPoints, [false])
     }
 
-    func testTrackerUncheckablePointCountsAsCovered() {
-        // A point made only of stopwords has nothing to match — never a nag source.
-        let tracker = TaktCoverageTracker(deck: makeDeck(points: [["the and for with"]]))
+    func testTrackerUncheckablePointNeedsSpeechBeforeItCounts() {
+        var tracker = TaktCoverageTracker(deck: makeDeck(points: [["the and for with"]]))
+        XCTAssertEqual(tracker.coverage(for: 0).coveredPoints, [false])
+        XCTAssertFalse(tracker.coverage(for: 0).heardSpeech)
+        tracker.ingest(transcript: "hello there", slideIndex: 0)
         XCTAssertEqual(tracker.coverage(for: 0).coveredPoints, [true])
+        XCTAssertTrue(tracker.coverage(for: 0).heardSpeech)
+    }
+
+    func testTrackerDoesNotTreatBarePrefixesAsHits() {
+        var tracker = TaktCoverageTracker(deck: makeDeck(points: [["Plan the launch"]]))
+        tracker.ingest(transcript: "the planet is fine", slideIndex: 0)
+        XCTAssertEqual(tracker.coverage(for: 0).coveredPoints, [false])
     }
 
     func testTrackerIgnoresOutOfRangeSlides() {
@@ -148,12 +159,26 @@ final class TaktCoachTests: XCTestCase {
             input(elapsed: 61, duration: 90, coverage: coverage(0.2), lastIntervention: 40),
             configuration: config
         )
-        XCTAssertEqual(afterCooldown, .paceBehind(coveredFraction: 0.2))
+        XCTAssertEqual(afterCooldown, .paceBehind(coveredFraction: 0.2, uncoveredPoint: nil))
     }
 
     func testPolicyFlagsPaceBehind() {
         let result = TaktCoachPolicy.evaluate(input(elapsed: 65, duration: 100, coverage: coverage(0.3)))
-        XCTAssertEqual(result, .paceBehind(coveredFraction: 0.3))
+        XCTAssertEqual(result, .paceBehind(coveredFraction: 0.3, uncoveredPoint: nil))
+    }
+
+    func testPolicyDoesNotWrapUpWithoutSpeech() {
+        let silent = coverage(1, heardSpeech: false)
+        XCTAssertNil(TaktCoachPolicy.evaluate(input(elapsed: 92, duration: 100, coverage: silent)))
+        XCTAssertNil(TaktCoachPolicy.evaluate(input(elapsed: 30, duration: 100, coverage: silent)))
+    }
+
+    func testPolicyPaceBehindNamesTheUncoveredPoint() {
+        let result = TaktCoachPolicy.evaluate(
+            input(elapsed: 65, duration: 100, coverage: coverage(0.3, firstUncoveredPoint: "Land the ask"))
+        )
+        XCTAssertEqual(result, .paceBehind(coveredFraction: 0.3, uncoveredPoint: "Land the ask"))
+        XCTAssertTrue(TaktCoachPhrases.phrase(for: result!).contains("Land the ask"))
     }
 
     func testPolicyFlagsPaceAhead() {
@@ -195,7 +220,7 @@ final class TaktCoachTests: XCTestCase {
 
     func testPhrasesAreNonEmptyForEveryIntervention() {
         let interventions: [TaktCoachIntervention] = [
-            .paceBehind(coveredFraction: 0.25),
+            .paceBehind(coveredFraction: 0.25, uncoveredPoint: nil),
             .missedPoint("Land the ask"),
             .wrapUp,
             .paceAhead

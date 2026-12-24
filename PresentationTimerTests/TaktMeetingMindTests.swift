@@ -21,6 +21,8 @@ final class TaktMeetingMindTests: XCTestCase {
         XCTAssertEqual(interpretation.actions.map(\.text), ["I will follow up with legal by Friday."])
         XCTAssertEqual(interpretation.openQuestions.map(\.text), ["Who will own the packaging?"])
         XCTAssertTrue(interpretation.summary.contains("We decided to ship the MagSafe listener in March."))
+        XCTAssertTrue(interpretation.summary.contains("1:30"))
+        XCTAssertTrue(interpretation.summary.contains("Open question: Who will own the packaging?"))
         XCTAssertTrue(interpretation.decisions.allSatisfy { $0.sourceLabel == "Said in this meeting" })
         XCTAssertEqual(interpretation.generatedAt, meeting.endedAt)
     }
@@ -175,6 +177,59 @@ final class TaktMeetingMindTests: XCTestCase {
         XCTAssertTrue(interpretation.actions.isEmpty)
     }
 
+    func testNegatedCuesAreNotDecisionsOrActions() {
+        let meeting = meeting(
+            title: "Hold",
+            lines: [
+                "We have not decided to ship.",
+                "I disagreed with the March date.",
+                "I will not send the recap tomorrow."
+            ]
+        )
+        let interpretation = TaktRootedMeetingInterpreter().interpret(meeting: meeting, knowledge: [])
+        XCTAssertTrue(interpretation.decisions.isEmpty)
+        XCTAssertTrue(interpretation.actions.isEmpty)
+        XCTAssertTrue(interpretation.summary.contains("No explicit decision, action, or question was captured."))
+    }
+
+    func testUnrelatedKnowledgeIsNotRemembered() {
+        let unrelated = TaktKnowledgeCard(
+            id: UUID(),
+            topic: "Office snacks",
+            note: "Buy oat milk on Thursdays.",
+            meetingID: UUID(),
+            learnedAt: Date(timeIntervalSince1970: 1_700_000_000),
+            hitCount: 4
+        )
+        let meeting = meeting(
+            title: "Launch review",
+            lines: ["Checking the MagSafe listener ship date from last time."]
+        )
+        let interpretation = TaktRootedMeetingInterpreter().interpret(meeting: meeting, knowledge: [unrelated])
+        XCTAssertTrue(interpretation.remembered.isEmpty)
+        XCTAssertFalse(interpretation.summary.contains("oat milk"))
+    }
+
+    func testSameMeetingCardsAreNotRetrievedAsMemory() {
+        let meeting = meeting(title: "Launch review", lines: ["We decided to ship the MagSafe listener in March."])
+        let own = TaktKnowledgeCard(
+            id: UUID(),
+            topic: "Launch review",
+            note: "We decided to ship the MagSafe listener in March.",
+            meetingID: meeting.id,
+            learnedAt: meeting.startedAt,
+            hitCount: 1
+        )
+        let interpretation = TaktRootedMeetingInterpreter().interpret(meeting: meeting, knowledge: [own])
+        XCTAssertTrue(interpretation.remembered.isEmpty)
+    }
+
+    func testMidSentenceCanWeIsNotAQuestion() {
+        XCTAssertFalse(TaktRootedMeetingInterpreter.isQuestion("I know who will own packaging."))
+        XCTAssertTrue(TaktRootedMeetingInterpreter.isQuestion("Who will own packaging"))
+        XCTAssertTrue(TaktRootedMeetingInterpreter.isQuestion("Can we ship in March?"))
+    }
+
     func testBlankTitlesStayUnique() {
         let first = TaktMeetingTitle.resolved("", startedAt: Date(timeIntervalSince1970: 10))
         let second = TaktMeetingTitle.resolved("  ", startedAt: Date(timeIntervalSince1970: 20))
@@ -323,6 +378,10 @@ final class TaktMeetingMindTests: XCTestCase {
         preset.segments[1].speakerNote = ""
         let fallback = TaktCoachDeckBuilder.deck(from: preset)
         XCTAssertEqual(fallback.slides[1].talkingPoints, ["Close"])
+        XCTAssertEqual(
+            TaktCoachDeckBuilder.spokenNote("Target ~1:20 — Open on the stakes."),
+            "Open on the stakes."
+        )
     }
 
     private func meeting(title: String, lines: [String]) -> TaktMeetingRecord {

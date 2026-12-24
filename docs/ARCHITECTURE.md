@@ -133,10 +133,12 @@ TaktSpeechTranscriber ──ingest──► TaktCoverageTracker
 
 - **Ears** (`TaktSpeechTranscriber`): streaming on-device STT. Fails closed if the
   device cannot recognize on-device.
-- **Coverage** (`TaktCoverageTracker`): cheap keyword/stem match, monotone. Runs on
-  every transcript chunk. Not RAG.
+- **Coverage** (`TaktCoverageTracker`): cheap keyword/inflection match, monotone. Runs on
+  every transcript chunk. Not RAG. A point is covered only when enough of its own
+  words were heard.
 - **Policy** (`TaktCoachPolicy`): pure. Grace 5 s, cooldown 20 s, wrap-up window 10 s.
-  A coach that talks constantly gets fired.
+  Wrap-up and pace-ahead require speech on that slide. A coach that talks constantly
+  gets fired.
 - **Mouth** (`TaktCoachAnnouncing`): performs a phrase. Hush on slide change / stop.
 - **Conductor** (`TaktRehearsalCoach`): owns the 1 Hz beat *only* to read engine
   timing and call `evaluate`. Retrieval happens iff an intervention actually fires.
@@ -165,8 +167,9 @@ TaktMeetingStore.knowledge  ◄──  TaktKnowledgeLearner
   name contains `Takt` and a listener/MagSafe token. Status is read from the route;
   the app does not invent a connection.
 - **Interpreter** (`TaktRootedMeetingInterpreter`): decisions, actions, and questions
-  are transcript lines that match explicit cues. Remembered notes come from
-  `TaktRAGStore` hits against this user's cards.
+  are transcript lines that match explicit, unnegated cues. Remembered notes come from
+  `TaktRAGStore` hits against this user's cards, and only when the card shares words
+  with the captured transcript. The summary quotes those lines and the meeting duration.
 - **Learner** (`TaktKnowledgeLearner`): the same topic and note raise `hitCount`
   instead of duplicating the card.
 - **Store** (`TaktMeetingStore`): meetings, profile knowledge, and audio persist under

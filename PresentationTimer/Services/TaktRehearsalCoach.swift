@@ -168,13 +168,24 @@ final class TaktRehearsalCoach: ObservableObject {
         // Retrieval is gated on an actual interruption — not the 1 Hz beat.
         lastRetrieval = rag.retrieve(
             TaktRAGQuery(
-                text: TaktCoachPhrases.phrase(for: intervention),
+                text: retrievalQuery(for: intervention, coverage: coverage),
                 topK: 3,
-                minScore: 0.08,
+                minScore: 0.12,
                 slideIndex: slideIndex,
                 kinds: [.talkingPoint, .hook, .transition]
             )
         )
+    }
+
+    private func retrievalQuery(for intervention: TaktCoachIntervention, coverage: TaktSlideCoverage) -> String {
+        switch intervention {
+        case .missedPoint(let point):
+            return point
+        case .paceBehind(_, let uncoveredPoint):
+            return uncoveredPoint ?? coverage.firstUncoveredPoint ?? TaktCoachPhrases.phrase(for: intervention)
+        case .wrapUp, .paceAhead:
+            return coverage.firstUncoveredPoint ?? TaktCoachPhrases.phrase(for: intervention)
+        }
     }
 
     private static func describe(_ error: Error) -> String {

@@ -45,9 +45,21 @@ enum TaktCoachDeckBuilder {
             .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
             .filter { !$0.isEmpty }
         if !stored.isEmpty { return stored }
-        let note = segment.speakerNote.trimmingCharacters(in: .whitespacesAndNewlines)
+        let note = spokenNote(segment.speakerNote)
         if !note.isEmpty { return [note] }
         let title = segment.title.trimmingCharacters(in: .whitespacesAndNewlines)
         return title.isEmpty ? [] : [title]
+    }
+
+    /// Pitch presets store "Target ~M:SS — hook". Coverage should track the spoken hook,
+    /// not the clock label the speaker will never recite.
+    static func spokenNote(_ raw: String) -> String {
+        let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard trimmed.lowercased().hasPrefix("target ~") else { return trimmed }
+        if let range = trimmed.range(of: " — ") {
+            let spoken = trimmed[range.upperBound...].trimmingCharacters(in: .whitespacesAndNewlines)
+            return spoken.isEmpty ? trimmed : spoken
+        }
+        return trimmed
     }
 }

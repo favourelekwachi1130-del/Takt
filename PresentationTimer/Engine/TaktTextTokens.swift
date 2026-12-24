@@ -16,14 +16,31 @@ enum TaktTextTokens {
         Set(tokens(of: text))
     }
 
-    /// Exact match, or crude stem match for plurals / verb forms (min length 4).
+    /// Exact match, or a short inflection of the same stem (plurals, -ed, -ing).
+    /// Bare prefixes such as "plan"/"planet" do not count as a hit.
     static func matches(_ needle: String, in haystack: Set<String>) -> Bool {
         if haystack.contains(needle) { return true }
-        guard needle.count >= 4 else { return false }
-        return haystack.contains { candidate in
-            candidate.count >= 4 && (candidate.hasPrefix(needle) || needle.hasPrefix(candidate))
-        }
+        return haystack.contains { inflected($0, needle) }
     }
+
+    static func inflected(_ a: String, _ b: String) -> Bool {
+        let short: String
+        let long: String
+        if a.count <= b.count {
+            short = a
+            long = b
+        } else {
+            short = b
+            long = a
+        }
+        guard short.count >= 4, long.hasPrefix(short), long.count > short.count else { return false }
+        let suffix = String(long.dropFirst(short.count))
+        return inflections.contains(suffix)
+    }
+
+    private static let inflections: Set<String> = [
+        "s", "es", "ed", "ing", "er", "ers", "ly", "ion", "ions"
+    ]
 
     /// FNV-1a over UTF-8 — stable across launches, no Foundation hashing salt.
     static func fnv1a(_ string: String) -> UInt64 {

@@ -130,6 +130,33 @@ final class TaktTimeDisplayTests: XCTestCase {
         XCTAssertEqual(interval.lowerBound, end.addingTimeInterval(-40))
         XCTAssertEqual(interval.upperBound, end)
     }
+
+    func testTalkRecapNamesTheSegmentThatDriftedMost() {
+        let line = TaktTalkRecap.paceLine(
+            plannedTotal: 1800,
+            wallSeconds: 1834,
+            segments: [
+                .init(title: "Intro", plannedSeconds: 120, actualSeconds: 118),
+                .init(title: "Closing", plannedSeconds: 90, actualSeconds: 112)
+            ]
+        )
+        XCTAssertTrue(line.contains("0:34 over"))
+        XCTAssertTrue(line.contains("planned 30:00"))
+        XCTAssertTrue(line.contains("Closing ran 0:22 over"))
+        XCTAssertFalse(line.contains("Intro"))
+    }
+
+    func testTalkRecapStaysQuietWhenEverySegmentIsOnPlan() {
+        let line = TaktTalkRecap.paceLine(
+            plannedTotal: 180,
+            wallSeconds: 181,
+            segments: [
+                .init(title: "Intro", plannedSeconds: 90, actualSeconds: 90),
+                .init(title: "Close", plannedSeconds: 90, actualSeconds: 91)
+            ]
+        )
+        XCTAssertEqual(line, "On plan · planned 3:00")
+    }
 }
 
 private final class ManualClock {
