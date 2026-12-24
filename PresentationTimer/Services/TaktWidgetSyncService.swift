@@ -6,7 +6,7 @@ import WidgetKit
 /// Pushes timer state to the App Group, Live Activities, and WidgetKit timelines.
 ///
 /// **Event-driven:** the Dynamic Island, lock screen, and widgets count down natively from
-/// `segmentEndDate` (`Text(_, style: .timer)`), so per-second pushes are pure cost — each
+/// `segmentEndDate` (`Text(timerInterval:countsDown:)`), so per-second pushes are pure cost — each
 /// `Activity.update` is a cross-process, system-budgeted operation. We only push when the
 /// semantic state changes (segment, pause, run state) plus a low-frequency safety re-push.
 @MainActor
@@ -103,10 +103,24 @@ enum TaktWidgetSyncService {
         }
 
         // Widgets self-refresh on their own timeline policy and count down from
-        // `segmentEndDate`; only wake them for semantic changes.
+        // `segmentEndDate` until zero; only wake them for semantic changes.
         if semanticChange {
             WidgetCenter.shared.reloadTimelines(ofKind: widgetKind)
         }
+    }
+
+    /// How long a Live Activity stays fresh after the talk would have ended if the app
+    /// cannot push another update (force-quit, suspended).
+    static let liveActivityStaleGrace: TimeInterval = 45
+
+    /// Pure helper: keep the Island fresh through the talk, then mark it stale soon after.
+    static func liveActivityStaleDate(
+        talkEndDate: Date,
+        segmentEndDate: Date,
+        updatedAt: Date,
+        grace: TimeInterval = liveActivityStaleGrace
+    ) -> Date {
+        max(talkEndDate, segmentEndDate, updatedAt).addingTimeInterval(grace)
     }
 
     static func endSessionVisuals() {
@@ -187,10 +201,12 @@ private final class TaktLiveActivityController {
             cached = existing.first
         }
 
-        // Stale well past segment end so the system doesn’t clip updates; we push fresh state frequently.
-        let stale = max(
-            snapshot.segmentEndDate.addingTimeInterval(120),
-            snapshot.updatedAt.addingTimeInterval(8 * 3600)
+        // Stay fresh through the talk. If the app is killed, the Island goes stale soon
+        // after the talk would have ended instead of counting for hours.
+        let stale = TaktWidgetSyncService.liveActivityStaleDate(
+            talkEndDate: snapshot.talkEndDate,
+            segmentEndDate: snapshot.segmentEndDate,
+            updatedAt: snapshot.updatedAt
         )
         let content = ActivityContent(state: state, staleDate: stale)
 

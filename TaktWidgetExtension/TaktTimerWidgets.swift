@@ -102,10 +102,18 @@ private struct TaktTimerWidgetView: View {
 
     @ViewBuilder
     private func timerOrStatic(_ snap: TaktTimerSnapshot) -> some View {
-        if snap.isPaused {
-            Text(timeString(snap.remainingSeconds))
+        if snap.isPaused || !snap.sessionActive || snap.remainingSeconds <= 0 {
+            Text(timeString(snap.isPaused ? snap.remainingSeconds : 0))
         } else {
-            Text(snap.segmentEndDate, style: .timer)
+            Text(
+                timerInterval: TaktTimeDisplay.countdownInterval(
+                    endDate: snap.segmentEndDate,
+                    durationSeconds: snap.segmentDurationSeconds,
+                    remainingSeconds: snap.remainingSeconds
+                ),
+                countsDown: true,
+                showsHours: false
+            )
         }
     }
 }

@@ -42,4 +42,16 @@ enum TaktTimeDisplay {
         let sign = delta >= 0 ? "+" : "-"
         return sign + elapsedClock(abs(delta))
     }
+
+    /// Closed range for a Live Activity / widget countdown that stops at zero.
+    /// `Text(_, style: .timer)` keeps counting upward after `endDate`; this interval does not.
+    static func countdownInterval(
+        endDate: Date,
+        durationSeconds: Int,
+        remainingSeconds: Int
+    ) -> ClosedRange<Date> {
+        let span = TimeInterval(max(durationSeconds, remainingSeconds, 1))
+        let start = endDate.addingTimeInterval(-span)
+        return start...max(endDate, start)
+    }
 }

@@ -45,7 +45,8 @@ Dependencies point DOWN only. Domain never imports SwiftUI or talks to the syste
 3. **Event-driven sync.** `TaktWidgetSyncService` pushes to the App Group / Live Activity
    / WidgetKit only when a semantic fingerprint changes, plus a 20 s safety re-push.
    The Island, lock screen, and widgets count down natively from `segmentEndDate`
-   (`Text(_, style: .timer)`) — the app never pushes per-second.
+   (`Text(timerInterval:countsDown:)`) and hold at 0:00 — the app never pushes per-second.
+   Launching with no active talk ends leftover Live Activities from a killed process.
 4. **Coalesced persistence.** `PresetStore` collapses edit bursts into one encode + atomic
    write + index publish per 250 ms of quiet; `flushSaves()` runs on backgrounding so the
    debounce window never loses data.

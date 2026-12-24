@@ -91,13 +91,21 @@ private func segmentBadge(_ state: TaktTimerAttributes.ContentState) -> String {
     return "\(index) of \(count)"
 }
 
-/// Uses `Text(_, style: .timer)` while running so the Island tracks wall time between app pushes; static when paused.
+/// Counts down from `segmentEndDate` between app pushes, then holds at 0:00. Static when paused.
 @ViewBuilder
 private func islandTimerText(_ state: TaktTimerAttributes.ContentState) -> some View {
-    if state.isPaused {
-        Text(taktFormatTime(state.remainingSeconds))
+    if state.isPaused || state.remainingSeconds <= 0 {
+        Text(taktFormatTime(state.isPaused ? state.remainingSeconds : 0))
     } else {
-        Text(state.segmentEndDate, style: .timer)
+        Text(
+            timerInterval: TaktTimeDisplay.countdownInterval(
+                endDate: state.segmentEndDate,
+                durationSeconds: state.segmentDurationSeconds,
+                remainingSeconds: state.remainingSeconds
+            ),
+            countsDown: true,
+            showsHours: false
+        )
     }
 }
 

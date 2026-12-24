@@ -108,6 +108,28 @@ final class TaktTimeDisplayTests: XCTestCase {
         XCTAssertEqual(TaktTimeDisplay.elapsedClock(10.6), "0:11")
         XCTAssertEqual(TaktTimeDisplay.deltaClock(-1.6), "-0:02")
     }
+
+    func testCountdownIntervalEndsAtTheSegmentEndDate() {
+        let end = Date(timeIntervalSince1970: 5_000)
+        let interval = TaktTimeDisplay.countdownInterval(
+            endDate: end,
+            durationSeconds: 90,
+            remainingSeconds: 52
+        )
+        XCTAssertEqual(interval.upperBound, end)
+        XCTAssertEqual(interval.lowerBound, end.addingTimeInterval(-90))
+    }
+
+    func testCountdownIntervalUsesRemainingWhenDurationIsMissing() {
+        let end = Date(timeIntervalSince1970: 8_000)
+        let interval = TaktTimeDisplay.countdownInterval(
+            endDate: end,
+            durationSeconds: 0,
+            remainingSeconds: 40
+        )
+        XCTAssertEqual(interval.lowerBound, end.addingTimeInterval(-40))
+        XCTAssertEqual(interval.upperBound, end)
+    }
 }
 
 private final class ManualClock {

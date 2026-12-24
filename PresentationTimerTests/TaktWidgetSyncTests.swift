@@ -93,6 +93,19 @@ final class TaktWidgetSyncTests: XCTestCase {
         )
     }
 
+    func testLiveActivityGoesStaleSoonAfterTheTalkWouldEnd() {
+        let updated = Date(timeIntervalSince1970: 1_000)
+        let segmentEnd = updated.addingTimeInterval(90)
+        let talkEnd = updated.addingTimeInterval(390)
+        let stale = TaktWidgetSyncService.liveActivityStaleDate(
+            talkEndDate: talkEnd,
+            segmentEndDate: segmentEnd,
+            updatedAt: updated
+        )
+        XCTAssertEqual(stale, talkEnd.addingTimeInterval(TaktWidgetSyncService.liveActivityStaleGrace))
+        XCTAssertLessThan(stale.timeIntervalSince(updated), 8 * 3600)
+    }
+
     func testLiveActivityStateDecodesLegacyPayloadWithoutTalkFields() throws {
         let json = """
         {"segmentTitle":"Intro","remainingSeconds":54,"segmentEndDate":0,"segmentIndex":0,"segmentCount":3,"isPaused":false}

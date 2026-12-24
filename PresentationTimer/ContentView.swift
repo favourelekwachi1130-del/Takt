@@ -127,9 +127,13 @@ struct ContentView: View {
         }
         .onAppear {
             TaktLiveSessionCommand.startObserving()
+            clearOrphanedLiveActivitiesIfIdle()
             if launchSplashDismissed {
                 runPostSplashForegroundWork()
             }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: UIApplication.willTerminateNotification)) { _ in
+            TaktWidgetSyncService.endSessionVisuals()
         }
         .onReceive(NotificationCenter.default.publisher(for: TaktLiveSessionCommand.pauseNotification)) { _ in
             applyLiveSessionPause()
@@ -152,6 +156,7 @@ struct ContentView: View {
             if phase == .active {
                 presetStore.refreshFromCloudIfNeeded()
                 meetingAssistant.refreshHardware()
+                clearOrphanedLiveActivitiesIfIdle()
             } else if phase == .background {
                 presetStore.flushSaves()
             }
@@ -180,7 +185,15 @@ struct ContentView: View {
                 preset: p,
                 sessionActive: true
             )
+        } else {
+            clearOrphanedLiveActivitiesIfIdle()
         }
+    }
+
+    /// A killed process cannot keep a talk. Drop any Island left from the previous launch.
+    private func clearOrphanedLiveActivitiesIfIdle() {
+        guard activeRunPreset == nil else { return }
+        TaktWidgetSyncService.endSessionVisuals()
     }
 
     private func processPendingShortcutIntent() {
