@@ -37,7 +37,7 @@ struct TaktTimerLiveActivityWidget: Widget {
                 }
                 DynamicIslandExpandedRegion(.center) {
                     islandTimerText(context.state, isStale: context.isStale)
-                        .font(.system(size: 28, weight: .bold, design: .rounded))
+                        .font(.system(size: 28, weight: .semibold))
                         .monospacedDigit()
                         .foregroundStyle(context.state.isPaused ? Color.orange : .white)
                         .lineLimit(1)
@@ -205,7 +205,7 @@ private struct TaktLiveActivityLockView: View {
                 }
                 Spacer(minLength: 0)
                 islandTimerText(state, isStale: isStale)
-                    .font(.system(size: 36, weight: .bold, design: .rounded))
+                    .font(.system(size: 36, weight: .semibold))
                     .monospacedDigit()
                     .foregroundStyle(state.isPaused ? Color.orange : .white)
                     .lineLimit(1)

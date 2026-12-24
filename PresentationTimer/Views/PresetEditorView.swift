@@ -64,7 +64,7 @@ struct PresetEditorView: View {
                 .disabled(preset.segments.isEmpty)
             }
         }
-        .navigationTitle("Edit preset")
+        .navigationTitle("Edit plan")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .confirmationAction) {

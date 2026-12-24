@@ -98,11 +98,8 @@ struct SessionSummaryView: View {
                         onDone()
                     } label: {
                         Text("Done")
-                            .font(.headline)
-                            .frame(maxWidth: .infinity)
-                            .padding(.vertical, 16)
                     }
-                    .buttonStyle(TaktSummaryDoneStyle())
+                    .buttonStyle(TaktPrimaryButtonStyle())
                 }
                 .padding(20)
             }
@@ -251,18 +248,6 @@ private struct RecapShareCard: View {
             Text(v)
                 .fontWeight(.semibold)
         }
-    }
-}
-
-private struct TaktSummaryDoneStyle: ButtonStyle {
-    func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .foregroundStyle(Color.black)
-            .background(
-                RoundedRectangle(cornerRadius: 16, style: .continuous)
-                    .fill(TaktTheme.primaryFill)
-                    .opacity(configuration.isPressed ? 0.88 : 1)
-            )
     }
 }
 

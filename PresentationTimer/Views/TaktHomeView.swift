@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Dashboard: fitness-style stat tiles + quick actions. Primary entry for Takt.
+/// Home: one next talk, one Start action, then quieter secondary paths.
 struct TaktHomeView: View {
     @EnvironmentObject private var presetStore: PresetStore
     @EnvironmentObject private var timerEngine: TimerEngine
@@ -18,144 +18,34 @@ struct TaktHomeView: View {
     @State private var statSheet: StatInfoSheet?
     @State private var showPitchBrief = false
 
-    private static let grid = [
-        GridItem(.flexible(), spacing: 12),
-        GridItem(.flexible(), spacing: 12),
-        GridItem(.flexible(), spacing: 12)
-    ]
-
-    private var ongoingValue: String {
-        switch timerEngine.runState {
-        case .running:
-            return "Live"
-        case .paused:
-            return "Paused"
-        case .completed:
-            return "Done"
-        case .idle:
-            return "—"
-        }
-    }
-
-    private var ongoingCaption: String {
-        switch timerEngine.runState {
-        case .running, .paused:
-            return timerEngine.currentSegment?.title ?? "In progress"
-        case .completed:
-            return "Finish on timer"
-        case .idle:
-            return timerEngine.segments.isEmpty ? "No active talk" : "Ready"
-        }
+    private var nextPreset: Preset? {
+        presetStore.presets.first
     }
 
     var body: some View {
         NavigationStack(path: $path) {
             ScrollView {
-                VStack(alignment: .leading, spacing: 20) {
+                VStack(alignment: .leading, spacing: 24) {
                     TaktHeroBanner(displayName: displayName)
 
-                    LazyVGrid(columns: Self.grid, spacing: 12) {
-                        statTile(
-                            title: "Completed",
-                            value: "\(sessionStats.completedPresentations)",
-                            caption: "talks",
-                            icon: "checkmark.circle.fill",
-                            tint: TaktTheme.accent,
-                            elevation: .high
-                        ) {
-                            statSheet = .completed
-                        }
-                        statTile(
-                            title: "Ongoing",
-                            value: ongoingValue,
-                            caption: ongoingCaption,
-                            icon: "dot.radiowaves.left.and.right",
-                            tint: TaktTheme.accentSecondary,
-                            elevation: .mid
-                        ) {
-                            if hasActiveSession {
-                                openTimerFullScreen?()
-                            } else {
-                                statSheet = .ongoing
-                            }
-                        }
-                        statTile(
-                            title: "Plans",
-                            value: "\(presetStore.presets.count)",
-                            caption: "saved",
-                            icon: "square.stack.3d.up.fill",
-                            tint: TaktTheme.iconNeutral(for: colorScheme),
-                            elevation: .low
-                        ) {
-                            selectTab?(1)
-                        }
+                    if hasActiveSession {
+                        activeTalkCard
+                    } else {
+                        nextTalkCard
                     }
 
-                    VStack(alignment: .leading, spacing: 12) {
-                        Text("Quick start")
-                            .font(.title3.weight(.bold))
-                        Button {
-                            let p = Preset(name: "New talk", segments: [Segment(title: "Opening", durationSeconds: 180)])
-                            presetStore.upsert(p)
-                            path.append(p.id)
-                        } label: {
-                            Label("New presentation", systemImage: "plus.circle.fill")
-                                .font(.headline)
-                                .frame(maxWidth: .infinity)
-                                .padding(.vertical, 16)
-                        }
-                        .buttonStyle(TaktPrimaryButtonStyle())
+                    secondaryActions
 
-                        if let first = presetStore.presets.first {
-                            Button {
-                                launchPresentation?(first)
-                            } label: {
-                                Label("Start — \(first.name)", systemImage: "play.fill")
-                                    .font(.subheadline.weight(.semibold))
-                                    .frame(maxWidth: .infinity)
-                                    .padding(.vertical, 14)
-                            }
-                            .buttonStyle(TaktSecondaryButtonStyle())
-                        }
-
-                        Button {
-                            selectTab?(2)
-                        } label: {
-                            Label("Listen in a meeting", systemImage: "waveform.circle")
-                                .font(.subheadline.weight(.semibold))
-                                .frame(maxWidth: .infinity)
-                                .padding(.vertical, 14)
-                        }
-                        .buttonStyle(TaktSecondaryButtonStyle())
-
-                        Button {
-                            showPitchBrief = true
-                        } label: {
-                            Label("Draft a pitch", systemImage: "text.badge.plus")
-                                .font(.subheadline.weight(.semibold))
-                                .frame(maxWidth: .infinity)
-                                .padding(.vertical, 14)
-                        }
-                        .buttonStyle(TaktSecondaryButtonStyle())
-                    }
+                    footerStats
                 }
-                .padding(20)
+                .padding(.horizontal, 20)
+                .padding(.top, 8)
+                .padding(.bottom, 28)
             }
             .taktScreenBackground()
+            .navigationTitle("Takt")
             .navigationBarTitleDisplayMode(.inline)
-            .navigationTitle("")
             .toolbar {
-                ToolbarItem(placement: .principal) {
-                    HStack(spacing: 10) {
-                        TaktGlyphLogoView(accent: TaktTheme.accent)
-                        Text("Takt")
-                            .font(.system(size: 20, weight: .bold, design: .rounded))
-                            .tracking(-0.55)
-                            .foregroundStyle(.primary)
-                    }
-                    .accessibilityElement(children: .combine)
-                    .accessibilityLabel("Takt, home")
-                }
                 ToolbarItem(placement: .topBarTrailing) {
                     Menu {
                         Picker("Appearance", selection: $appearanceRaw) {
@@ -188,6 +78,179 @@ struct TaktHomeView: View {
         }
     }
 
+    private var activeTalkCard: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            Text(activeTalkStatus)
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(TaktTheme.accent)
+            Text(timerEngine.currentSegment?.title ?? nextPreset?.name ?? "Live talk")
+                .font(.title2.weight(.semibold))
+                .foregroundStyle(.primary)
+            Text(activeTalkCaption)
+                .font(.subheadline)
+                .foregroundStyle(TaktTheme.secondaryLabel(for: colorScheme))
+            Button {
+                openTimerFullScreen?()
+            } label: {
+                Text("Open timer")
+            }
+            .buttonStyle(TaktPrimaryButtonStyle())
+        }
+        .taktCardStyle()
+    }
+
+    private var activeTalkStatus: String {
+        switch timerEngine.runState {
+        case .paused: return "Paused"
+        case .completed: return "Talk complete"
+        default: return "Talk in progress"
+        }
+    }
+
+    private var activeTalkCaption: String {
+        if timerEngine.runState == .completed {
+            return "Open the timer to save and close."
+        }
+        let remaining = TaktTimeDisplay.clock(timerEngine.remainingInSegment)
+        let index = timerEngine.currentSegmentIndex + 1
+        let total = max(timerEngine.segments.count, 1)
+        return "\(remaining) left · segment \(index) of \(total)"
+    }
+
+    @ViewBuilder
+    private var nextTalkCard: some View {
+        if let preset = nextPreset {
+            VStack(alignment: .leading, spacing: 14) {
+                Text("Next talk")
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(TaktTheme.secondaryLabel(for: colorScheme))
+                Text(preset.name)
+                    .font(.title2.weight(.semibold))
+                    .foregroundStyle(.primary)
+                Text(planCaption(preset))
+                    .font(.subheadline)
+                    .foregroundStyle(TaktTheme.secondaryLabel(for: colorScheme))
+                Button {
+                    launchPresentation?(preset)
+                } label: {
+                    Text("Start")
+                }
+                .buttonStyle(TaktPrimaryButtonStyle())
+                .disabled(preset.segments.isEmpty)
+                Button("Edit plan") {
+                    path.append(preset.id)
+                }
+                .font(.subheadline.weight(.semibold))
+                .frame(maxWidth: .infinity)
+                .frame(minHeight: 44)
+            }
+            .taktCardStyle()
+        } else {
+            VStack(alignment: .leading, spacing: 14) {
+                Text("No plans yet")
+                    .font(.title2.weight(.semibold))
+                Text("Create a talk with timed segments, then start when you are ready.")
+                    .font(.subheadline)
+                    .foregroundStyle(TaktTheme.secondaryLabel(for: colorScheme))
+                Button {
+                    createNewPresentation()
+                } label: {
+                    Text("New presentation")
+                }
+                .buttonStyle(TaktPrimaryButtonStyle())
+            }
+            .taktCardStyle()
+        }
+    }
+
+    private var secondaryActions: some View {
+        VStack(spacing: 0) {
+            if nextPreset != nil {
+                secondaryRow(title: "New presentation", systemImage: "plus") {
+                    createNewPresentation()
+                }
+                Divider().padding(.leading, 52)
+            }
+            secondaryRow(title: "Listen in a meeting", systemImage: "waveform") {
+                selectTab?(2)
+            }
+            Divider().padding(.leading, 52)
+            secondaryRow(title: "Draft a pitch", systemImage: "text.badge.plus") {
+                showPitchBrief = true
+            }
+            Divider().padding(.leading, 52)
+            secondaryRow(title: "All plans", systemImage: "list.bullet") {
+                selectTab?(1)
+            }
+        }
+        .background(
+            RoundedRectangle(cornerRadius: TaktTheme.cardRadius, style: .continuous)
+                .fill(TaktTheme.cardBackground(for: colorScheme))
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: TaktTheme.cardRadius, style: .continuous)
+                .stroke(TaktTheme.cardBorder(for: colorScheme), lineWidth: 1)
+        )
+        .clipShape(RoundedRectangle(cornerRadius: TaktTheme.cardRadius, style: .continuous))
+    }
+
+    private func secondaryRow(title: String, systemImage: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            HStack(spacing: 12) {
+                Image(systemName: systemImage)
+                    .font(.body.weight(.semibold))
+                    .foregroundStyle(TaktTheme.accent)
+                    .frame(width: 28, height: 28)
+                Text(title)
+                    .font(.body)
+                    .foregroundStyle(.primary)
+                Spacer(minLength: 0)
+                Image(systemName: "chevron.right")
+                    .font(.footnote.weight(.semibold))
+                    .foregroundStyle(TaktTheme.iconNeutral(for: colorScheme))
+            }
+            .padding(.horizontal, 16)
+            .frame(minHeight: 52)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+    }
+
+    private var footerStats: some View {
+        Button {
+            statSheet = .completed
+        } label: {
+            Text(footerCopy)
+                .font(.footnote)
+                .foregroundStyle(TaktTheme.secondaryLabel(for: colorScheme))
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .frame(minHeight: 44)
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(footerCopy)
+    }
+
+    private var footerCopy: String {
+        let talks = sessionStats.completedPresentations
+        let plans = presetStore.presets.count
+        let talkWord = talks == 1 ? "talk" : "talks"
+        let planWord = plans == 1 ? "plan" : "plans"
+        return "\(talks) \(talkWord) completed · \(plans) \(planWord)"
+    }
+
+    private func planCaption(_ preset: Preset) -> String {
+        let count = preset.segments.count
+        let word = count == 1 ? "segment" : "segments"
+        let total = TaktTimeDisplay.elapsedClock(preset.segments.reduce(0) { $0 + $1.durationSeconds })
+        return "\(count) \(word) · \(total)"
+    }
+
+    private func createNewPresentation() {
+        let p = Preset(name: "New talk", segments: [Segment(title: "Opening", durationSeconds: 180)])
+        presetStore.upsert(p)
+        path.append(p.id)
+    }
+
     private func statInfoSheetContent(_ sheet: StatInfoSheet) -> some View {
         NavigationStack {
             ScrollView {
@@ -206,96 +269,17 @@ struct TaktHomeView: View {
             }
         }
     }
-
-    private func statTile(
-        title: String,
-        value: String,
-        caption: String,
-        icon: String,
-        tint: Color,
-        elevation: TaktCardElevation,
-        action: @escaping () -> Void
-    ) -> some View {
-        Button(action: action) {
-            VStack(alignment: .leading, spacing: 10) {
-                Image(systemName: icon)
-                    .font(.title3)
-                    .foregroundStyle(tint)
-                Text(title)
-                    .font(.caption.weight(.semibold))
-                    .foregroundStyle(TaktTheme.secondaryLabel(for: colorScheme))
-                Text(value)
-                    .font(.system(size: 22, weight: .bold, design: .rounded))
-                    .minimumScaleFactor(0.6)
-                    .lineLimit(1)
-                    .foregroundStyle(.primary)
-                Text(caption)
-                    .font(.caption2)
-                    .foregroundStyle(TaktTheme.secondaryLabel(for: colorScheme))
-                    .lineLimit(2)
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .accessibilityAddTraits(.isButton)
-        .taktCardStyle(elevation: elevation)
-    }
 }
 
 private enum StatInfoSheet: String, Identifiable {
     case completed
-    case ongoing
 
     var id: String { rawValue }
 
-    var title: String {
-        switch self {
-        case .completed: return "Completed"
-        case .ongoing: return "Ongoing"
-        }
-    }
+    var title: String { "Completed" }
 
     var bodyCopy: String {
-        switch self {
-        case .completed:
-            return "This count goes up each time you finish a talk and tap Done on the session recap. It’s a simple tally of completed rehearsals or live runs—nothing is sent off-device."
-        case .ongoing:
-            return "When a timer is running (live, paused, or finished but not yet closed), this tile shows status and the mini bar appears above the tab bar. If you see “No active talk,” start a plan from Quick start or the Plans tab."
-        }
-    }
-}
-
-// MARK: - Buttons
-
-private struct TaktPrimaryButtonStyle: ButtonStyle {
-    @Environment(\.colorScheme) private var colorScheme
-
-    func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .foregroundStyle(colorScheme == .dark ? Color.black : Color.white)
-            .background(
-                RoundedRectangle(cornerRadius: 16, style: .continuous)
-                    .fill(TaktTheme.primaryFill)
-                    .opacity(configuration.isPressed ? 0.85 : 1)
-            )
-    }
-}
-
-private struct TaktSecondaryButtonStyle: ButtonStyle {
-    @Environment(\.colorScheme) private var colorScheme
-
-    func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .foregroundStyle(TaktTheme.accent)
-            .background(
-                RoundedRectangle(cornerRadius: 16, style: .continuous)
-                    .fill(.ultraThinMaterial)
-                    .overlay(
-                        RoundedRectangle(cornerRadius: 16, style: .continuous)
-                            .stroke(TaktTheme.accent.opacity(0.45), lineWidth: 1.5)
-                    )
-            )
+        "This count goes up each time you finish a talk and tap Done on the session recap. It is a simple tally of completed rehearsals or live runs. Nothing is sent off-device."
     }
 }
 

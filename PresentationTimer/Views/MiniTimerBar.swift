@@ -23,72 +23,54 @@ struct MiniTimerBar: View {
 
     var body: some View {
         HStack(spacing: 14) {
-            ZStack {
-                Circle()
-                    .stroke(TaktTheme.sessionRingColor(for: ringPhase), lineWidth: 3)
-                    .frame(width: 44, height: 44)
-                Image(systemName: isCompleted ? "checkmark" : "waveform.path.ecg")
-                    .font(.title3.weight(.semibold))
-                    .foregroundStyle(TaktTheme.accent)
-            }
+            Circle()
+                .fill(TaktTheme.sessionRingColor(for: ringPhase))
+                .frame(width: 10, height: 10)
+                .accessibilityHidden(true)
 
             VStack(alignment: .leading, spacing: 2) {
                 Text(statusTitle)
                     .font(.caption.weight(.semibold))
-                    .foregroundStyle(TaktTheme.secondaryLabel(for: colorScheme))
+                    .foregroundStyle(isPaused ? Color.orange : TaktTheme.secondaryLabel(for: colorScheme))
                 Text(presetName)
                     .font(.subheadline.weight(.semibold))
                     .foregroundStyle(.primary)
                     .lineLimit(1)
-                if !isCompleted && !isIdleEngine {
-                    HStack(spacing: 8) {
-                        Text(remainingLabel)
-                            .font(.title3.weight(.medium).monospacedDigit())
-                        Text(segmentLabel)
-                            .font(.caption2)
-                            .foregroundStyle(TaktTheme.secondaryLabel(for: colorScheme))
-                    }
-                } else if isIdleEngine {
-                    Text("Open to continue countdown")
-                        .font(.caption)
-                        .foregroundStyle(TaktTheme.secondaryLabel(for: colorScheme))
-                } else {
-                    Text("Tap to review or dismiss")
-                        .font(.caption)
-                        .foregroundStyle(TaktTheme.secondaryLabel(for: colorScheme))
-                }
             }
 
-            Spacer(minLength: 0)
+            Spacer(minLength: 8)
 
-            Image(systemName: "chevron.up")
-                .font(.caption.weight(.bold))
-                .foregroundStyle(TaktTheme.secondaryLabel(for: colorScheme))
+            if !isCompleted && !isIdleEngine {
+                VStack(alignment: .trailing, spacing: 2) {
+                    Text(remainingLabel)
+                        .font(.title3.weight(.semibold).monospacedDigit())
+                        .foregroundStyle(.primary)
+                    Text(segmentLabel)
+                        .font(.caption2)
+                        .foregroundStyle(TaktTheme.secondaryLabel(for: colorScheme))
+                        .lineLimit(1)
+                }
+            } else if isIdleEngine {
+                Text("Open")
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(TaktTheme.accent)
+            } else {
+                Text("Review")
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(TaktTheme.accent)
+            }
         }
         .padding(.horizontal, 16)
         .padding(.vertical, 12)
+        .frame(minHeight: 56)
         .background(
             RoundedRectangle(cornerRadius: 18, style: .continuous)
-                .fill(.ultraThinMaterial)
+                .fill(TaktTheme.cardBackground(for: colorScheme))
                 .overlay(
                     RoundedRectangle(cornerRadius: 18, style: .continuous)
-                        .stroke(
-                            LinearGradient(
-                                colors: [
-                                    Color.white.opacity(colorScheme == .dark ? 0.16 : 0.5),
-                                    Color.white.opacity(colorScheme == .dark ? 0.05 : 0.14)
-                                ],
-                                startPoint: .topLeading,
-                                endPoint: .bottomTrailing
-                            ),
-                            lineWidth: 1
-                        )
+                        .stroke(TaktTheme.cardBorder(for: colorScheme), lineWidth: 1)
                 )
-                .overlay(
-                    RoundedRectangle(cornerRadius: 18, style: .continuous)
-                        .stroke(TaktTheme.cardBorder(for: colorScheme).opacity(0.9), lineWidth: 1)
-                )
-                .shadow(color: Color.black.opacity(colorScheme == .dark ? 0.38 : 0.12), radius: 12, y: 6)
+                .shadow(color: Color.black.opacity(colorScheme == .dark ? 0.28 : 0.08), radius: 10, y: 4)
         )
         .contentShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
     }

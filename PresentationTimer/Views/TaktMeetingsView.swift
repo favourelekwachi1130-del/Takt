@@ -172,9 +172,11 @@ struct TaktMeetingsView: View {
             Button {
                 assistant.startListening(title: title, source: source, consentGranted: consent)
             } label: {
-                Label("Start listening", systemImage: "waveform.circle.fill")
+                Label("Start listening", systemImage: "waveform")
             }
+            .buttonStyle(TaktPrimaryButtonStyle())
             .disabled(!consent || (source == .magSafeListener && !assistant.hardware.connected))
+            .opacity((!consent || (source == .magSafeListener && !assistant.hardware.connected)) ? 0.45 : 1)
             if let error = assistant.lastError {
                 Text(error)
                     .font(.caption)
@@ -189,7 +191,8 @@ struct TaktMeetingsView: View {
                 .foregroundStyle(.red)
                 .font(.headline)
             Text(TaktTimeDisplay.elapsedClock(assistant.elapsed))
-                .font(.title.monospacedDigit().weight(.semibold))
+                .font(.system(size: 44, weight: .semibold))
+                .monospacedDigit()
             Text(assistant.activeMeeting?.source.displayName ?? "Listening")
                 .font(.caption)
                 .foregroundStyle(.secondary)

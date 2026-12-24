@@ -4,6 +4,7 @@ import UniformTypeIdentifiers
 struct PresetListView: View {
     @EnvironmentObject private var presetStore: PresetStore
     @Environment(\.taktLaunchPresentation) private var launchPresentation
+    @Environment(\.colorScheme) private var colorScheme
 
     @State private var importError: String?
     @State private var showImportError = false
@@ -12,26 +13,44 @@ struct PresetListView: View {
 
     var body: some View {
         NavigationStack {
-            List {
-                ForEach(presetStore.presets) { preset in
-                    NavigationLink {
-                        PresetEditorView(preset: preset)
-                    } label: {
-                        VStack(alignment: .leading, spacing: 4) {
-                            Text(preset.name)
-                                .font(.headline)
-                            Text("\(preset.segments.count) segments · \(TaktTimeDisplay.elapsedClock(preset.segments.reduce(0) { $0 + $1.durationSeconds }))")
-                                .font(.caption)
-                                .foregroundStyle(.secondary)
+            Group {
+                if presetStore.presets.isEmpty {
+                    emptyState
+                } else {
+                    List {
+                        ForEach(presetStore.presets) { preset in
+                            HStack(alignment: .center, spacing: 12) {
+                                NavigationLink {
+                                    PresetEditorView(preset: preset)
+                                } label: {
+                                    VStack(alignment: .leading, spacing: 4) {
+                                        Text(preset.name)
+                                            .font(.body.weight(.semibold))
+                                            .foregroundStyle(.primary)
+                                        Text(planCaption(preset))
+                                            .font(.subheadline)
+                                            .foregroundStyle(TaktTheme.secondaryLabel(for: colorScheme))
+                                    }
+                                    .padding(.vertical, 4)
+                                }
+                                Button("Start") {
+                                    beginRunIfAllowed(with: preset)
+                                }
+                                .font(.subheadline.weight(.semibold))
+                                .buttonStyle(.bordered)
+                                .tint(TaktTheme.accent)
+                                .disabled(preset.segments.isEmpty)
+                                .accessibilityLabel("Start \(preset.name)")
+                            }
+                            .contextMenu {
+                                Button("Start timer") {
+                                    beginRunIfAllowed(with: preset)
+                                }
+                            }
                         }
-                    }
-                    .contextMenu {
-                        Button("Start timer") {
-                            beginRunIfAllowed(with: preset)
-                        }
+                        .onDelete(perform: presetStore.delete)
                     }
                 }
-                .onDelete(perform: presetStore.delete)
             }
             .navigationTitle("Plans")
             .toolbar {
@@ -48,9 +67,8 @@ struct PresetListView: View {
                             isImporting = true
                         }
                     } label: {
-                        Image(systemName: "plus.circle.fill")
-                            .font(.title3)
-                            .symbolRenderingMode(.hierarchical)
+                        Image(systemName: "plus")
+                            .font(.body.weight(.semibold))
                     }
                     .accessibilityLabel("Add or import plan")
                 }
@@ -85,6 +103,35 @@ struct PresetListView: View {
         } message: { msg in
             Text(msg)
         }
+    }
+
+    private var emptyState: some View {
+        VStack(spacing: 16) {
+            Spacer()
+            Text("No plans yet")
+                .font(.title2.weight(.semibold))
+            Text("Add a talk with timed segments. You can start it from here or from Home.")
+                .font(.body)
+                .foregroundStyle(TaktTheme.secondaryLabel(for: colorScheme))
+                .multilineTextAlignment(.center)
+                .padding(.horizontal, 32)
+            Button("New plan") {
+                let p = Preset(name: "Untitled talk", segments: [Segment(title: "Slide 1", durationSeconds: 180)])
+                presetStore.upsert(p)
+            }
+            .buttonStyle(TaktPrimaryButtonStyle())
+            .padding(.horizontal, 40)
+            Spacer()
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .taktScreenBackground()
+    }
+
+    private func planCaption(_ preset: Preset) -> String {
+        let count = preset.segments.count
+        let word = count == 1 ? "segment" : "segments"
+        let total = TaktTimeDisplay.elapsedClock(preset.segments.reduce(0) { $0 + $1.durationSeconds })
+        return "\(count) \(word) · \(total)"
     }
 
     /// Uses the same `ContentView` session shell as Home (mini timer, Live Activity, single full-screen cover).

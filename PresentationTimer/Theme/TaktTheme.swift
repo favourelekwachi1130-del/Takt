@@ -1,7 +1,11 @@
 import SwiftUI
 
-/// Visual language: user-chosen accent on neutral surfaces; cards use **material** (iOS glass) + rim + shadow.
+/// Visual language: user-chosen accent on quiet, solid surfaces. One primary action per screen.
 enum TaktTheme {
+    static let cardRadius: CGFloat = 16
+    static let controlRadius: CGFloat = 14
+    static let controlHeight: CGFloat = 50
+
     static var accent: Color { TaktAccentPalette.resolved().primary }
 
     /// Secondary accent for icons and emphasis where `accent` is already used nearby.
@@ -19,18 +23,18 @@ enum TaktTheme {
             : Color(red: 0.97, green: 0.96, blue: 0.95)
     }
 
-    /// Root backdrop: neutral base plus a soft accent wash (updates with accent palette).
+    /// Root backdrop: a nearly flat field. Accent lives on controls, not the wallpaper.
     @ViewBuilder
     static func rootBackdrop(for colorScheme: ColorScheme) -> some View {
         ZStack {
             background(for: colorScheme)
             LinearGradient(
                 colors: [
-                    accent.opacity(colorScheme == .dark ? 0.11 : 0.055),
+                    accent.opacity(colorScheme == .dark ? 0.05 : 0.03),
                     Color.clear
                 ],
                 startPoint: .top,
-                endPoint: UnitPoint(x: 0.5, y: 0.42)
+                endPoint: UnitPoint(x: 0.5, y: 0.28)
             )
         }
     }
@@ -43,8 +47,8 @@ enum TaktTheme {
 
     static func cardBorder(for colorScheme: ColorScheme) -> Color {
         colorScheme == .dark
-            ? Color.white.opacity(0.12)
-            : Color.black.opacity(0.08)
+            ? Color.white.opacity(0.08)
+            : Color.black.opacity(0.06)
     }
 
     static func secondaryLabel(for colorScheme: ColorScheme) -> Color {
@@ -97,44 +101,12 @@ extension TaktTheme {
     }
 }
 
-// MARK: - Card depth (glass panels)
+// MARK: - Card depth
 
 enum TaktCardElevation: Hashable {
     case low
     case mid
     case high
-
-    fileprivate var shadowOpacity: Double {
-        switch self {
-        case .low: return 0.22
-        case .mid: return 0.32
-        case .high: return 0.42
-        }
-    }
-
-    fileprivate var shadowRadius: CGFloat {
-        switch self {
-        case .low: return 4
-        case .mid: return 6
-        case .high: return 8
-        }
-    }
-
-    fileprivate var shadowY: CGFloat {
-        switch self {
-        case .low: return 3
-        case .mid: return 5
-        case .high: return 7
-        }
-    }
-
-    fileprivate var rimBlend: Double {
-        switch self {
-        case .low: return 0.0
-        case .mid: return 0.04
-        case .high: return 0.08
-        }
-    }
 }
 
 struct TaktCardModifier: ViewModifier {
@@ -142,35 +114,15 @@ struct TaktCardModifier: ViewModifier {
     @Environment(\.colorScheme) private var colorScheme
 
     func body(content: Content) -> some View {
-        let e = elevation
         content
             .padding(16)
             .background(
-                RoundedRectangle(cornerRadius: 20, style: .continuous)
-                    .fill(.ultraThinMaterial)
+                RoundedRectangle(cornerRadius: TaktTheme.cardRadius, style: .continuous)
+                    .fill(TaktTheme.cardBackground(for: colorScheme))
                     .overlay(
-                        RoundedRectangle(cornerRadius: 20, style: .continuous)
-                            .stroke(
-                                LinearGradient(
-                                    colors: [
-                                        Color.white.opacity(colorScheme == .dark ? 0.14 : 0.55),
-                                        Color.white.opacity(colorScheme == .dark ? 0.04 : 0.12)
-                                    ],
-                                    startPoint: .topLeading,
-                                    endPoint: .bottomTrailing
-                                ),
-                                lineWidth: 1
-                            )
+                        RoundedRectangle(cornerRadius: TaktTheme.cardRadius, style: .continuous)
+                            .stroke(TaktTheme.cardBorder(for: colorScheme), lineWidth: 1)
                     )
-                    .overlay(
-                        RoundedRectangle(cornerRadius: 20, style: .continuous)
-                            .stroke(TaktTheme.cardBorder(for: colorScheme).opacity(0.85), lineWidth: 1)
-                    )
-                    .overlay(
-                        RoundedRectangle(cornerRadius: 20, style: .continuous)
-                            .stroke(Color.white.opacity(e.rimBlend), lineWidth: 1)
-                    )
-                    .shadow(color: Color.black.opacity(e.shadowOpacity), radius: e.shadowRadius, x: 0, y: e.shadowY)
             )
     }
 }
@@ -194,5 +146,45 @@ private struct TaktScreenBackgroundModifier: ViewModifier {
                 TaktTheme.rootBackdrop(for: colorScheme)
                     .ignoresSafeArea()
             )
+    }
+}
+
+// MARK: - Buttons
+
+struct TaktPrimaryButtonStyle: ButtonStyle {
+    @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .font(.headline)
+            .foregroundStyle(colorScheme == .dark ? Color.black : Color.white)
+            .frame(maxWidth: .infinity)
+            .frame(minHeight: TaktTheme.controlHeight)
+            .background(
+                RoundedRectangle(cornerRadius: TaktTheme.controlRadius, style: .continuous)
+                    .fill(TaktTheme.primaryFill)
+            )
+            .scaleEffect(configuration.isPressed && !reduceMotion ? 0.96 : 1)
+            .opacity(configuration.isPressed ? 0.92 : 1)
+            .animation(.easeOut(duration: 0.12), value: configuration.isPressed)
+    }
+}
+
+struct TaktSecondaryButtonStyle: ButtonStyle {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.colorScheme) private var colorScheme
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .font(.body.weight(.semibold))
+            .foregroundStyle(.primary)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .frame(minHeight: 44)
+            .padding(.horizontal, 16)
+            .background(TaktTheme.cardBackground(for: colorScheme))
+            .scaleEffect(configuration.isPressed && !reduceMotion ? 0.98 : 1)
+            .opacity(configuration.isPressed ? 0.85 : 1)
+            .animation(.easeOut(duration: 0.12), value: configuration.isPressed)
     }
 }

@@ -46,14 +46,18 @@ struct RunSessionView: View {
                 TaktTheme.rootBackdrop(for: colorScheme)
                     .ignoresSafeArea()
 
-                VStack(spacing: 28) {
+                Group {
                     if timerEngine.runState == .completed {
                         completionBlock
+                            .padding(24)
                     } else {
-                        activeTimerBlock
+                        ScrollView {
+                            activeTimerBlock
+                                .padding(.horizontal, 24)
+                                .padding(.vertical, 16)
+                        }
                     }
                 }
-                .padding(24)
 
                 if prelaunch != .live {
                     prelaunchOverlay
@@ -175,18 +179,17 @@ struct RunSessionView: View {
                 switch prelaunch {
                 case .countdown(let n):
                     Text("\(n)")
-                        .font(.system(size: 120, weight: .heavy, design: .rounded))
+                        .font(.system(size: 120, weight: .semibold))
+                        .monospacedDigit()
                         .foregroundStyle(.white)
-                        .shadow(color: .black.opacity(0.35), radius: 12, y: 6)
                         .transition(.asymmetric(
                             insertion: .scale(scale: 1.12).combined(with: .opacity),
                             removal: .scale(scale: 0.88).combined(with: .opacity)
                         ))
                 case .go:
                     Text("Go")
-                        .font(.system(size: 96, weight: .bold, design: .rounded))
+                        .font(.system(size: 88, weight: .semibold))
                         .foregroundStyle(TaktTheme.primaryFill)
-                        .shadow(color: .black.opacity(0.25), radius: 10, y: 5)
                         .transition(.scale(scale: 0.9).combined(with: .opacity))
                 case .live:
                     EmptyView()
@@ -254,35 +257,107 @@ struct RunSessionView: View {
         let phase = TaktTheme.sessionRingPhase(engine: timerEngine, preset: preset)
         let ringColor = TaktTheme.sessionRingColor(for: phase)
 
-        return VStack(spacing: 20) {
+        return VStack(spacing: 22) {
             segmentTimelineStrip
+
+            ZStack {
+                Circle()
+                    .stroke(Color.primary.opacity(colorScheme == .dark ? 0.10 : 0.08), lineWidth: 10)
+                    .frame(width: 236, height: 236)
+                Circle()
+                    .trim(from: 0, to: segmentRingProgress)
+                    .stroke(
+                        ringColor,
+                        style: StrokeStyle(lineWidth: 10, lineCap: .round)
+                    )
+                    .rotationEffect(.degrees(-90))
+                    .frame(width: 236, height: 236)
+                    .animation(.easeInOut(duration: 0.35), value: phase)
+                VStack(spacing: 4) {
+                    Text(timeRemainingLabel)
+                        .font(.system(size: 56, weight: .semibold))
+                        .monospacedDigit()
+                        .minimumScaleFactor(0.5)
+                        .lineLimit(1)
+                    Text(segmentProgressLabel)
+                        .font(.subheadline)
+                        .foregroundStyle(TaktTheme.secondaryLabel(for: colorScheme))
+                    Text("Talk \(talkRemainingLabel) left")
+                        .font(.caption.weight(.medium).monospacedDigit())
+                        .foregroundStyle(TaktTheme.secondaryLabel(for: colorScheme))
+                }
+            }
+            .padding(.vertical, 4)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(timerAccessibilityLabel)
+            .accessibilityAddTraits(.updatesFrequently)
 
             VStack(spacing: 6) {
                 Text(currentTitle)
-                    .font(.title2.weight(.bold))
+                    .font(.title3.weight(.semibold))
                     .multilineTextAlignment(.center)
                     .foregroundStyle(.primary)
                     .minimumScaleFactor(0.7)
 
                 Text("Planned \(plannedSegmentLabel)")
-                    .font(.caption.weight(.medium).monospacedDigit())
+                    .font(.subheadline.monospacedDigit())
                     .foregroundStyle(TaktTheme.secondaryLabel(for: colorScheme))
 
                 if let next = nextSegmentTitle {
                     Text("Next: \(next)")
-                        .font(.subheadline.weight(.medium))
+                        .font(.subheadline)
                         .foregroundStyle(TaktTheme.secondaryLabel(for: colorScheme))
                 }
 
                 let note = timerEngine.currentSegment?.speakerNote.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
                 if !note.isEmpty {
                     Text(note)
-                        .font(.footnote.weight(.medium))
+                        .font(.footnote)
                         .foregroundStyle(TaktTheme.secondaryLabel(for: colorScheme))
                         .multilineTextAlignment(.center)
                         .padding(.horizontal, 8)
                 }
+            }
 
+            if phase != .steady {
+                phaseHint(for: phase)
+            }
+
+            VStack(spacing: 10) {
+                if timerEngine.runState == .running {
+                    Button {
+                        timerEngine.pause()
+                        refreshClock()
+                        Task { notifications.cancelAll() }
+                    } label: {
+                        Label("Pause", systemImage: "pause.fill")
+                    }
+                    .buttonStyle(TaktPrimaryButtonStyle())
+                } else if timerEngine.runState == .paused {
+                    Button {
+                        timerEngine.resume()
+                        refreshClock()
+                        Task { await notifications.reschedule(engine: timerEngine) }
+                    } label: {
+                        Label("Resume", systemImage: "play.fill")
+                    }
+                    .buttonStyle(TaktPrimaryButtonStyle())
+                }
+
+                if timerEngine.runState == .running || timerEngine.runState == .paused {
+                    Button {
+                        let cues = timerEngine.skipToNextSegment()
+                        refreshClock()
+                        handle(cues: cues)
+                    } label: {
+                        Label(skipButtonTitle, systemImage: "forward.end.fill")
+                    }
+                    .buttonStyle(TaktTimerControlStyle(filled: false))
+                    .accessibilityHint("Records the time spent on this segment and moves on.")
+                }
+            }
+
+            VStack(spacing: 8) {
                 Toggle("Vocal coach", isOn: $coachEnabled)
                     .tint(TaktTheme.accent)
                     .onChange(of: coachEnabled) { _, enabled in
@@ -312,86 +387,9 @@ struct RunSessionView: View {
                         .font(.caption)
                         .foregroundStyle(.red)
                 }
-            }
-
-            phaseHint(for: phase)
-
-            ZStack {
-                Circle()
-                    .stroke(Color.white.opacity(colorScheme == .dark ? 0.08 : 0.12), lineWidth: 14)
-                    .frame(width: 220, height: 220)
-                Circle()
-                    .trim(from: 0, to: segmentRingProgress)
-                    .stroke(
-                        ringColor,
-                        style: StrokeStyle(lineWidth: 14, lineCap: .round)
-                    )
-                    .rotationEffect(.degrees(-90))
-                    .frame(width: 220, height: 220)
-                    .animation(.easeInOut(duration: 0.35), value: phase)
-                VStack(spacing: 6) {
-                    Text(timeRemainingLabel)
-                        .font(.system(size: 46, weight: .semibold, design: .rounded))
-                        .monospacedDigit()
-                        .minimumScaleFactor(0.5)
-                        .lineLimit(1)
-                    Text(segmentProgressLabel)
-                        .font(.subheadline.weight(.medium))
-                        .foregroundStyle(TaktTheme.secondaryLabel(for: colorScheme))
-                    Text("Talk \(talkRemainingLabel) left")
-                        .font(.caption.weight(.semibold).monospacedDigit())
-                        .foregroundStyle(TaktTheme.secondaryLabel(for: colorScheme))
-                }
-            }
-            .padding(.vertical, 8)
-            .accessibilityElement(children: .ignore)
-            .accessibilityLabel(timerAccessibilityLabel)
-            .accessibilityAddTraits(.updatesFrequently)
-
-            Text(audioOutputLabel)
-                .font(.caption2.weight(.medium))
-                .foregroundStyle(TaktTheme.secondaryLabel(for: colorScheme))
-
-            Group {
-                if timerEngine.runState == .running {
-                    Button {
-                        timerEngine.pause()
-                        refreshClock()
-                        Task { notifications.cancelAll() }
-                    } label: {
-                        Label("Pause", systemImage: "pause.fill")
-                            .frame(maxWidth: .infinity)
-                            .padding(.vertical, 14)
-                    }
-                    .buttonStyle(TaktTimerControlStyle(filled: true, fillColor: TaktTheme.primaryFill))
-                } else if timerEngine.runState == .paused {
-                    Button {
-                        timerEngine.resume()
-                        refreshClock()
-                        Task { await notifications.reschedule(engine: timerEngine) }
-                    } label: {
-                        Label("Resume", systemImage: "play.fill")
-                            .font(.title3.weight(.bold))
-                            .frame(maxWidth: .infinity)
-                            .padding(.vertical, 22)
-                    }
-                    .buttonStyle(TaktTimerControlStyle(filled: true, fillColor: ringColor))
-                    .shadow(color: Color.black.opacity(colorScheme == .dark ? 0.32 : 0.12), radius: 10, y: 5)
-                }
-
-                if timerEngine.runState == .running || timerEngine.runState == .paused {
-                    Button {
-                        let cues = timerEngine.skipToNextSegment()
-                        refreshClock()
-                        handle(cues: cues)
-                    } label: {
-                        Label(skipButtonTitle, systemImage: "forward.end.fill")
-                            .frame(maxWidth: .infinity)
-                            .padding(.vertical, 12)
-                    }
-                    .buttonStyle(TaktTimerControlStyle(filled: false))
-                    .accessibilityHint("Records the time spent on this segment and moves on.")
-                }
+                Text(audioOutputLabel)
+                    .font(.caption2)
+                    .foregroundStyle(TaktTheme.secondaryLabel(for: colorScheme))
             }
         }
     }
@@ -412,13 +410,7 @@ struct RunSessionView: View {
         }()
         Text(text)
             .font(.caption.weight(.semibold))
-            .padding(.horizontal, 12)
-            .padding(.vertical, 6)
-            .background(
-                Capsule()
-                    .fill(TaktTheme.cardBackground(for: colorScheme).opacity(0.9))
-                    .overlay(Capsule().stroke(TaktTheme.cardBorder(for: colorScheme), lineWidth: 1))
-            )
+            .foregroundStyle(TaktTheme.secondaryLabel(for: colorScheme))
     }
 
     private var segmentTimelineStrip: some View {
@@ -429,23 +421,16 @@ struct RunSessionView: View {
                         let isCurrent = index == timerEngine.currentSegmentIndex
                         let isPast = index < timerEngine.currentSegmentIndex
                         Text(seg.title)
-                            .font(.caption2.weight(.semibold))
+                            .font(.caption.weight(.semibold))
                             .lineLimit(1)
                             .padding(.horizontal, 10)
-                            .padding(.vertical, 6)
+                            .padding(.vertical, 7)
                             .background(
                                 Capsule().fill(
                                     isCurrent
-                                        ? TaktTheme.accent.opacity(colorScheme == .dark ? 0.35 : 0.22)
-                                        : TaktTheme.cardBackground(for: colorScheme)
+                                        ? TaktTheme.accent.opacity(colorScheme == .dark ? 0.28 : 0.16)
+                                        : Color.clear
                                 )
-                            )
-                            .overlay(
-                                Capsule()
-                                    .stroke(
-                                        isCurrent ? TaktTheme.accent.opacity(0.9) : TaktTheme.cardBorder(for: colorScheme),
-                                        lineWidth: isCurrent ? 1.5 : 1
-                                    )
                             )
                             .foregroundStyle(isPast ? TaktTheme.secondaryLabel(for: colorScheme) : .primary)
                             .opacity(isPast ? 0.65 : 1)
@@ -464,15 +449,15 @@ struct RunSessionView: View {
 
     private var completionBlock: some View {
         VStack(spacing: 20) {
-            Image(systemName: "checkmark.seal.fill")
-                .font(.system(size: 56))
+            Image(systemName: "checkmark.circle.fill")
+                .font(.system(size: 48))
                 .foregroundStyle(TaktTheme.primaryFill)
                 .symbolRenderingMode(.hierarchical)
 
             Text("Talk complete")
-                .font(.title.weight(.bold))
+                .font(.title.weight(.semibold))
 
-            Text("Review your recap and save it to your stats.")
+            Text("Save the recap, then the timer and Dynamic Island clear.")
                 .font(.subheadline)
                 .multilineTextAlignment(.center)
                 .foregroundStyle(TaktTheme.secondaryLabel(for: colorScheme))
@@ -487,11 +472,8 @@ struct RunSessionView: View {
                 showSessionSummary = true
             } label: {
                 Text("Save & close")
-                    .font(.headline)
-                    .frame(maxWidth: .infinity)
-                    .padding(.vertical, 16)
             }
-            .buttonStyle(TaktTimerDoneStyle())
+            .buttonStyle(TaktPrimaryButtonStyle())
         }
     }
 
@@ -584,33 +566,23 @@ private struct TaktTimerControlStyle: ButtonStyle {
     var filled: Bool
     var fillColor: Color = TaktTheme.primaryFill
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
+            .font(.body.weight(.semibold))
             .foregroundStyle(filled ? (colorScheme == .dark ? Color.black : Color.white) : TaktTheme.accent)
+            .frame(maxWidth: .infinity)
+            .frame(minHeight: 44)
             .background {
                 if filled {
-                    RoundedRectangle(cornerRadius: 16, style: .continuous)
+                    RoundedRectangle(cornerRadius: TaktTheme.controlRadius, style: .continuous)
                         .fill(fillColor)
                 }
             }
-            .overlay(
-                RoundedRectangle(cornerRadius: 16, style: .continuous)
-                    .stroke(TaktTheme.accent.opacity(filled ? 0 : 0.45), lineWidth: filled ? 0 : 1.5)
-            )
-            .opacity(configuration.isPressed ? 0.9 : 1)
-    }
-}
-
-private struct TaktTimerDoneStyle: ButtonStyle {
-    func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .foregroundStyle(Color.black)
-            .background(
-                RoundedRectangle(cornerRadius: 16, style: .continuous)
-                    .fill(TaktTheme.primaryFill)
-                    .opacity(configuration.isPressed ? 0.88 : 1)
-            )
+            .scaleEffect(configuration.isPressed && !reduceMotion ? 0.96 : 1)
+            .opacity(configuration.isPressed ? 0.88 : 1)
+            .animation(.easeOut(duration: 0.12), value: configuration.isPressed)
     }
 }
 
