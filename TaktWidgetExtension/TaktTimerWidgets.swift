@@ -111,6 +111,7 @@ private struct TaktTimerWidgetView: View {
                     durationSeconds: snap.segmentDurationSeconds,
                     remainingSeconds: snap.remainingSeconds
                 ),
+                pauseTime: snap.segmentEndDate,
                 countsDown: true,
                 showsHours: false
             )

@@ -85,8 +85,8 @@ private func segmentBadge(_ state: TaktTimerAttributes.ContentState) -> String {
     return "\(index) of \(count)"
 }
 
-/// Live countdown while the talk is running. After the end date, `timerInterval`
-/// can jump back to the full duration, so finished clocks stay at 0:00.
+/// Live countdown on the Dynamic Island. `pauseTime` holds the clock at 0:00
+/// when the segment ends, so the Island cannot jump back to the full duration.
 @ViewBuilder
 private func islandTimerText(_ state: TaktTimerAttributes.ContentState, isStale: Bool) -> some View {
     if shouldFreezeTimer(state, isStale: isStale) {
@@ -98,6 +98,7 @@ private func islandTimerText(_ state: TaktTimerAttributes.ContentState, isStale:
                 durationSeconds: state.segmentDurationSeconds,
                 remainingSeconds: state.remainingSeconds
             ),
+            pauseTime: state.segmentEndDate,
             countsDown: true,
             showsHours: false
         )
