@@ -3,8 +3,8 @@ import AppIntents
 import SwiftUI
 import WidgetKit
 
-private let taktIslandAccent = Color(red: 0.93, green: 0.48, blue: 0.14)
 private let taktIslandBackground = Color(red: 0.09, green: 0.08, blue: 0.07)
+private let taktIslandLightBackground = Color(red: 0.96, green: 0.95, blue: 0.93)
 
 struct TaktTimerLiveActivityWidget: Widget {
     var body: some WidgetConfiguration {
@@ -15,25 +15,33 @@ struct TaktTimerLiveActivityWidget: Widget {
                 isStale: context.isStale
             )
         } dynamicIsland: { context in
+            let accent = taktIslandAccent(context.state.accentPaletteRaw)
             DynamicIsland {
                 DynamicIslandExpandedRegion(.leading) {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(context.state.segmentTitle)
-                            .font(.caption.weight(.semibold))
-                            .foregroundStyle(.white)
-                            .lineLimit(1)
-                            .minimumScaleFactor(0.7)
-                        Text(context.state.isPaused ? "Paused" : segmentBadge(context.state))
-                            .font(.caption2.weight(.semibold))
-                            .foregroundStyle(context.state.isPaused ? Color.orange : taktIslandAccent)
-                            .lineLimit(1)
-                            .minimumScaleFactor(0.7)
+                    HStack(alignment: .center, spacing: 8) {
+                        TaktIslandLogo(paletteRaw: context.state.accentPaletteRaw, size: 22, forceDarkBars: true)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(context.state.segmentTitle)
+                                .font(.caption.weight(.semibold))
+                                .foregroundStyle(.white)
+                                .lineLimit(1)
+                                .minimumScaleFactor(0.7)
+                            Text(context.state.isPaused ? "Paused" : segmentBadge(context.state))
+                                .font(.caption2.weight(.semibold))
+                                .foregroundStyle(context.state.isPaused ? Color.orange : accent)
+                                .lineLimit(1)
+                                .minimumScaleFactor(0.7)
+                        }
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                 }
                 DynamicIslandExpandedRegion(.trailing) {
-                    TaktIslandPauseButton(isPaused: context.state.isPaused, iconOnly: true)
-                        .frame(maxWidth: .infinity, alignment: .trailing)
+                    TaktIslandPauseButton(
+                        isPaused: context.state.isPaused,
+                        iconOnly: true,
+                        accent: accent
+                    )
+                    .frame(maxWidth: .infinity, alignment: .trailing)
                 }
                 DynamicIslandExpandedRegion(.center) {
                     islandTimerText(context.state, isStale: context.isStale)
@@ -51,14 +59,12 @@ struct TaktTimerLiveActivityWidget: Widget {
                             .foregroundStyle(.white.opacity(0.55))
                             .lineLimit(1)
                             .minimumScaleFactor(0.7)
-                        TaktIslandProgressBar(state: context.state, isStale: context.isStale)
+                        TaktIslandProgressBar(state: context.state, isStale: context.isStale, accent: accent)
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                 }
             } compactLeading: {
-                Image(systemName: context.state.isPaused ? "pause.fill" : "timer")
-                    .font(.caption.weight(.semibold))
-                    .foregroundStyle(context.state.isPaused ? Color.orange : taktIslandAccent)
+                TaktIslandLogo(paletteRaw: context.state.accentPaletteRaw, size: 20, forceDarkBars: true)
             } compactTrailing: {
                 islandTimerText(context.state, isStale: context.isStale)
                     .font(.caption.weight(.bold).monospacedDigit())
@@ -67,15 +73,138 @@ struct TaktTimerLiveActivityWidget: Widget {
                     .minimumScaleFactor(0.5)
                     .frame(width: 44, alignment: .trailing)
             } minimal: {
-                islandTimerText(context.state, isStale: context.isStale)
-                    .font(.caption2.weight(.bold).monospacedDigit())
-                    .foregroundStyle(context.state.isPaused ? Color.orange : taktIslandAccent)
+                TaktIslandLogo(paletteRaw: context.state.accentPaletteRaw, size: 18, forceDarkBars: true)
+            }
+            .keylineTint(accent)
+        }
+    }
+}
+
+struct TaktMeetingLiveActivityWidget: Widget {
+    var body: some WidgetConfiguration {
+        ActivityConfiguration(for: TaktMeetingAttributes.self) { context in
+            TaktMeetingLiveActivityLockView(
+                title: context.state.title.isEmpty ? context.attributes.meetingTitle : context.state.title,
+                elapsedSeconds: context.state.elapsedSeconds,
+                paletteRaw: context.state.accentPaletteRaw
+            )
+        } dynamicIsland: { context in
+            let accent = taktIslandAccent(context.state.accentPaletteRaw)
+            let title = context.state.title.isEmpty ? context.attributes.meetingTitle : context.state.title
+            DynamicIsland {
+                DynamicIslandExpandedRegion(.leading) {
+                    HStack(alignment: .center, spacing: 8) {
+                        TaktIslandLogo(paletteRaw: context.state.accentPaletteRaw, size: 22, forceDarkBars: true)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("Listening")
+                                .font(.caption.weight(.semibold))
+                                .foregroundStyle(.white)
+                                .lineLimit(1)
+                            Text(title)
+                                .font(.caption2)
+                                .foregroundStyle(.white.opacity(0.7))
+                                .lineLimit(1)
+                                .minimumScaleFactor(0.7)
+                        }
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                }
+                DynamicIslandExpandedRegion(.trailing) {
+                    meetingElapsedText(context.state.elapsedSeconds)
+                        .font(.caption.weight(.bold).monospacedDigit())
+                        .foregroundStyle(.white)
+                        .frame(maxWidth: .infinity, alignment: .trailing)
+                }
+                DynamicIslandExpandedRegion(.center) {
+                    meetingElapsedText(context.state.elapsedSeconds)
+                        .font(.system(size: 28, weight: .semibold))
+                        .monospacedDigit()
+                        .foregroundStyle(.white)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.5)
+                        .frame(maxWidth: .infinity)
+                }
+                DynamicIslandExpandedRegion(.bottom) {
+                    Text("Meeting audio stays on this iPhone.")
+                        .font(.caption2)
+                        .foregroundStyle(.white.opacity(0.55))
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.7)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                }
+            } compactLeading: {
+                TaktIslandLogo(paletteRaw: context.state.accentPaletteRaw, size: 20, forceDarkBars: true)
+            } compactTrailing: {
+                meetingElapsedText(context.state.elapsedSeconds)
+                    .font(.caption.weight(.bold).monospacedDigit())
+                    .foregroundStyle(.white)
                     .lineLimit(1)
                     .minimumScaleFactor(0.5)
-                    .frame(width: 36)
+                    .frame(width: 44, alignment: .trailing)
+            } minimal: {
+                TaktIslandLogo(paletteRaw: context.state.accentPaletteRaw, size: 18, forceDarkBars: true)
             }
-            .keylineTint(taktIslandAccent)
+            .keylineTint(accent)
         }
+    }
+}
+
+/// Three-bar Takt mark. Template + tint follow system accent; Light/Dark assets keep the bars visible.
+private struct TaktIslandLogo: View {
+    var paletteRaw: String
+    var size: CGFloat = 20
+    var forceDarkBars = false
+
+    @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.widgetRenderingMode) private var renderingMode
+
+    var body: some View {
+        Group {
+            if renderingMode == .fullColor {
+                ZStack {
+                    Image("TaktMarkBars")
+                        .resizable()
+                        .interpolation(.high)
+                        .scaledToFit()
+                    Image("TaktMarkAccent")
+                        .renderingMode(.template)
+                        .resizable()
+                        .interpolation(.high)
+                        .scaledToFit()
+                        .foregroundStyle(taktIslandAccent(paletteRaw))
+                        .widgetAccentable()
+                }
+            } else {
+                Image("TaktMarkTemplate")
+                    .renderingMode(.template)
+                    .resizable()
+                    .interpolation(.high)
+                    .scaledToFit()
+                    .widgetAccentable()
+                    .foregroundStyle(.primary)
+            }
+        }
+        .frame(width: size, height: size)
+        .environment(\.colorScheme, forceDarkBars ? .dark : colorScheme)
+        .accessibilityLabel("Takt")
+    }
+}
+
+/// Palette colors for the Island. Tangerine reads `TaktAccent`, which already has Light/Dark appearances.
+private func taktIslandAccent(_ paletteRaw: String) -> Color {
+    switch paletteRaw {
+    case "coral":
+        return Color(red: 0.96, green: 0.36, blue: 0.31)
+    case "mint":
+        return Color(red: 0.15, green: 0.78, blue: 0.56)
+    case "sky":
+        return Color(red: 0.22, green: 0.52, blue: 0.98)
+    case "violet":
+        return Color(red: 0.55, green: 0.38, blue: 0.98)
+    case "rose":
+        return Color(red: 0.98, green: 0.32, blue: 0.52)
+    default:
+        return Color("TaktAccent")
     }
 }
 
@@ -90,6 +219,10 @@ private func segmentBadge(_ state: TaktTimerAttributes.ContentState) -> String {
 @ViewBuilder
 private func islandTimerText(_ state: TaktTimerAttributes.ContentState, isStale: Bool) -> some View {
     Text(taktFormatTime(frozenRemainingSeconds(state, isStale: isStale)))
+}
+
+private func meetingElapsedText(_ seconds: Int) -> Text {
+    Text(taktFormatTime(max(0, seconds)))
 }
 
 private func frozenRemainingSeconds(_ state: TaktTimerAttributes.ContentState, isStale: Bool) -> Int {
@@ -109,6 +242,7 @@ private struct TaktIslandPauseButton: View {
     let isPaused: Bool
     var fillsWidth = false
     var iconOnly = false
+    var accent: Color
 
     var body: some View {
         Group {
@@ -135,7 +269,7 @@ private struct TaktIslandPauseButton: View {
                 .frame(width: 32, height: 32)
                 .background(
                     Circle()
-                        .fill(isPaused ? Color.orange.opacity(0.95) : taktIslandAccent)
+                        .fill(isPaused ? Color.orange.opacity(0.95) : accent)
                 )
         } else {
             Label(title, systemImage: systemImage)
@@ -148,7 +282,7 @@ private struct TaktIslandPauseButton: View {
                 .frame(maxWidth: fillsWidth ? .infinity : nil)
                 .background(
                     Capsule(style: .continuous)
-                        .fill(isPaused ? Color.orange.opacity(0.9) : taktIslandAccent)
+                        .fill(isPaused ? Color.orange.opacity(0.9) : accent)
                 )
         }
     }
@@ -157,12 +291,13 @@ private struct TaktIslandPauseButton: View {
 private struct TaktIslandProgressBar: View {
     let state: TaktTimerAttributes.ContentState
     var isStale = false
+    var accent: Color
 
     var body: some View {
         Group {
             if state.segmentDurationSeconds > 0 {
                 ProgressView(value: frozenProgress)
-                    .tint(state.isPaused ? Color.orange : taktIslandAccent)
+                    .tint(state.isPaused ? Color.orange : accent)
             }
         }
         .labelsHidden()
@@ -185,38 +320,90 @@ private struct TaktLiveActivityLockView: View {
 
     var isStale = false
 
+    @Environment(\.colorScheme) private var colorScheme
+
+    private var accent: Color { taktIslandAccent(state.accentPaletteRaw) }
+    private var isLight: Bool { colorScheme == .light }
+    private var primaryText: Color { isLight ? Color.black : Color.white }
+    private var secondaryText: Color { isLight ? Color.black.opacity(0.62) : Color.white.opacity(0.7) }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack(alignment: .center, spacing: 12) {
+                TaktIslandLogo(paletteRaw: state.accentPaletteRaw, size: 28, forceDarkBars: !isLight)
                 VStack(alignment: .leading, spacing: 3) {
                     Text(state.segmentTitle)
                         .font(.headline.weight(.semibold))
-                        .foregroundStyle(.white)
+                        .foregroundStyle(primaryText)
                         .lineLimit(1)
                         .minimumScaleFactor(0.7)
                     Text(presetName)
                         .font(.subheadline)
-                        .foregroundStyle(.white.opacity(0.7))
+                        .foregroundStyle(secondaryText)
                         .lineLimit(1)
                         .minimumScaleFactor(0.7)
                     Text(state.isPaused ? "Paused" : segmentBadge(state))
                         .font(.caption.weight(.semibold))
-                        .foregroundStyle(state.isPaused ? Color.orange : taktIslandAccent)
+                        .foregroundStyle(state.isPaused ? Color.orange : accent)
                 }
                 Spacer(minLength: 0)
                 islandTimerText(state, isStale: isStale)
                     .font(.system(size: 36, weight: .semibold))
                     .monospacedDigit()
-                    .foregroundStyle(state.isPaused ? Color.orange : .white)
+                    .foregroundStyle(state.isPaused ? Color.orange : primaryText)
                     .lineLimit(1)
                     .minimumScaleFactor(0.6)
             }
-            TaktIslandProgressBar(state: state, isStale: isStale)
-            TaktIslandPauseButton(isPaused: state.isPaused, fillsWidth: true)
+            TaktIslandProgressBar(state: state, isStale: isStale, accent: accent)
+            TaktIslandPauseButton(isPaused: state.isPaused, fillsWidth: true, accent: accent)
         }
         .padding(.horizontal, 16)
         .padding(.vertical, 14)
-        .activityBackgroundTint(taktIslandBackground)
-        .activitySystemActionForegroundColor(.white)
+        .activityBackgroundTint(isLight ? taktIslandLightBackground : taktIslandBackground)
+        .activitySystemActionForegroundColor(primaryText)
+    }
+}
+
+private struct TaktMeetingLiveActivityLockView: View {
+    let title: String
+    let elapsedSeconds: Int
+    let paletteRaw: String
+
+    @Environment(\.colorScheme) private var colorScheme
+
+    private var accent: Color { taktIslandAccent(paletteRaw) }
+    private var isLight: Bool { colorScheme == .light }
+    private var primaryText: Color { isLight ? Color.black : Color.white }
+    private var secondaryText: Color { isLight ? Color.black.opacity(0.62) : Color.white.opacity(0.7) }
+
+    var body: some View {
+        HStack(alignment: .center, spacing: 12) {
+            TaktIslandLogo(paletteRaw: paletteRaw, size: 28, forceDarkBars: !isLight)
+            VStack(alignment: .leading, spacing: 3) {
+                Text("Listening")
+                    .font(.headline.weight(.semibold))
+                    .foregroundStyle(primaryText)
+                    .lineLimit(1)
+                Text(title)
+                    .font(.subheadline)
+                    .foregroundStyle(secondaryText)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.7)
+                Text("On this iPhone")
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(accent)
+            }
+            Spacer(minLength: 0)
+            meetingElapsedText(elapsedSeconds)
+                .font(.system(size: 36, weight: .semibold))
+                .monospacedDigit()
+                .foregroundStyle(primaryText)
+                .lineLimit(1)
+                .minimumScaleFactor(0.6)
+        }
+        .padding(.horizontal, 16)
+        .padding(.vertical, 14)
+        .activityBackgroundTint(isLight ? taktIslandLightBackground : taktIslandBackground)
+        .activitySystemActionForegroundColor(primaryText)
     }
 }

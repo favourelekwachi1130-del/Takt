@@ -6,5 +6,6 @@ struct TaktWidgetBundle: WidgetBundle {
     var body: some Widget {
         TaktTimerLockWidget()
         TaktTimerLiveActivityWidget()
+        TaktMeetingLiveActivityWidget()
     }
 }

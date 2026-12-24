@@ -114,6 +114,7 @@ objects = {
 		A100000000000000000000A7 /* TaktMeetingToolsTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B100000000000000000000A7 /* TaktMeetingToolsTests.swift */; };
 		A100000000000000000000A8 /* TaktMeetingInterpreterSlot.swift in Sources */ = {isa = PBXBuildFile; fileRef = B100000000000000000000A8 /* TaktMeetingInterpreterSlot.swift */; };
 		A100000000000000000000A9 /* TaktMeetingInterpreterSlotTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B100000000000000000000A9 /* TaktMeetingInterpreterSlotTests.swift */; };
+		A100000000000000000000B1 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = B100000000000000000000B1 /* Assets.xcassets */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -223,6 +224,7 @@ objects = {
 		B100000000000000000000A7 /* TaktMeetingToolsTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TaktMeetingToolsTests.swift; sourceTree = "<group>"; };
 		B100000000000000000000A8 /* TaktMeetingInterpreterSlot.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TaktMeetingInterpreterSlot.swift; sourceTree = "<group>"; };
 		B100000000000000000000A9 /* TaktMeetingInterpreterSlotTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TaktMeetingInterpreterSlotTests.swift; sourceTree = "<group>"; };
+		B100000000000000000000B1 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -269,6 +271,7 @@ objects = {
 				B10000000000000000000022 /* TaktWidgetBundle.swift */,
 				B10000000000000000000023 /* TaktTimerWidgets.swift */,
 				B10000000000000000000024 /* TaktTimerLiveActivity.swift */,
+				B100000000000000000000B1 /* Assets.xcassets */,
 				B10000000000000000000025 /* Info.plist */,
 				B1000000000000000000008B /* TaktWidgetExtension.personal.entitlements */,
 			);
@@ -486,6 +489,7 @@ objects = {
 			buildPhases = (
 				F30000000000000000000005 /* Sources */,
 				D10000000000000000000003 /* Frameworks */,
+				F30000000000000000000006 /* Resources */,
 			);
 			buildRules = (
 			);
@@ -586,6 +590,14 @@ objects = {
 				A1000000000000000000009A /* Whisper-MIT.txt in Resources */,
 				A1000000000000000000009B /* FluidAudio-Apache-2.0.txt in Resources */,
 				A1000000000000000000009C /* CC-BY-4.0.txt in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		F30000000000000000000006 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				A100000000000000000000B1 /* Assets.xcassets in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -864,7 +876,7 @@ objects = {
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_ENTITLEMENTS = PresentationTimer/PresentationTimer.personal.entitlements;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 14;
+				CURRENT_PROJECT_VERSION = 15;
 				DEVELOPMENT_TEAM = "";
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
@@ -900,7 +912,7 @@ objects = {
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_ENTITLEMENTS = PresentationTimer/PresentationTimer.entitlements;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 14;
+				CURRENT_PROJECT_VERSION = 15;
 				DEVELOPMENT_TEAM = "";
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
@@ -933,7 +945,7 @@ objects = {
 			buildSettings = {
 				BUNDLE_LOADER = "$(TEST_HOST)";
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 14;
+				CURRENT_PROJECT_VERSION = 15;
 				DEVELOPMENT_TEAM = "";
 				GENERATE_INFOPLIST_FILE = YES;
 				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
@@ -952,7 +964,7 @@ objects = {
 			buildSettings = {
 				BUNDLE_LOADER = "$(TEST_HOST)";
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 14;
+				CURRENT_PROJECT_VERSION = 15;
 				DEVELOPMENT_TEAM = "";
 				GENERATE_INFOPLIST_FILE = YES;
 				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
@@ -969,9 +981,10 @@ objects = {
 		G10000000000000000000007 /* Debug */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_ENTITLEMENTS = TaktWidgetExtension/TaktWidgetExtension.personal.entitlements;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 14;
+				CURRENT_PROJECT_VERSION = 15;
 				DEVELOPMENT_TEAM = "";
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = TaktWidgetExtension/Info.plist;
@@ -994,9 +1007,10 @@ objects = {
 		G10000000000000000000008 /* Release */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_ENTITLEMENTS = TaktWidgetExtension/TaktWidgetExtension.entitlements;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 14;
+				CURRENT_PROJECT_VERSION = 15;
 				DEVELOPMENT_TEAM = "";
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = TaktWidgetExtension/Info.plist;

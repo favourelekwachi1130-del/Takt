@@ -18,7 +18,8 @@ final class TaktWidgetSyncTests: XCTestCase {
             segmentTitle: "Intro",
             remainingSeconds: remainingSeconds,
             isPaused: isPaused,
-            runState: runState
+            runState: runState,
+            accentPaletteRaw: "tangerine"
         )
     }
 
@@ -140,5 +141,45 @@ final class TaktWidgetSyncTests: XCTestCase {
         XCTAssertEqual(state.talkRemainingSeconds, 54)
         XCTAssertEqual(state.segmentDurationSeconds, 0)
         XCTAssertEqual(state.talkEndDate, state.segmentEndDate)
+        XCTAssertEqual(state.accentPaletteRaw, "tangerine")
+    }
+
+    func testLiveActivityStateKeepsAccentPalette() throws {
+        let json = """
+        {"segmentTitle":"Intro","remainingSeconds":54,"segmentEndDate":0,"segmentIndex":0,"segmentCount":3,"isPaused":false,"accentPaletteRaw":"mint"}
+        """.data(using: .utf8)!
+        let state = try JSONDecoder().decode(TaktTimerAttributes.ContentState.self, from: json)
+        XCTAssertEqual(state.accentPaletteRaw, "mint")
+    }
+
+    func testMeetingLiveActivityStateDefaultsAccent() throws {
+        let json = """
+        {"title":"Standup","elapsedSeconds":12}
+        """.data(using: .utf8)!
+        let state = try JSONDecoder().decode(TaktMeetingAttributes.ContentState.self, from: json)
+        XCTAssertEqual(state.title, "Standup")
+        XCTAssertEqual(state.elapsedSeconds, 12)
+        XCTAssertEqual(state.accentPaletteRaw, "tangerine")
+    }
+
+    func testAccentChangePushesImmediately() {
+        let now = Date()
+        XCTAssertTrue(
+            TaktWidgetSyncService.shouldPush(
+                fingerprint: TaktWidgetSyncService.PushFingerprint(
+                    presetName: "Keynote",
+                    segmentIndex: 0,
+                    segmentCount: 3,
+                    segmentTitle: "Intro",
+                    remainingSeconds: 90,
+                    isPaused: false,
+                    runState: .running,
+                    accentPaletteRaw: "mint"
+                ),
+                lastFingerprint: fingerprint(),
+                lastPushAt: now.addingTimeInterval(-1),
+                now: now
+            )
+        )
     }
 }

@@ -135,6 +135,7 @@ struct ContentView: View {
         }
         .onReceive(NotificationCenter.default.publisher(for: UIApplication.willTerminateNotification)) { _ in
             TaktWidgetSyncService.endSessionVisuals()
+            TaktWidgetSyncService.endMeetingVisuals()
         }
         .onReceive(NotificationCenter.default.publisher(for: TaktLiveSessionCommand.pauseNotification)) { _ in
             applyLiveSessionPause()
@@ -146,8 +147,14 @@ struct ContentView: View {
             guard dismissed else { return }
             runPostSplashForegroundWork()
         }
+        .background {
+            TaktMeetingLiveActivitySync(assistant: meetingAssistant, accentPaletteRaw: accentPaletteRaw)
+        }
         .onChange(of: accentPaletteRaw) { _, _ in
             TaktAppIconSync.applyCurrentPalette()
+            if let p = activeRunPreset {
+                TaktWidgetSyncService.syncSession(engine: timerEngine, preset: p, sessionActive: true)
+            }
         }
         .onChange(of: presentedRunSession) { _, _ in
             guard let p = activeRunPreset else { return }
@@ -160,6 +167,13 @@ struct ContentView: View {
                 clearOrphanedLiveActivitiesIfIdle()
             } else if phase == .background {
                 presetStore.flushSaves()
+            }
+            if meetingAssistant.isListening {
+                TaktWidgetSyncService.syncMeeting(
+                    title: meetingAssistant.activeMeeting?.title ?? "Meeting",
+                    elapsed: meetingAssistant.elapsed,
+                    listening: true
+                )
             }
             guard let p = activeRunPreset else { return }
             switch phase {
@@ -193,8 +207,12 @@ struct ContentView: View {
 
     /// A killed process cannot keep a talk. Drop any Island left from the previous launch.
     private func clearOrphanedLiveActivitiesIfIdle() {
-        guard activeRunPreset == nil else { return }
-        TaktWidgetSyncService.endSessionVisuals()
+        if activeRunPreset == nil {
+            TaktWidgetSyncService.endSessionVisuals()
+        }
+        if !meetingAssistant.isListening {
+            TaktWidgetSyncService.endMeetingVisuals()
+        }
     }
 
     private func processPendingShortcutIntent() {
@@ -300,6 +318,35 @@ private struct MiniTimerOverlay: View {
 
     private func sync() {
         TaktWidgetSyncService.syncSession(engine: timerEngine, preset: preset, sessionActive: true)
+    }
+}
+
+/// Starts a meeting Live Activity so the closed Island shows the Takt mark while recording.
+private struct TaktMeetingLiveActivitySync: View {
+    @ObservedObject var assistant: TaktMeetingAssistant
+    var accentPaletteRaw: String
+
+    var body: some View {
+        Color.clear
+            .frame(width: 0, height: 0)
+            .accessibilityHidden(true)
+            .onAppear { sync() }
+            .onChange(of: assistant.isListening) { _, _ in sync() }
+            .onChange(of: assistant.elapsed) { _, _ in
+                guard assistant.isListening else { return }
+                sync()
+            }
+            .onChange(of: assistant.activeMeeting?.title) { _, _ in sync() }
+            .onChange(of: accentPaletteRaw) { _, _ in sync() }
+    }
+
+    private func sync() {
+        let title = assistant.activeMeeting?.title ?? "Meeting"
+        TaktWidgetSyncService.syncMeeting(
+            title: title,
+            elapsed: assistant.elapsed,
+            listening: assistant.isListening
+        )
     }
 }
 

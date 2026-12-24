@@ -29,6 +29,7 @@ enum TaktWidgetSyncService {
         var remainingSeconds: Int
         var isPaused: Bool
         var runState: TimerRunState
+        var accentPaletteRaw: String
     }
 
     private static var lastFingerprint: PushFingerprint?
@@ -68,7 +69,8 @@ enum TaktWidgetSyncService {
             segmentTitle: segTitle,
             remainingSeconds: record.displaySegmentSeconds,
             isPaused: record.runState == .paused,
-            runState: record.runState
+            runState: record.runState,
+            accentPaletteRaw: currentAccentPaletteRaw()
         )
 
         let now = record.sampledAt
@@ -95,7 +97,8 @@ enum TaktWidgetSyncService {
             isPaused: record.runState == .paused,
             talkRemainingSeconds: record.displayTalkSeconds,
             talkEndDate: record.talkEndDate ?? record.sampledAt.addingTimeInterval(record.remainingInTalk),
-            segmentDurationSeconds: max(0, Int(record.segmentDuration.rounded()))
+            segmentDurationSeconds: max(0, Int(record.segmentDuration.rounded())),
+            accentPaletteRaw: currentAccentPaletteRaw()
         )
         snap.save()
 
@@ -134,6 +137,31 @@ enum TaktWidgetSyncService {
         return max(segmentEndDate, updatedAt).addingTimeInterval(grace)
     }
 
+    static func currentAccentPaletteRaw() -> String {
+        UserDefaults.standard.string(forKey: TaktUserSettings.accentPaletteKey) ?? "tangerine"
+    }
+
+    /// Meeting recording occupies the Island with the Takt mark instead of the system mic.
+    static func syncMeeting(title: String, elapsed: TimeInterval, listening: Bool) {
+        Task { @MainActor in
+            if listening {
+                await TaktMeetingLiveActivityController.shared.reconcile(
+                    title: title,
+                    elapsedSeconds: max(0, Int(elapsed.rounded(.down))),
+                    accentPaletteRaw: currentAccentPaletteRaw()
+                )
+            } else {
+                await TaktMeetingLiveActivityController.shared.endAll()
+            }
+        }
+    }
+
+    static func endMeetingVisuals() {
+        Task { @MainActor in
+            await TaktMeetingLiveActivityController.shared.endAll()
+        }
+    }
+
     static func endSessionVisuals() {
         lastFingerprint = nil
         lastPushAt = .distantPast
@@ -151,7 +179,8 @@ enum TaktWidgetSyncService {
             segmentIndex: 0,
             segmentCount: 0,
             isPaused: false,
-            talkRemainingSeconds: 0
+            talkRemainingSeconds: 0,
+            accentPaletteRaw: currentAccentPaletteRaw()
         )
         idle.save()
         WidgetCenter.shared.reloadTimelines(ofKind: widgetKind)
@@ -247,5 +276,55 @@ private final class TaktLiveActivityController {
 
     private func isLiveTalk(_ engine: TimerEngine) -> Bool {
         engine.runState == .running || engine.runState == .paused
+    }
+}
+
+@MainActor
+private final class TaktMeetingLiveActivityController {
+    static let shared = TaktMeetingLiveActivityController()
+
+    private let log = Logger(subsystem: "com.presentationtimer.PresentationTimer", category: "MeetingLiveActivity")
+    private var cached: Activity<TaktMeetingAttributes>?
+
+    func reconcile(title: String, elapsedSeconds: Int, accentPaletteRaw: String) async {
+        guard #available(iOS 16.2, *) else { return }
+        let auth = ActivityAuthorizationInfo()
+        if !auth.areActivitiesEnabled {
+            log.error("Live Activities are disabled (Settings → Takt → Live Activities, or system toggle).")
+            return
+        }
+
+        let state = TaktMeetingAttributes.ContentState(
+            title: title,
+            elapsedSeconds: elapsedSeconds,
+            accentPaletteRaw: accentPaletteRaw
+        )
+        let content = ActivityContent(state: state, staleDate: Date().addingTimeInterval(8 * 3600))
+
+        if cached == nil {
+            await endAll()
+            do {
+                cached = try Activity.request(
+                    attributes: TaktMeetingAttributes(meetingTitle: title),
+                    content: content,
+                    pushType: nil
+                )
+                log.debug("Meeting Live Activity started.")
+            } catch {
+                log.error("Meeting Live Activity request failed: \(error.localizedDescription, privacy: .public)")
+                cached = nil
+            }
+        } else {
+            await cached?.update(content)
+        }
+    }
+
+    func endAll() async {
+        cached = nil
+        guard #available(iOS 16.2, *) else { return }
+        for activity in Activity<TaktMeetingAttributes>.activities {
+            await activity.end(nil, dismissalPolicy: .immediate)
+            log.debug("Meeting Live Activity ended.")
+        }
     }
 }

@@ -32,6 +32,8 @@ public struct TaktTimerSnapshot: Codable, Sendable, Hashable {
     public var talkEndDate: Date
     /// Planned length of the current segment, used for the Live Activity progress bar.
     public var segmentDurationSeconds: Int
+    /// `TaktAccentPalette` raw value so the Island mark can follow the in-app accent.
+    public var accentPaletteRaw: String
 
     public static let storageKey = "takt.timer.snapshot"
 
@@ -47,7 +49,8 @@ public struct TaktTimerSnapshot: Codable, Sendable, Hashable {
         isPaused: false,
         talkRemainingSeconds: 0,
         talkEndDate: .now,
-        segmentDurationSeconds: 0
+        segmentDurationSeconds: 0,
+        accentPaletteRaw: "tangerine"
     )
 
     public init(
@@ -62,7 +65,8 @@ public struct TaktTimerSnapshot: Codable, Sendable, Hashable {
         isPaused: Bool,
         talkRemainingSeconds: Int = 0,
         talkEndDate: Date? = nil,
-        segmentDurationSeconds: Int = 0
+        segmentDurationSeconds: Int = 0,
+        accentPaletteRaw: String = "tangerine"
     ) {
         self.updatedAt = updatedAt
         self.sessionActive = sessionActive
@@ -76,11 +80,13 @@ public struct TaktTimerSnapshot: Codable, Sendable, Hashable {
         self.talkRemainingSeconds = talkRemainingSeconds
         self.talkEndDate = talkEndDate ?? updatedAt.addingTimeInterval(TimeInterval(talkRemainingSeconds))
         self.segmentDurationSeconds = segmentDurationSeconds
+        self.accentPaletteRaw = accentPaletteRaw
     }
 
     enum CodingKeys: String, CodingKey {
         case updatedAt, sessionActive, presetName, segmentTitle, remainingSeconds, segmentEndDate
         case segmentIndex, segmentCount, isPaused, talkRemainingSeconds, talkEndDate, segmentDurationSeconds
+        case accentPaletteRaw
     }
 
     public init(from decoder: Decoder) throws {
@@ -95,6 +101,7 @@ public struct TaktTimerSnapshot: Codable, Sendable, Hashable {
         isPaused = try c.decode(Bool.self, forKey: .isPaused)
         talkRemainingSeconds = try c.decodeIfPresent(Int.self, forKey: .talkRemainingSeconds) ?? remainingSeconds
         segmentDurationSeconds = try c.decodeIfPresent(Int.self, forKey: .segmentDurationSeconds) ?? 0
+        accentPaletteRaw = try c.decodeIfPresent(String.self, forKey: .accentPaletteRaw) ?? "tangerine"
         if let end = try c.decodeIfPresent(Date.self, forKey: .segmentEndDate) {
             segmentEndDate = end
         } else {
@@ -122,6 +129,7 @@ public struct TaktTimerSnapshot: Codable, Sendable, Hashable {
         try c.encode(talkRemainingSeconds, forKey: .talkRemainingSeconds)
         try c.encode(talkEndDate, forKey: .talkEndDate)
         try c.encode(segmentDurationSeconds, forKey: .segmentDurationSeconds)
+        try c.encode(accentPaletteRaw, forKey: .accentPaletteRaw)
     }
 
     public func save() {
@@ -165,6 +173,7 @@ public struct TaktTimerAttributes: ActivityAttributes {
         public var talkRemainingSeconds: Int
         public var talkEndDate: Date
         public var segmentDurationSeconds: Int
+        public var accentPaletteRaw: String
 
         public init(
             segmentTitle: String,
@@ -175,7 +184,8 @@ public struct TaktTimerAttributes: ActivityAttributes {
             isPaused: Bool,
             talkRemainingSeconds: Int = 0,
             talkEndDate: Date? = nil,
-            segmentDurationSeconds: Int = 0
+            segmentDurationSeconds: Int = 0,
+            accentPaletteRaw: String = "tangerine"
         ) {
             self.segmentTitle = segmentTitle
             self.remainingSeconds = remainingSeconds
@@ -186,11 +196,12 @@ public struct TaktTimerAttributes: ActivityAttributes {
             self.talkRemainingSeconds = talkRemainingSeconds
             self.talkEndDate = talkEndDate ?? segmentEndDate
             self.segmentDurationSeconds = segmentDurationSeconds
+            self.accentPaletteRaw = accentPaletteRaw
         }
 
         enum CodingKeys: String, CodingKey {
             case segmentTitle, remainingSeconds, segmentEndDate, segmentIndex, segmentCount, isPaused
-            case talkRemainingSeconds, talkEndDate, segmentDurationSeconds
+            case talkRemainingSeconds, talkEndDate, segmentDurationSeconds, accentPaletteRaw
         }
 
         public init(from decoder: Decoder) throws {
@@ -204,6 +215,7 @@ public struct TaktTimerAttributes: ActivityAttributes {
             talkRemainingSeconds = try c.decodeIfPresent(Int.self, forKey: .talkRemainingSeconds) ?? remainingSeconds
             talkEndDate = try c.decodeIfPresent(Date.self, forKey: .talkEndDate) ?? segmentEndDate
             segmentDurationSeconds = try c.decodeIfPresent(Int.self, forKey: .segmentDurationSeconds) ?? 0
+            accentPaletteRaw = try c.decodeIfPresent(String.self, forKey: .accentPaletteRaw) ?? "tangerine"
         }
 
         public func encode(to encoder: Encoder) throws {
@@ -217,6 +229,7 @@ public struct TaktTimerAttributes: ActivityAttributes {
             try c.encode(talkRemainingSeconds, forKey: .talkRemainingSeconds)
             try c.encode(talkEndDate, forKey: .talkEndDate)
             try c.encode(segmentDurationSeconds, forKey: .segmentDurationSeconds)
+            try c.encode(accentPaletteRaw, forKey: .accentPaletteRaw)
         }
     }
 
@@ -238,7 +251,47 @@ public extension TaktTimerSnapshot {
             isPaused: isPaused,
             talkRemainingSeconds: talkRemainingSeconds,
             talkEndDate: talkEndDate,
-            segmentDurationSeconds: segmentDurationSeconds
+            segmentDurationSeconds: segmentDurationSeconds,
+            accentPaletteRaw: accentPaletteRaw
         )
+    }
+}
+
+/// Meeting recording Live Activity. Compact Island shows the Takt mark while the mic is open.
+public struct TaktMeetingAttributes: ActivityAttributes {
+    public struct ContentState: Codable, Hashable, Sendable {
+        public var title: String
+        public var elapsedSeconds: Int
+        public var accentPaletteRaw: String
+
+        public init(title: String, elapsedSeconds: Int, accentPaletteRaw: String = "tangerine") {
+            self.title = title
+            self.elapsedSeconds = elapsedSeconds
+            self.accentPaletteRaw = accentPaletteRaw
+        }
+
+        enum CodingKeys: String, CodingKey {
+            case title, elapsedSeconds, accentPaletteRaw
+        }
+
+        public init(from decoder: Decoder) throws {
+            let c = try decoder.container(keyedBy: CodingKeys.self)
+            title = try c.decode(String.self, forKey: .title)
+            elapsedSeconds = try c.decode(Int.self, forKey: .elapsedSeconds)
+            accentPaletteRaw = try c.decodeIfPresent(String.self, forKey: .accentPaletteRaw) ?? "tangerine"
+        }
+
+        public func encode(to encoder: Encoder) throws {
+            var c = encoder.container(keyedBy: CodingKeys.self)
+            try c.encode(title, forKey: .title)
+            try c.encode(elapsedSeconds, forKey: .elapsedSeconds)
+            try c.encode(accentPaletteRaw, forKey: .accentPaletteRaw)
+        }
+    }
+
+    public var meetingTitle: String
+
+    public init(meetingTitle: String) {
+        self.meetingTitle = meetingTitle
     }
 }
