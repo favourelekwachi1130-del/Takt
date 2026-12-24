@@ -85,28 +85,11 @@ private func segmentBadge(_ state: TaktTimerAttributes.ContentState) -> String {
     return "\(index) of \(count)"
 }
 
-/// Live countdown on the Dynamic Island. `pauseTime` holds the clock at 0:00
-/// when the segment ends, so the Island cannot jump back to the full duration.
+/// The Dynamic Island shows the remaining time Takt last pushed. It does not run
+/// `timerInterval`, which can jump back to the full duration after a talk finishes.
 @ViewBuilder
 private func islandTimerText(_ state: TaktTimerAttributes.ContentState, isStale: Bool) -> some View {
-    if shouldFreezeTimer(state, isStale: isStale) {
-        Text(taktFormatTime(frozenRemainingSeconds(state, isStale: isStale)))
-    } else {
-        Text(
-            timerInterval: TaktTimeDisplay.countdownInterval(
-                endDate: state.segmentEndDate,
-                durationSeconds: state.segmentDurationSeconds,
-                remainingSeconds: state.remainingSeconds
-            ),
-            pauseTime: state.segmentEndDate,
-            countsDown: true,
-            showsHours: false
-        )
-    }
-}
-
-private func shouldFreezeTimer(_ state: TaktTimerAttributes.ContentState, isStale: Bool) -> Bool {
-    state.isPaused || isStale || state.remainingSeconds <= 0 || state.segmentEndDate <= .now
+    Text(taktFormatTime(frozenRemainingSeconds(state, isStale: isStale)))
 }
 
 private func frozenRemainingSeconds(_ state: TaktTimerAttributes.ContentState, isStale: Bool) -> Int {
@@ -178,18 +161,8 @@ private struct TaktIslandProgressBar: View {
     var body: some View {
         Group {
             if state.segmentDurationSeconds > 0 {
-                if shouldFreezeTimer(state, isStale: isStale) {
-                    ProgressView(value: frozenProgress)
-                        .tint(state.isPaused ? Color.orange : taktIslandAccent)
-                } else {
-                    ProgressView(
-                        timerInterval: segmentInterval,
-                        countsDown: false,
-                        label: { EmptyView() },
-                        currentValueLabel: { EmptyView() }
-                    )
-                    .tint(taktIslandAccent)
-                }
+                ProgressView(value: frozenProgress)
+                    .tint(state.isPaused ? Color.orange : taktIslandAccent)
             }
         }
         .labelsHidden()
@@ -202,14 +175,6 @@ private struct TaktIslandProgressBar: View {
         TaktTimeDisplay.progress(
             remaining: TimeInterval(frozenRemainingSeconds(state, isStale: isStale)),
             duration: TimeInterval(state.segmentDurationSeconds)
-        )
-    }
-
-    private var segmentInterval: ClosedRange<Date> {
-        TaktTimeDisplay.countdownInterval(
-            endDate: state.segmentEndDate,
-            durationSeconds: state.segmentDurationSeconds,
-            remainingSeconds: state.remainingSeconds
         )
     }
 }

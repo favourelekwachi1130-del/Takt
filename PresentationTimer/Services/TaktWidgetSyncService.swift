@@ -137,6 +137,7 @@ enum TaktWidgetSyncService {
     static func endSessionVisuals() {
         lastFingerprint = nil
         lastPushAt = .distantPast
+        TaktLiveActivityController.shared.invalidate()
         Task { @MainActor in
             await TaktLiveActivityController.shared.endAllLiveActivities()
         }
@@ -165,6 +166,13 @@ private final class TaktLiveActivityController {
 
     private let log = Logger(subsystem: "com.presentationtimer.PresentationTimer", category: "LiveActivity")
     private var cached: Activity<TaktTimerAttributes>?
+    /// Bumped when a talk ends so a late in-flight update cannot start the Island again.
+    private var epoch = 0
+
+    func invalidate() {
+        epoch += 1
+        cached = nil
+    }
 
     func endAllLiveActivities() async {
         cached = nil
@@ -181,6 +189,7 @@ private final class TaktLiveActivityController {
     ) async {
         guard #available(iOS 16.2, *) else { return }
 
+        let started = epoch
         let auth = ActivityAuthorizationInfo()
         if !auth.areActivitiesEnabled {
             log.error("Live Activities are disabled (Settings → Takt → Live Activities, or system toggle).")
@@ -188,14 +197,7 @@ private final class TaktLiveActivityController {
         }
 
         let state = snapshot.contentState()
-        let shouldShow: Bool = {
-            switch engine.runState {
-            case .running, .paused: return true
-            case .completed, .idle: return false
-            }
-        }()
-
-        if !shouldShow {
+        guard isLiveTalk(engine), started == epoch else {
             await endAllLiveActivities()
             return
         }
@@ -221,6 +223,11 @@ private final class TaktLiveActivityController {
         )
         let content = ActivityContent(state: state, staleDate: stale)
 
+        guard isLiveTalk(engine), started == epoch else {
+            await endAllLiveActivities()
+            return
+        }
+
         if cached == nil {
             do {
                 cached = try Activity.request(
@@ -236,5 +243,13 @@ private final class TaktLiveActivityController {
         } else {
             await cached?.update(content)
         }
+
+        if !isLiveTalk(engine) || started != epoch {
+            await endAllLiveActivities()
+        }
+    }
+
+    private func isLiveTalk(_ engine: TimerEngine) -> Bool {
+        engine.runState == .running || engine.runState == .paused
     }
 }
