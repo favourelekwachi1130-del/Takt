@@ -188,6 +188,40 @@ final class TaktSpeechEngineTests: XCTestCase {
         }
     }
 
+    func testListeningLabelsHideSDKBrandNames() {
+        for kind in TaktSpeechEngineKind.allCases {
+            XCTAssertFalse(
+                TaktUserFacingSpeechCopy.containsBrandName(kind.displayName),
+                "Picker label leaked a brand: \(kind.displayName)"
+            )
+            XCTAssertFalse(
+                TaktUserFacingSpeechCopy.containsBrandName(kind.settingsFooter),
+                "Listening footer leaked a brand: \(kind.settingsFooter)"
+            )
+        }
+        XCTAssertEqual(TaktSpeechEngineKind.automatic.displayName, "Automatic")
+        XCTAssertEqual(TaktSpeechEngineKind.fluidAudio.displayName, "Enhanced")
+        XCTAssertEqual(TaktSpeechEngineKind.whisperKit.displayName, "Alternate")
+        XCTAssertEqual(TaktSpeechEngineKind.appleOnDevice.displayName, "Apple on-device")
+    }
+
+    func testUserFacingSpeechCopyStripsBrandNamesFromErrors() {
+        XCTAssertEqual(
+            TaktUserFacingSpeechCopy.sanitized(
+                "Listening stopped: WhisperKit failed to load",
+                fallback: "Listening stopped. Meeting audio stayed on this iPhone."
+            ),
+            "Listening stopped. Meeting audio stayed on this iPhone."
+        )
+        XCTAssertEqual(
+            TaktUserFacingSpeechCopy.sanitized(
+                "Microphone access was denied. Enable it in Settings to listen.",
+                fallback: "Listening stopped. Meeting audio stayed on this iPhone."
+            ),
+            "Microphone access was denied. Enable it in Settings to listen."
+        )
+    }
+
     func testSpeakerTurnsStayPauseBasedAndDoNotInventNames() {
         let start = Date(timeIntervalSince1970: 1_700_000_000)
         let lines = [

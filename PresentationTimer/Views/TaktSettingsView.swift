@@ -165,16 +165,6 @@ struct TaktSettingsView: View {
                 }
 
                 Section {
-                    Text("WhisperKit is MIT-licensed. FluidAudio is Apache-2.0. Parakeet Ultra weights are CC-BY-4.0 (NVIDIA / moondream / FluidInference). OpenAI Whisper weights are MIT. Meeting audio is never uploaded; only model weights may download on first use.")
-                        .font(.footnote)
-                        .foregroundStyle(.secondary)
-                } header: {
-                    Text("Open-source licenses")
-                } footer: {
-                    Text("Speaker names stay blank until you type them. Takt does not identify people from voice.")
-                }
-
-                Section {
                     VStack(alignment: .leading, spacing: 8) {
                         Text("Lift above tab bar")
                             .font(.subheadline)
@@ -326,6 +316,16 @@ struct TaktSettingsView: View {
                         Text("The timer uses a Live Activity. Dynamic Island appears on iPhone 14 Pro and newer; use an iPhone Pro simulator to preview it. Non‑Pro simulators have no Island.")
                             .font(.footnote)
                     }
+                }
+
+                Section {
+                    Text("On-device listening uses open-source speech packages and model weights. Required license notices are in the app bundle. WhisperKit is MIT-licensed. FluidAudio is Apache-2.0. Parakeet Ultra weights are CC-BY-4.0 (NVIDIA / moondream / FluidInference). OpenAI Whisper weights are MIT. Meeting audio is never uploaded; only model weights may download on first use.")
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                } header: {
+                    Text("Legal")
+                } footer: {
+                    Text("Acknowledgements. Speaker names stay blank until you type them. Takt does not identify people from voice.")
                 }
 
                 Section {

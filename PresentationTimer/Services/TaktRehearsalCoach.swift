@@ -203,7 +203,10 @@ final class TaktRehearsalCoach: ObservableObject {
         case .noOnDeviceEngineAvailable:
             return "No on-device transcription engine is available, so the coach stayed silent rather than upload your rehearsal."
         case nil:
-            return "The coach's ears stopped unexpectedly: \(error.localizedDescription)"
+            return TaktUserFacingSpeechCopy.sanitized(
+                "The coach's ears stopped unexpectedly: \(error.localizedDescription)",
+                fallback: "The coach's ears stopped unexpectedly. Rehearsal audio stayed on this iPhone."
+            )
         }
     }
 }

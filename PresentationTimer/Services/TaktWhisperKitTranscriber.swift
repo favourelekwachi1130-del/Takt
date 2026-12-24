@@ -14,7 +14,11 @@ final class TaktWhisperKitTranscriber: TaktSpeechTranscribing, @unchecked Sendab
 
     func prepareModels() async throws {
         #if canImport(WhisperKit)
-        _ = try await Self.loadKit()
+        do {
+            _ = try await Self.loadKit()
+        } catch {
+            throw TaktTranscriberError.localModelsUnavailable
+        }
         #else
         throw TaktTranscriberError.localModelsUnavailable
         #endif
@@ -36,7 +40,7 @@ final class TaktWhisperKitTranscriber: TaktSpeechTranscribing, @unchecked Sendab
                     )
                     continuation.finish()
                 } catch {
-                    continuation.finish(throwing: error)
+                    continuation.finish(throwing: Self.userSafeError(error))
                 }
             }
             continuation.onTermination = { _ in
@@ -130,6 +134,17 @@ final class TaktWhisperKitTranscriber: TaktSpeechTranscribing, @unchecked Sendab
         #else
         throw TaktTranscriberError.localModelsUnavailable
         #endif
+    }
+
+    /// Hides SDK brand names from errors shown to the user. Known Takt errors pass through.
+    private static func userSafeError(_ error: Error) -> Error {
+        if error is TaktTranscriberError || error is TaktListenError || error is CancellationError {
+            return error
+        }
+        if TaktUserFacingSpeechCopy.containsBrandName(error.localizedDescription) {
+            return TaktTranscriberError.localModelsUnavailable
+        }
+        return error
     }
 
     #if canImport(WhisperKit)

@@ -14,8 +14,8 @@ enum TaktSpeechEngineKind: String, CaseIterable, Identifiable, Sendable {
     var displayName: String {
         switch self {
         case .automatic: return "Automatic"
-        case .fluidAudio: return "FluidAudio"
-        case .whisperKit: return "WhisperKit"
+        case .fluidAudio: return "Enhanced"
+        case .whisperKit: return "Alternate"
         case .appleOnDevice: return "Apple on-device"
         }
     }
@@ -23,14 +23,38 @@ enum TaktSpeechEngineKind: String, CaseIterable, Identifiable, Sendable {
     var settingsFooter: String {
         switch self {
         case .automatic:
-            return "Tries FluidAudio, then WhisperKit, then Apple on-device speech. First use may download model weights. Meeting audio never leaves this iPhone."
+            return "Tries Enhanced, then Alternate, then Apple on-device speech. First use may download model weights. Meeting audio never leaves this iPhone."
         case .fluidAudio:
-            return "Parakeet Ultra on this iPhone. If the model cannot load, Takt falls back to WhisperKit, then Apple on-device speech."
+            return "Enhanced listening on this iPhone. If the model cannot load, Takt falls back to Alternate, then Apple on-device speech."
         case .whisperKit:
-            return "Whisper small on this iPhone. If the model cannot load, Takt falls back to FluidAudio, then Apple on-device speech."
+            return "Alternate listening on this iPhone. If the model cannot load, Takt falls back to Enhanced, then Apple on-device speech."
         case .appleOnDevice:
             return "Apple's on-device speech recognizer. Meeting audio stays on this iPhone."
         }
+    }
+}
+
+/// User-visible listening copy. SDK and model brand names stay out of Settings,
+/// alerts, and status. Required attribution lives in Legal / Acknowledgements.
+enum TaktUserFacingSpeechCopy {
+    static let brandTokens = [
+        "WhisperKit",
+        "FluidAudio",
+        "Parakeet",
+        "Argmax",
+        "NVIDIA",
+        "OpenAI",
+        "Whisper",
+        "FluidInference",
+        "moondream"
+    ]
+
+    static func containsBrandName(_ text: String) -> Bool {
+        brandTokens.contains { text.localizedCaseInsensitiveContains($0) }
+    }
+
+    static func sanitized(_ text: String, fallback: String) -> String {
+        containsBrandName(text) ? fallback : text
     }
 }
 

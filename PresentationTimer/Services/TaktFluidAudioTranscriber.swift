@@ -11,10 +11,14 @@ import FluidAudio
 final class TaktFluidAudioTranscriber: TaktSpeechTranscribing, @unchecked Sendable {
     func prepareModels() async throws {
         #if canImport(FluidAudio)
-        let models = try await AsrModels.downloadAndLoad(version: .ultra)
-        let manager = SlidingWindowAsrManager(config: .streaming)
-        try await manager.loadModels(models)
-        await manager.cleanup()
+        do {
+            let models = try await AsrModels.downloadAndLoad(version: .ultra)
+            let manager = SlidingWindowAsrManager(config: .streaming)
+            try await manager.loadModels(models)
+            await manager.cleanup()
+        } catch {
+            throw TaktTranscriberError.localModelsUnavailable
+        }
         #else
         throw TaktTranscriberError.localModelsUnavailable
         #endif
@@ -36,7 +40,7 @@ final class TaktFluidAudioTranscriber: TaktSpeechTranscribing, @unchecked Sendab
                     )
                     continuation.finish()
                 } catch {
-                    continuation.finish(throwing: error)
+                    continuation.finish(throwing: Self.userSafeError(error))
                 }
             }
             continuation.onTermination = { _ in
@@ -118,6 +122,17 @@ final class TaktFluidAudioTranscriber: TaktSpeechTranscribing, @unchecked Sendab
         #else
         throw TaktTranscriberError.localModelsUnavailable
         #endif
+    }
+
+    /// Hides SDK brand names from errors shown to the user. Known Takt errors pass through.
+    private static func userSafeError(_ error: Error) -> Error {
+        if error is TaktTranscriberError || error is TaktListenError || error is CancellationError {
+            return error
+        }
+        if TaktUserFacingSpeechCopy.containsBrandName(error.localizedDescription) {
+            return TaktTranscriberError.localModelsUnavailable
+        }
+        return error
     }
 }
 

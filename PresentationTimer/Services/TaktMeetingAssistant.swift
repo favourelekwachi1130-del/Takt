@@ -247,7 +247,10 @@ final class TaktMeetingAssistant: ObservableObject {
             if let listen = error as? TaktListenError, listen == .magSafeListenerUnavailable {
                 return "The MagSafe listener is not connected."
             }
-            return "Listening stopped: \(error.localizedDescription)"
+            return TaktUserFacingSpeechCopy.sanitized(
+                "Listening stopped: \(error.localizedDescription)",
+                fallback: "Listening stopped. Meeting audio stayed on this iPhone."
+            )
         }
     }
 }
