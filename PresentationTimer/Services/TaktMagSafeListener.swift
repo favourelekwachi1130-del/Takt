@@ -43,6 +43,14 @@ enum TaktMagSafeListener {
         let listener = name.contains("listen") || name.contains("magsafe") || name.contains("mag safe")
         return takt && listener
     }
+
+    /// Honest Check Listener copy. Missing hardware is never described as active.
+    static func checkMessage(for status: TaktMagSafeListenerStatus) -> String {
+        if status.connected {
+            return "MagSafe listener connected\(status.inputName.map { ": \($0)" } ?? "")."
+        }
+        return "MagSafe listener is not connected. Attach the Takt listener, or listen with the iPhone microphone. The MagSafe path stays off until that accessory is the microphone."
+    }
 }
 
 enum TaktListenError: Error, Equatable {

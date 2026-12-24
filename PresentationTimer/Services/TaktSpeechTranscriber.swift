@@ -12,6 +12,13 @@ protocol TaktSpeechTranscribing: Sendable {
         preferMagSafeListener: Bool,
         recordingURL: URL?
     ) -> AsyncThrowingStream<TaktTranscriptChunk, Error>
+
+    /// Asks a live stream to stop capture and flush the rest of the session.
+    func requestStop()
+
+    /// On-device transcription of a finished meeting file. Empty means this engine
+    /// cannot re-read the recording; callers then keep the live session transcript.
+    func transcribeRecording(at url: URL) async throws -> String
 }
 
 extension TaktSpeechTranscribing {
@@ -22,6 +29,10 @@ extension TaktSpeechTranscribing {
     func transcriptStream() -> AsyncThrowingStream<TaktTranscriptChunk, Error> {
         transcriptStream(preferMagSafeListener: false, recordingURL: nil)
     }
+
+    func requestStop() {}
+
+    func transcribeRecording(at url: URL) async throws -> String { "" }
 }
 
 enum TaktTranscriberError: Error, Equatable {
@@ -39,10 +50,48 @@ enum TaktTranscriberError: Error, Equatable {
 final class TaktSpeechTranscriber: TaktSpeechTranscribing, @unchecked Sendable {
     private let locale: Locale
     private let allowServerFallback: Bool
+    private let live = AppleLiveBox()
 
     init(locale: Locale = .current, allowServerFallback: Bool = false) {
         self.locale = locale
         self.allowServerFallback = allowServerFallback
+    }
+
+    func requestStop() {
+        live.requestStop()
+    }
+
+    func transcribeRecording(at url: URL) async throws -> String {
+        try await Self.requestSpeech()
+        guard let recognizer = SFSpeechRecognizer(locale: locale), recognizer.isAvailable else {
+            throw TaktTranscriberError.recognizerUnavailable
+        }
+        if !recognizer.supportsOnDeviceRecognition, !allowServerFallback {
+            throw TaktTranscriberError.onDeviceRecognitionUnsupported
+        }
+        let samples = TaktMeetingAudioLoader.mono16kSamples(from: url)
+        let ranges = TaktAudioChunkPlan.ranges(
+            sampleCount: samples.count,
+            sampleRate: TaktAudioResampler.whisperSampleRate,
+            windowSeconds: TaktAudioChunkPlan.appleFileWindowSeconds
+        )
+        if ranges.count <= 1 {
+            return try await Self.recognizeFile(url: url, recognizer: recognizer, onDevice: recognizer.supportsOnDeviceRecognition)
+        }
+        var parts: [String] = []
+        for range in ranges {
+            let chunkURL = FileManager.default.temporaryDirectory
+                .appendingPathComponent("takt-apple-\(UUID().uuidString).caf")
+            defer { try? FileManager.default.removeItem(at: chunkURL) }
+            try Self.writeMono16k(Array(samples[range]), to: chunkURL)
+            let text = try await Self.recognizeFile(
+                url: chunkURL,
+                recognizer: recognizer,
+                onDevice: recognizer.supportsOnDeviceRecognition
+            )
+            if !text.isEmpty { parts.append(text) }
+        }
+        return parts.joined(separator: " ")
     }
 
     func transcriptStream(
@@ -51,7 +100,7 @@ final class TaktSpeechTranscriber: TaktSpeechTranscribing, @unchecked Sendable {
     ) -> AsyncThrowingStream<TaktTranscriptChunk, Error> {
         AsyncThrowingStream { continuation in
             let state = StreamStateBox()
-            state.task = Task {
+            state.task = Task { [self] in
                 do {
                     try await Self.requestMicrophone()
                     try await Self.requestSpeech()
@@ -73,16 +122,17 @@ final class TaktSpeechTranscriber: TaktSpeechTranscribing, @unchecked Sendable {
                     let inputNode = audioEngine.inputNode
                     let format = inputNode.outputFormat(forBus: 0)
                     let box = RecognitionBox()
+                    live.attach(box)
                     if let recordingURL {
                         box.writer = try TaktMeetingAudioWriter(url: recordingURL, format: format)
                     }
 
                     state.cleanup = {
+                        live.requestStop()
                         box.stopped = true
-                        box.task?.cancel()
+                        box.request?.endAudio()
                         audioEngine.stop()
                         inputNode.removeTap(onBus: 0)
-                        box.request?.endAudio()
                         box.writer?.close()
                         try? session.setActive(false, options: .notifyOthersOnDeactivation)
                     }
@@ -97,25 +147,41 @@ final class TaktSpeechTranscriber: TaktSpeechTranscribing, @unchecked Sendable {
                     audioEngine.prepare()
                     try audioEngine.start()
 
-                    // Apple ends a recognition task when an utterance is final. A meeting
-                    // lasts longer than one utterance, so restart until the caller stops.
-                    while !Task.isCancelled, !box.stopped {
+                    // Apple can end a request after about a minute, and a timeout
+                    // often arrives without isFinal. Commit the last partial before
+                    // restarting so an 80-second meeting does not keep only the tail.
+                    while !box.stopped {
                         let request = SFSpeechAudioBufferRecognitionRequest()
                         request.shouldReportPartialResults = true
                         if recognizer.supportsOnDeviceRecognition {
                             request.requiresOnDeviceRecognition = true
                         }
                         box.request = request
+                        box.lastPartial = ""
+                        box.didFinalize = false
+                        let started = Date()
+
+                        let segmentWatch = Task {
+                            while !Task.isCancelled, !box.stopped {
+                                try? await Task.sleep(for: .seconds(1))
+                                if Date().timeIntervalSince(started) >= 45 {
+                                    request.endAudio()
+                                    break
+                                }
+                            }
+                        }
 
                         await withCheckedContinuation { (done: CheckedContinuation<Void, Never>) in
                             let gate = ResumeGate()
                             box.task = recognizer.recognitionTask(with: request) { result, error in
                                 if let result {
+                                    let text = result.bestTranscription.formattedString
+                                    box.lastPartial = text
+                                    if result.isFinal {
+                                        box.didFinalize = true
+                                    }
                                     continuation.yield(
-                                        TaktTranscriptChunk(
-                                            text: result.bestTranscription.formattedString,
-                                            isFinal: result.isFinal
-                                        )
+                                        TaktTranscriptChunk(text: text, isFinal: result.isFinal)
                                     )
                                 }
                                 if error != nil || (result?.isFinal ?? false) {
@@ -123,17 +189,24 @@ final class TaktSpeechTranscriber: TaktSpeechTranscribing, @unchecked Sendable {
                                 }
                             }
                         }
+                        segmentWatch.cancel()
                         request.endAudio()
+                        if !box.didFinalize {
+                            let leftover = box.lastPartial.trimmingCharacters(in: .whitespacesAndNewlines)
+                            if !leftover.isEmpty {
+                                continuation.yield(TaktTranscriptChunk(text: leftover, isFinal: true))
+                            }
+                        }
                         box.task = nil
-                        if box.stopped || Task.isCancelled { break }
+                        if box.stopped { break }
                     }
                     continuation.finish()
                 } catch {
                     continuation.finish(throwing: error)
                 }
             }
-            continuation.onTermination = { _ in
-                state.task?.cancel()
+            continuation.onTermination = { [live] _ in
+                live.requestStop()
                 state.cleanup?()
             }
         }
@@ -152,6 +225,54 @@ final class TaktSpeechTranscriber: TaktSpeechTranscribing, @unchecked Sendable {
             throw TaktTranscriberError.speechRecognitionDenied
         }
     }
+
+    private static func recognizeFile(
+        url: URL,
+        recognizer: SFSpeechRecognizer,
+        onDevice: Bool
+    ) async throws -> String {
+        try await withCheckedThrowingContinuation { continuation in
+            let request = SFSpeechURLRecognitionRequest(url: url)
+            request.shouldReportPartialResults = false
+            if onDevice {
+                request.requiresOnDeviceRecognition = true
+            }
+            let gate = ResumeGate()
+            recognizer.recognitionTask(with: request) { result, error in
+                if let error {
+                    gate.resumeThrowing(continuation, error)
+                    return
+                }
+                guard let result, result.isFinal else { return }
+                gate.resumeReturning(
+                    continuation,
+                    result.bestTranscription.formattedString
+                        .trimmingCharacters(in: .whitespacesAndNewlines)
+                )
+            }
+        }
+    }
+
+    private static func writeMono16k(_ samples: [Float], to url: URL) throws {
+        guard let format = AVAudioFormat(
+            commonFormat: .pcmFormatFloat32,
+            sampleRate: TaktAudioResampler.whisperSampleRate,
+            channels: 1,
+            interleaved: false
+        ),
+        let buffer = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: AVAudioFrameCount(samples.count)),
+        let channel = buffer.floatChannelData?[0] else {
+            throw TaktTranscriberError.recognizerUnavailable
+        }
+        buffer.frameLength = AVAudioFrameCount(samples.count)
+        samples.withUnsafeBufferPointer { source in
+            if let base = source.baseAddress {
+                channel.update(from: base, count: samples.count)
+            }
+        }
+        let file = try AVAudioFile(forWriting: url, settings: format.settings)
+        try file.write(from: buffer)
+    }
 }
 
 private final class StreamStateBox: @unchecked Sendable {
@@ -164,6 +285,27 @@ private final class RecognitionBox: @unchecked Sendable {
     var task: SFSpeechRecognitionTask?
     var writer: TaktMeetingAudioWriter?
     var stopped = false
+    var lastPartial = ""
+    var didFinalize = false
+}
+
+private final class AppleLiveBox: @unchecked Sendable {
+    private let lock = NSLock()
+    private var box: RecognitionBox?
+
+    func attach(_ box: RecognitionBox) {
+        lock.lock()
+        self.box = box
+        lock.unlock()
+    }
+
+    func requestStop() {
+        lock.lock()
+        let box = self.box
+        lock.unlock()
+        box?.stopped = true
+        box?.request?.endAudio()
+    }
 }
 
 private final class ResumeGate: @unchecked Sendable {
@@ -176,5 +318,21 @@ private final class ResumeGate: @unchecked Sendable {
         guard !resumed else { return }
         resumed = true
         continuation.resume()
+    }
+
+    func resumeReturning(_ continuation: CheckedContinuation<String, Error>, _ value: String) {
+        lock.lock()
+        defer { lock.unlock() }
+        guard !resumed else { return }
+        resumed = true
+        continuation.resume(returning: value)
+    }
+
+    func resumeThrowing(_ continuation: CheckedContinuation<String, Error>, _ error: Error) {
+        lock.lock()
+        defer { lock.unlock() }
+        guard !resumed else { return }
+        resumed = true
+        continuation.resume(throwing: error)
     }
 }

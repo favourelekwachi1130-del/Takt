@@ -32,11 +32,11 @@ final class TaktRoutedSpeechTranscriber: TaktSpeechTranscribing, @unchecked Send
             let task = Task {
                 do {
                     let engine = try await self.resolveEngine()
+                    self.cache.store(engine, preference: self.preferenceProvider())
                     for try await chunk in engine.transcriptStream(
                         preferMagSafeListener: preferMagSafeListener,
                         recordingURL: recordingURL
                     ) {
-                        if Task.isCancelled { break }
                         continuation.yield(chunk)
                     }
                     continuation.finish()
@@ -45,9 +45,18 @@ final class TaktRoutedSpeechTranscriber: TaktSpeechTranscribing, @unchecked Send
                 }
             }
             continuation.onTermination = { _ in
-                task.cancel()
+                self.requestStop()
             }
         }
+    }
+
+    func requestStop() {
+        cache.engine?.requestStop()
+    }
+
+    func transcribeRecording(at url: URL) async throws -> String {
+        let engine = try await resolveEngine()
+        return try await engine.transcribeRecording(at: url)
     }
 
     /// Tries linked engines in preference order. A failed model download moves

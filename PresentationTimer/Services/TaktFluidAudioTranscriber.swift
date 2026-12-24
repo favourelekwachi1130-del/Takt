@@ -9,6 +9,35 @@ import FluidAudio
 /// Takt's own tap so MagSafe routing and the CAF writer stay under Takt's
 /// control. Meeting speaker turns are clustered separately and stay anonymous.
 final class TaktFluidAudioTranscriber: TaktSpeechTranscribing, @unchecked Sendable {
+    private let live = FluidLiveBox()
+
+    func requestStop() {
+        live.requestStop()
+    }
+
+    func transcribeRecording(at url: URL) async throws -> String {
+        #if canImport(FluidAudio)
+        let models = try await AsrModels.downloadAndLoad(version: .ultra)
+        let manager = SlidingWindowAsrManager(config: .streaming)
+        try await manager.loadModels(models)
+        try await manager.startStreaming(source: .system)
+        let file = try AVAudioFile(forReading: url)
+        let format = file.processingFormat
+        let chunk: AVAudioFrameCount = 4_096
+        while file.framePosition < file.length {
+            guard let buffer = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: chunk) else { break }
+            try file.read(into: buffer, frameCount: min(chunk, AVAudioFrameCount(file.length - file.framePosition)))
+            if buffer.frameLength == 0 { break }
+            await manager.streamAudio(buffer)
+        }
+        let text = try await manager.finish()
+        await manager.cleanup()
+        return text.trimmingCharacters(in: .whitespacesAndNewlines)
+        #else
+        throw TaktTranscriberError.localModelsUnavailable
+        #endif
+    }
+
     func prepareModels() async throws {
         #if canImport(FluidAudio)
         do {
@@ -36,15 +65,16 @@ final class TaktFluidAudioTranscriber: TaktSpeechTranscribing, @unchecked Sendab
                         preferMagSafeListener: preferMagSafeListener,
                         recordingURL: recordingURL,
                         continuation: continuation,
-                        state: state
+                        state: state,
+                        live: live
                     )
                     continuation.finish()
                 } catch {
                     continuation.finish(throwing: Self.userSafeError(error))
                 }
             }
-            continuation.onTermination = { _ in
-                state.task?.cancel()
+            continuation.onTermination = { [live] _ in
+                live.requestStop()
                 state.cleanup?()
             }
         }
@@ -54,7 +84,8 @@ final class TaktFluidAudioTranscriber: TaktSpeechTranscribing, @unchecked Sendab
         preferMagSafeListener: Bool,
         recordingURL: URL?,
         continuation: AsyncThrowingStream<TaktTranscriptChunk, Error>.Continuation,
-        state: StreamStateBox
+        state: StreamStateBox,
+        live: FluidLiveBox
     ) async throws {
         #if canImport(FluidAudio)
         try await TaktSpeechPermissions.requestMicrophone()
@@ -64,9 +95,32 @@ final class TaktFluidAudioTranscriber: TaktSpeechTranscribing, @unchecked Sendab
         try await manager.startStreaming(source: .system)
 
         let capture = TaktLiveAudioCapture()
+        live.attach(capture)
         state.cleanup = {
             capture.stop()
-            Task { await manager.cancel() }
+        }
+
+        // Subscribe before audio so the opening windows are not missed.
+        var lastConfirmed = ""
+        var session = TaktSessionTranscript()
+        let updates = await manager.transcriptionUpdates
+        let consume = Task {
+            for await update in updates {
+                if Task.isCancelled { break }
+                if let delta = TaktConfirmedTranscriptDelta.consume(
+                    confirmed: update.confirmedTranscript,
+                    lastConfirmed: &lastConfirmed
+                ) {
+                    session.appendFinal(delta)
+                    continuation.yield(TaktTranscriptChunk(text: delta, isFinal: true))
+                }
+
+                let volatile = update.volatileTranscript.trimmingCharacters(in: .whitespacesAndNewlines)
+                if !volatile.isEmpty {
+                    session.setPartial(volatile)
+                    continuation.yield(TaktTranscriptChunk(text: volatile, isFinal: false))
+                }
+            }
         }
 
         try capture.start(
@@ -76,47 +130,23 @@ final class TaktFluidAudioTranscriber: TaktSpeechTranscribing, @unchecked Sendab
             Task { await manager.streamAudio(buffer) }
         }
 
-        var lastConfirmed = ""
-        let updates = await manager.transcriptionUpdates
-        let consume = Task {
-            for await update in updates {
-                if Task.isCancelled { break }
-                let confirmed = update.confirmedTranscript.trimmingCharacters(in: .whitespacesAndNewlines)
-                if confirmed.count > lastConfirmed.count, confirmed.hasPrefix(lastConfirmed) {
-                    let delta = String(confirmed.dropFirst(lastConfirmed.count))
-                        .trimmingCharacters(in: .whitespacesAndNewlines)
-                    if !delta.isEmpty {
-                        continuation.yield(TaktTranscriptChunk(text: delta, isFinal: true))
-                    }
-                    lastConfirmed = confirmed
-                } else if !confirmed.isEmpty, confirmed != lastConfirmed {
-                    continuation.yield(TaktTranscriptChunk(text: confirmed, isFinal: true))
-                    lastConfirmed = confirmed
-                }
-
-                let volatile = update.volatileTranscript.trimmingCharacters(in: .whitespacesAndNewlines)
-                if !update.isConfirmed, !volatile.isEmpty {
-                    continuation.yield(TaktTranscriptChunk(text: volatile, isFinal: false))
-                }
+        while !capture.isStopped {
+            try? await Task.sleep(for: .milliseconds(120))
+            if Task.isCancelled {
+                capture.stop()
             }
-        }
-
-        while !Task.isCancelled, !capture.isStopped {
-            try await Task.sleep(for: .milliseconds(120))
         }
 
         capture.stop()
         let remainder = (try? await manager.finish())?
             .trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
         consume.cancel()
-        if remainder.count > lastConfirmed.count, remainder.hasPrefix(lastConfirmed) {
-            let delta = String(remainder.dropFirst(lastConfirmed.count))
-                .trimmingCharacters(in: .whitespacesAndNewlines)
-            if !delta.isEmpty {
-                continuation.yield(TaktTranscriptChunk(text: delta, isFinal: true))
-            }
-        } else if !remainder.isEmpty, lastConfirmed.isEmpty {
-            continuation.yield(TaktTranscriptChunk(text: remainder, isFinal: true))
+        if let delta = TaktConfirmedTranscriptDelta.remainder(
+            full: remainder,
+            lastConfirmed: lastConfirmed,
+            liveText: session.liveText
+        ) {
+            continuation.yield(TaktTranscriptChunk(text: delta, isFinal: true))
         }
         await manager.cleanup()
         #else
@@ -139,4 +169,22 @@ final class TaktFluidAudioTranscriber: TaktSpeechTranscribing, @unchecked Sendab
 private final class StreamStateBox: @unchecked Sendable {
     var task: Task<Void, Never>?
     var cleanup: (() -> Void)?
+}
+
+private final class FluidLiveBox: @unchecked Sendable {
+    private let lock = NSLock()
+    private var capture: TaktLiveAudioCapture?
+
+    func attach(_ capture: TaktLiveAudioCapture) {
+        lock.lock()
+        self.capture = capture
+        lock.unlock()
+    }
+
+    func requestStop() {
+        lock.lock()
+        let capture = self.capture
+        lock.unlock()
+        capture?.stop()
+    }
 }

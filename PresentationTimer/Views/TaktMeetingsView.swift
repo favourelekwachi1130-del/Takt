@@ -38,7 +38,7 @@ struct TaktMeetingsView: View {
                             showNewKnowledge = true
                         }
                         Button("Check Listener") {
-                            assistant.refreshHardware()
+                            assistant.checkListener()
                         }
                     } label: {
                         Label("Meeting Actions", systemImage: "ellipsis.circle")
@@ -182,6 +182,11 @@ struct TaktMeetingsView: View {
                 }
             }
             hardwareStatus
+            if let check = assistant.listenerCheckMessage {
+                Text(check)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
             Toggle("Everyone in the room has been told this is being recorded", isOn: $consent)
             Button {
                 assistant.startListening(title: title, source: source, consentGranted: consent)
@@ -218,6 +223,11 @@ struct TaktMeetingsView: View {
                 .font(.caption)
                 .foregroundStyle(.secondary)
             hardwareStatus
+            if let check = assistant.listenerCheckMessage {
+                Text(check)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
             if let error = assistant.lastError {
                 Text(error)
                     .font(.caption)

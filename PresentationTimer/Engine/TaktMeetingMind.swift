@@ -413,7 +413,7 @@ struct TaktRootedMeetingInterpreter: TaktMeetingInterpreting {
         ]
         if decisions.isEmpty && actions.isEmpty && questions.isEmpty {
             parts.append("No explicit decision, action, or question was captured.")
-            parts.append("The room said: \(finals.prefix(2).map(\.text).joined(separator: " "))")
+            parts.append("The room said: \(quotedTranscript(finals))")
         } else {
             for decision in decisions.prefix(3) {
                 parts.append("Decision: \(decision.text)")
@@ -435,6 +435,19 @@ struct TaktRootedMeetingInterpreter: TaktMeetingInterpreting {
             parts.append("Earlier note: \(memory.text)")
         }
         return parts.joined(separator: " ")
+    }
+
+    /// Quotes the captured session, including the opening and the close, so a
+    /// recap cannot pretend a trailing window was the whole meeting.
+    static func quotedTranscript(_ finals: [TaktTranscriptLine]) -> String {
+        let texts = finals.map(\.text).map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.filter { !$0.isEmpty }
+        guard !texts.isEmpty else { return "" }
+        if texts.count <= 6 {
+            return texts.joined(separator: " ")
+        }
+        let opening = texts.prefix(2).joined(separator: " ")
+        let closing = texts.suffix(2).joined(separator: " ")
+        return "\(opening) … \(closing)"
     }
 
     private static func matchesUnnegated(_ text: String, any cues: [String]) -> Bool {

@@ -12,6 +12,7 @@ final class TaktMeetingAssistant: ObservableObject {
     @Published private(set) var lastError: String?
     @Published private(set) var activeMeeting: TaktMeetingRecord?
     @Published private(set) var hardware = TaktMagSafeListener.status()
+    @Published private(set) var listenerCheckMessage: String?
     @Published private(set) var speakerSense: TaktSpeakerSense = .pause
 
     private let store: TaktMeetingStore
@@ -47,6 +48,15 @@ final class TaktMeetingAssistant: ObservableObject {
 
     func refreshHardware() {
         hardware = TaktMagSafeListener.status()
+    }
+
+    /// Menu action under Meeting Actions. Always reports a real hardware result.
+    func checkListener() {
+        refreshHardware()
+        listenerCheckMessage = TaktMagSafeListener.checkMessage(for: hardware)
+        if hardware.connected {
+            lastError = nil
+        }
     }
 
     func startListening(title: String, source: TaktListenSource, consentGranted: Bool) {
@@ -105,11 +115,10 @@ final class TaktMeetingAssistant: ObservableObject {
                     preferMagSafeListener: source == .magSafeListener,
                     recordingURL: recordingURL
                 ) {
-                    if Task.isCancelled { break }
                     self?.ingest(chunk)
                 }
             } catch is CancellationError {
-                // Stopped by the user.
+                // Stopped by the user after the engine flushed the session.
             } catch {
                 if self?.liveLines.isEmpty == false || self?.partialText.isEmpty == false {
                     self?.lastError = Self.describe(error)
@@ -133,7 +142,7 @@ final class TaktMeetingAssistant: ObservableObject {
     @discardableResult
     func stopAndInterpret() async -> TaktMeetingRecord? {
         let finishing = listenTask
-        listenTask?.cancel()
+        transcriber.requestStop()
         clockTask?.cancel()
         diarizeTask?.cancel()
         listenTask = nil
@@ -143,7 +152,13 @@ final class TaktMeetingAssistant: ObservableObject {
         isListening = false
         activeSource = nil
         microphoneGate.release(.meeting)
+        let flushWatch = Task {
+            try? await Task.sleep(for: .seconds(30))
+            finishing?.cancel()
+        }
         await finishing?.value
+        flushWatch.cancel()
+        finishing?.cancel()
 
         guard var meeting = activeMeeting else {
             TaktMeetingSampleStore.shared.stop()
@@ -156,6 +171,8 @@ final class TaktMeetingAssistant: ObservableObject {
             partialText = ""
         }
         meeting.endedAt = now()
+        liveLines = await transcriptCoveringWholeRecording(meeting: meeting, liveLines: liveLines)
+        meeting.lines = liveLines
         let sensed = await sensedTurns(for: meeting, liveLines: liveLines)
         meeting.lines = sensed.lines
         meeting.speakerSense = sensed.sense
@@ -176,6 +193,7 @@ final class TaktMeetingAssistant: ObservableObject {
     func interpretRecovered(_ meeting: TaktMeetingRecord) async -> TaktMeetingRecord {
         var recovered = meeting
         recovered.endedAt = recovered.endedAt ?? now()
+        recovered.lines = await transcriptCoveringWholeRecording(meeting: recovered, liveLines: recovered.lines)
         let sensed = await sensedTurns(for: recovered, liveLines: recovered.lines)
         recovered.lines = sensed.lines
         recovered.speakerSense = sensed.sense
@@ -230,6 +248,30 @@ final class TaktMeetingAssistant: ObservableObject {
         if speakerSense == .diarization, let meeting = activeMeeting {
             store.upsert(meeting)
         }
+    }
+
+    /// Re-reads the on-device CAF when the live transcript looks shorter than the
+    /// recording. A trailing window is never stored as the whole meeting.
+    private func transcriptCoveringWholeRecording(
+        meeting: TaktMeetingRecord,
+        liveLines: [TaktTranscriptLine]
+    ) async -> [TaktTranscriptLine] {
+        let liveText = liveLines.filter(\.isFinal).map(\.text).joined(separator: " ")
+        guard let name = meeting.audioFileName else { return liveLines }
+        let url = store.audioFileURL(named: name)
+        guard FileManager.default.fileExists(atPath: url.path) else { return liveLines }
+        let recordingText: String
+        do {
+            recordingText = try await transcriber.transcribeRecording(at: url)
+        } catch {
+            return liveLines
+        }
+        let preferred = TaktSessionTranscript.preferred(live: liveText, recording: recordingText)
+        guard preferred != liveText.trimmingCharacters(in: .whitespacesAndNewlines), !preferred.isEmpty else {
+            return liveLines
+        }
+        let ended = meeting.endedAt ?? now()
+        return TaktSessionTranscript.lines(from: preferred, startedAt: meeting.startedAt, endedAt: ended)
     }
 
     private func sensedTurns(

@@ -92,6 +92,26 @@ final class TaktMeetingMindTests: XCTestCase {
         XCTAssertFalse(TaktMagSafeListener.isListenerName("MagSafe Charger"))
     }
 
+    func testCheckListenerReportsMissingHardwareInsteadOfLookingIdle() {
+        let store = TaktMeetingStore(directory: FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true))
+        let assistant = TaktMeetingAssistant(
+            store: store,
+            transcriber: ScriptedMeetingTranscriber(chunks: []),
+            diarizer: TaktNoOpMeetingDiarizer()
+        )
+
+        XCTAssertNil(assistant.listenerCheckMessage)
+        assistant.checkListener()
+
+        XCTAssertEqual(assistant.hardware.connected, false)
+        XCTAssertEqual(
+            assistant.listenerCheckMessage,
+            TaktMagSafeListener.checkMessage(for: assistant.hardware)
+        )
+        XCTAssertTrue(assistant.listenerCheckMessage?.contains("not connected") == true)
+        XCTAssertFalse(assistant.isListening)
+    }
+
     func testStorePersistsMeetingsAndKnowledgeOnDevice() throws {
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
         let store = TaktMeetingStore(directory: directory)
@@ -174,12 +194,79 @@ final class TaktMeetingMindTests: XCTestCase {
             "We decided to keep notes on device."
         ])
         XCTAssertFalse(assistant.isListening)
+        XCTAssertTrue(transcriber.didRequestStop)
         XCTAssertFalse(transcriber.preferMagSafeListener)
         XCTAssertNotNil(transcriber.recordedURL)
         XCTAssertNotNil(finished?.consentGrantedAt)
         XCTAssertNotNil(finished?.audioFileName)
         let reloaded = TaktMeetingStore(directory: store.directory)
         XCTAssertEqual(reloaded.meetings.first?.title, "Privacy review")
+    }
+
+    func testAssistantKeepsTheWholeEightySecondSessionInsteadOfTheLastWindow() async {
+        let store = TaktMeetingStore(directory: FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true))
+        let transcriber = ScriptedMeetingTranscriber(
+            chunks: [
+                TaktTranscriptChunk(text: "I've seen things you people wouldn't believe.", isFinal: true),
+                TaktTranscriptChunk(text: "Attack ships on fire off the shoulder of Orion.", isFinal: true),
+                TaktTranscriptChunk(text: "We decided to keep every line of this recording.", isFinal: true),
+                TaktTranscriptChunk(text: "All those moments will be lost in time, like tears in rain.", isFinal: true),
+                TaktTranscriptChunk(text: "Time to die.", isFinal: false)
+            ],
+            recordingTranscript: "I've seen things you people wouldn't believe. Attack ships on fire off the shoulder of Orion. We decided to keep every line of this recording. All those moments will be lost in time, like tears in rain. Time to die."
+        )
+        let start = Date(timeIntervalSince1970: 1_800_000_400)
+        let assistant = TaktMeetingAssistant(
+            store: store,
+            transcriber: transcriber,
+            diarizer: TaktNoOpMeetingDiarizer(),
+            now: { start }
+        )
+
+        assistant.startListening(title: "Eighty second clip", source: .iPhoneMicrophone, consentGranted: true)
+        for _ in 0..<40 where assistant.liveLines.count < 4 {
+            try? await Task.sleep(for: .milliseconds(25))
+        }
+        let finished = await assistant.stopAndInterpret()
+
+        XCTAssertNotNil(finished)
+        XCTAssertTrue(finished?.transcriptText.contains("I've seen things you people wouldn't believe.") == true)
+        XCTAssertTrue(finished?.transcriptText.contains("Attack ships on fire off the shoulder of Orion.") == true)
+        XCTAssertTrue(finished?.transcriptText.contains("We decided to keep every line of this recording.") == true)
+        XCTAssertTrue(finished?.transcriptText.contains("Time to die.") == true)
+        XCTAssertEqual(
+            finished?.interpretation?.decisions.first?.text,
+            "We decided to keep every line of this recording."
+        )
+        XCTAssertTrue(transcriber.didRequestStop)
+        XCTAssertTrue(transcriber.didTranscribeRecording)
+    }
+
+    func testStopAndInterpretPrefersTheFullRecordingWhenLiveOnlyKeptTheTail() async {
+        let store = TaktMeetingStore(directory: FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true))
+        let transcriber = ScriptedMeetingTranscriber(
+            chunks: [
+                TaktTranscriptChunk(text: "Time to die.", isFinal: true)
+            ],
+            recordingTranscript: "I've seen things you people wouldn't believe. We decided to keep the opening. Time to die."
+        )
+        let assistant = TaktMeetingAssistant(
+            store: store,
+            transcriber: transcriber,
+            diarizer: TaktNoOpMeetingDiarizer(),
+            now: { Date(timeIntervalSince1970: 1_800_000_500) }
+        )
+
+        assistant.startListening(title: "Tail only", source: .iPhoneMicrophone, consentGranted: true)
+        for _ in 0..<40 where assistant.liveLines.isEmpty {
+            try? await Task.sleep(for: .milliseconds(25))
+        }
+        let finished = await assistant.stopAndInterpret()
+
+        XCTAssertTrue(finished?.transcriptText.contains("I've seen things you people wouldn't believe.") == true)
+        XCTAssertTrue(finished?.transcriptText.contains("We decided to keep the opening.") == true)
+        XCTAssertTrue(finished?.transcriptText.contains("Time to die.") == true)
+        XCTAssertEqual(finished?.interpretation?.decisions.first?.text, "We decided to keep the opening.")
     }
 
     func testAssistantKeepsInterjectionsAndAnonymousLabels() async {
@@ -465,21 +552,41 @@ final class TaktMeetingMindTests: XCTestCase {
 
 private final class ScriptedMeetingTranscriber: TaktSpeechTranscribing, @unchecked Sendable {
     let chunks: [TaktTranscriptChunk]
+    let recordingTranscript: String
     var preferMagSafeListener = false
     var recordedURL: URL?
+    var didRequestStop = false
+    var didTranscribeRecording = false
+    private var continuation: AsyncThrowingStream<TaktTranscriptChunk, Error>.Continuation?
 
-    init(chunks: [TaktTranscriptChunk]) {
+    init(chunks: [TaktTranscriptChunk], recordingTranscript: String = "") {
         self.chunks = chunks
+        self.recordingTranscript = recordingTranscript
     }
 
     func transcriptStream(preferMagSafeListener: Bool, recordingURL: URL?) -> AsyncThrowingStream<TaktTranscriptChunk, Error> {
         self.preferMagSafeListener = preferMagSafeListener
         recordedURL = recordingURL
+        if let recordingURL {
+            try? Data("caf".utf8).write(to: recordingURL)
+        }
         return AsyncThrowingStream { continuation in
+            self.continuation = continuation
             for chunk in chunks {
                 continuation.yield(chunk)
             }
         }
+    }
+
+    func requestStop() {
+        didRequestStop = true
+        continuation?.finish()
+        continuation = nil
+    }
+
+    func transcribeRecording(at url: URL) async throws -> String {
+        didTranscribeRecording = true
+        return recordingTranscript
     }
 }
 

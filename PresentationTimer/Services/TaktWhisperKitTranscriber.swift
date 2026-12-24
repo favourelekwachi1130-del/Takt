@@ -11,6 +11,21 @@ import WhisperKit
 final class TaktWhisperKitTranscriber: TaktSpeechTranscribing, @unchecked Sendable {
     /// `small` is the accuracy/size tradeoff that still fits an iPhone.
     static let modelName = "small"
+    private let live = WhisperLiveBox()
+
+    func requestStop() {
+        live.requestStop()
+    }
+
+    func transcribeRecording(at url: URL) async throws -> String {
+        #if canImport(WhisperKit)
+        let kit = try await Self.loadKit()
+        let samples = TaktMeetingAudioLoader.mono16kSamples(from: url)
+        return try await Self.transcribeAll(kit: kit, samples: samples)
+        #else
+        throw TaktTranscriberError.localModelsUnavailable
+        #endif
+    }
 
     func prepareModels() async throws {
         #if canImport(WhisperKit)
@@ -36,15 +51,16 @@ final class TaktWhisperKitTranscriber: TaktSpeechTranscribing, @unchecked Sendab
                         preferMagSafeListener: preferMagSafeListener,
                         recordingURL: recordingURL,
                         continuation: continuation,
-                        state: state
+                        state: state,
+                        live: live
                     )
                     continuation.finish()
                 } catch {
                     continuation.finish(throwing: Self.userSafeError(error))
                 }
             }
-            continuation.onTermination = { _ in
-                state.task?.cancel()
+            continuation.onTermination = { [live] _ in
+                live.requestStop()
                 state.cleanup?()
             }
         }
@@ -67,13 +83,15 @@ final class TaktWhisperKitTranscriber: TaktSpeechTranscribing, @unchecked Sendab
         preferMagSafeListener: Bool,
         recordingURL: URL?,
         continuation: AsyncThrowingStream<TaktTranscriptChunk, Error>.Continuation,
-        state: StreamStateBox
+        state: StreamStateBox,
+        live: WhisperLiveBox
     ) async throws {
         #if canImport(WhisperKit)
         try await TaktSpeechPermissions.requestMicrophone()
         let kit = try await loadKit()
         let capture = TaktLiveAudioCapture()
         let samples = SampleBox()
+        live.attach(capture: capture, samples: samples)
         state.cleanup = {
             capture.stop()
             samples.stopped = true
@@ -86,19 +104,28 @@ final class TaktWhisperKitTranscriber: TaktSpeechTranscribing, @unchecked Sendab
             samples.append(TaktAudioResampler.mono16kSamples(from: buffer))
         }
 
-        var committed = ""
         var lastPartial = ""
         var silentTicks = 0
+        var cursor = 0
         let tickSamples = Int(TaktAudioResampler.whisperSampleRate * 1.6)
-        let maxWindow = Int(TaktAudioResampler.whisperSampleRate * 12)
+        let maxWindow = Int(TaktAudioResampler.whisperSampleRate * TaktAudioChunkPlan.liveWindowSeconds)
+        let overlap = Int(TaktAudioResampler.whisperSampleRate * TaktAudioChunkPlan.liveOverlapSeconds)
 
-        while !Task.isCancelled, !capture.isStopped, !samples.stopped {
-            try await Task.sleep(for: .milliseconds(400))
+        while !capture.isStopped, !samples.stopped {
+            try? await Task.sleep(for: .milliseconds(400))
+            if Task.isCancelled {
+                capture.stop()
+                samples.stopped = true
+            }
             let snapshot = samples.snapshot()
-            guard snapshot.count >= tickSamples else { continue }
+            let available = snapshot.count - cursor
+            guard available >= tickSamples else { continue }
 
-            let window = snapshot.count > maxWindow ? Array(snapshot.suffix(maxWindow)) : snapshot
-            let energy = TaktAudioResampler.rms(Array(window.suffix(tickSamples)))
+            // Always read from the unconsumed prefix. A trailing suffix would
+            // drop the opening of an 80-second capture.
+            let windowEnd = min(snapshot.count, cursor + maxWindow)
+            let window = Array(snapshot[cursor..<windowEnd])
+            let energy = TaktAudioResampler.rms(Array(window.suffix(min(tickSamples, window.count))))
             if energy < 0.012 {
                 silentTicks += 1
             } else {
@@ -111,21 +138,22 @@ final class TaktWhisperKitTranscriber: TaktSpeechTranscribing, @unchecked Sendab
                 continuation.yield(TaktTranscriptChunk(text: text, isFinal: false))
             }
 
-            let shouldCommit = snapshot.count >= maxWindow || (silentTicks >= 3 && !text.isEmpty)
+            let filledWindow = (windowEnd - cursor) >= maxWindow
+            let shouldCommit = filledWindow || (silentTicks >= 3 && !text.isEmpty)
             if shouldCommit, !text.isEmpty {
                 continuation.yield(TaktTranscriptChunk(text: text, isFinal: true))
-                committed = text
                 lastPartial = ""
                 silentTicks = 0
-                samples.dropPrefix(max(0, snapshot.count - Int(TaktAudioResampler.whisperSampleRate * 0.4)))
+                cursor = max(cursor, windowEnd - overlap)
             }
         }
 
         capture.stop()
         let leftover = samples.snapshot()
-        if leftover.count > Int(TaktAudioResampler.whisperSampleRate * 0.4) {
-            let text = try await transcribe(kit: kit, samples: leftover)
-            if !text.isEmpty, text != committed {
+        if cursor < leftover.count {
+            let remaining = Array(leftover[cursor...])
+            let text = try await transcribeAll(kit: kit, samples: remaining)
+            if !text.isEmpty {
                 continuation.yield(TaktTranscriptChunk(text: text, isFinal: true))
             }
         } else if !lastPartial.isEmpty {
@@ -157,6 +185,23 @@ final class TaktWhisperKitTranscriber: TaktSpeechTranscribing, @unchecked Sendab
             .trimmingCharacters(in: .whitespacesAndNewlines)
         return text
     }
+
+    /// Walks the recording from the first sample so a long leftover is not
+    /// reduced to one trailing model window.
+    private static func transcribeAll(kit: WhisperKit, samples: [Float]) async throws -> String {
+        let ranges = TaktAudioChunkPlan.ranges(
+            sampleCount: samples.count,
+            sampleRate: TaktAudioResampler.whisperSampleRate,
+            windowSeconds: TaktAudioChunkPlan.fileWindowSeconds,
+            overlapSeconds: TaktAudioChunkPlan.liveOverlapSeconds
+        )
+        var parts: [String] = []
+        for range in ranges {
+            let text = try await transcribe(kit: kit, samples: Array(samples[range]))
+            if !text.isEmpty { parts.append(text) }
+        }
+        return parts.joined(separator: " ")
+    }
     #endif
 }
 
@@ -181,14 +226,26 @@ private final class SampleBox: @unchecked Sendable {
         defer { lock.unlock() }
         return samples
     }
+}
 
-    func dropPrefix(_ count: Int) {
+private final class WhisperLiveBox: @unchecked Sendable {
+    private let lock = NSLock()
+    private var capture: TaktLiveAudioCapture?
+    private var samples: SampleBox?
+
+    func attach(capture: TaktLiveAudioCapture, samples: SampleBox) {
         lock.lock()
-        if count > 0, count < samples.count {
-            samples.removeFirst(count)
-        } else if count >= samples.count {
-            samples.removeAll(keepingCapacity: true)
-        }
+        self.capture = capture
+        self.samples = samples
         lock.unlock()
+    }
+
+    func requestStop() {
+        lock.lock()
+        let capture = self.capture
+        let samples = self.samples
+        lock.unlock()
+        capture?.stop()
+        samples?.stopped = true
     }
 }
