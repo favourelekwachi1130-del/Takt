@@ -61,10 +61,12 @@ struct PresetEditorView: View {
                     presetStore.upsert(preset)
                     beginRun()
                 }
+                .buttonStyle(.borderedProminent)
+                .tint(TaktTheme.accent)
                 .disabled(preset.segments.isEmpty)
             }
         }
-        .navigationTitle("Edit plan")
+        .navigationTitle(preset.name.isEmpty ? "Edit Plan" : preset.name)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .confirmationAction) {

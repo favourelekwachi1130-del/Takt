@@ -6,6 +6,8 @@ struct TaktMeetingsView: View {
     @EnvironmentObject private var assistant: TaktMeetingAssistant
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.taktHasActiveSession) private var hasActiveSession
+    @Environment(\.taktOpenSettings) private var openSettings
+    @ScaledMetric(relativeTo: .largeTitle) private var recordingFigureSize: CGFloat = 44
 
     @State private var title = ""
     @State private var source: TaktListenSource = .iPhoneMicrophone
@@ -24,15 +26,24 @@ struct TaktMeetingsView: View {
             }
             .navigationTitle("Meetings")
             .toolbar {
-                ToolbarItem(placement: .topBarTrailing) {
-                    Button("Check listener") {
-                        assistant.refreshHardware()
-                    }
-                }
                 ToolbarItem(placement: .topBarLeading) {
-                    Button("Add knowledge") {
-                        showNewKnowledge = true
+                    Button("Settings", systemImage: "gearshape") {
+                        openSettings?()
                     }
+                    .labelStyle(.iconOnly)
+                }
+                ToolbarItem(placement: .primaryAction) {
+                    Menu {
+                        Button("Add Knowledge") {
+                            showNewKnowledge = true
+                        }
+                        Button("Check Listener") {
+                            assistant.refreshHardware()
+                        }
+                    } label: {
+                        Image(systemName: "ellipsis.circle")
+                    }
+                    .accessibilityLabel("Meeting actions")
                 }
             }
             .sheet(item: $selected) { meeting in
@@ -132,8 +143,8 @@ struct TaktMeetingsView: View {
     private var meetingsSection: some View {
         Section("Meetings") {
             if store.meetings.filter({ !$0.isUnfinished }).isEmpty {
-                Text("No meetings yet.")
-                    .foregroundStyle(.secondary)
+                ContentUnavailableView("No Meetings Yet", systemImage: "waveform", description: Text("Start listening when the room knows you are recording."))
+                    .listRowBackground(Color.clear)
             } else {
                 ForEach(store.meetings.filter { !$0.isUnfinished }) { meeting in
                     Button {
@@ -172,11 +183,13 @@ struct TaktMeetingsView: View {
             Button {
                 assistant.startListening(title: title, source: source, consentGranted: consent)
             } label: {
-                Label("Start listening", systemImage: "waveform")
+                Label("Start Listening", systemImage: "waveform")
+                    .frame(maxWidth: .infinity)
             }
-            .buttonStyle(TaktPrimaryButtonStyle())
+            .buttonStyle(.borderedProminent)
+            .controlSize(.large)
+            .tint(TaktTheme.accent)
             .disabled(!consent || (source == .magSafeListener && !assistant.hardware.connected))
-            .opacity((!consent || (source == .magSafeListener && !assistant.hardware.connected)) ? 0.45 : 1)
             if let error = assistant.lastError {
                 Text(error)
                     .font(.caption)
@@ -191,8 +204,11 @@ struct TaktMeetingsView: View {
                 .foregroundStyle(.red)
                 .font(.headline)
             Text(TaktTimeDisplay.elapsedClock(assistant.elapsed))
-                .font(.system(size: 44, weight: .semibold))
+                .font(.system(size: recordingFigureSize, weight: .semibold))
                 .monospacedDigit()
+                .contentTransition(.numericText())
+                .lineLimit(1)
+                .minimumScaleFactor(0.6)
             Text(assistant.activeMeeting?.source.displayName ?? "Listening")
                 .font(.caption)
                 .foregroundStyle(.secondary)

@@ -156,7 +156,7 @@ private struct PresetGanttChartBlock: View {
                         .fill(style.gridColor)
                         .frame(width: 1, height: 6)
                     Text(formatAxisTime(sec))
-                        .font(.system(size: 9, weight: .medium, design: .rounded))
+                        .font(.caption2.weight(.medium))
                         .foregroundStyle(style.subtitleColor)
                         .offset(x: -8)
                 }

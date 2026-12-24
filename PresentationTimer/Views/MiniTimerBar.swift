@@ -44,6 +44,7 @@ struct MiniTimerBar: View {
                 VStack(alignment: .trailing, spacing: 2) {
                     Text(remainingLabel)
                         .font(.title3.weight(.semibold).monospacedDigit())
+                        .contentTransition(.numericText())
                         .foregroundStyle(.primary)
                     Text(segmentLabel)
                         .font(.caption2)
@@ -65,11 +66,7 @@ struct MiniTimerBar: View {
         .frame(minHeight: 56)
         .background(
             RoundedRectangle(cornerRadius: TaktTheme.cardRadius, style: .continuous)
-                .fill(TaktTheme.cardBackground(for: colorScheme))
-                .overlay(
-                    RoundedRectangle(cornerRadius: TaktTheme.cardRadius, style: .continuous)
-                        .stroke(TaktTheme.cardBorder(for: colorScheme), lineWidth: 1)
-                )
+                .fill(.regularMaterial)
                 .shadow(color: Color.black.opacity(colorScheme == .dark ? 0.28 : 0.08), radius: 10, y: 4)
         )
         .contentShape(RoundedRectangle(cornerRadius: TaktTheme.cardRadius, style: .continuous))

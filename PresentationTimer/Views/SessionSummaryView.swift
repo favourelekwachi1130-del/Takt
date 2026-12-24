@@ -38,6 +38,7 @@ struct SessionSummaryView: View {
     var onDone: () -> Void
 
     @Environment(\.colorScheme) private var colorScheme
+    @ScaledMetric(relativeTo: .largeTitle) private var sessionFigureSize: CGFloat = 52
 
     var body: some View {
         NavigationStack {
@@ -46,9 +47,9 @@ struct SessionSummaryView: View {
                     VStack(alignment: .leading, spacing: 8) {
                         Text("Talk complete")
                             .font(.subheadline.weight(.semibold))
-                            .foregroundStyle(TaktTheme.accent)
+                            .foregroundStyle(.secondary)
                         Text(sessionTimeLabel)
-                            .font(.system(size: 52, weight: .semibold))
+                            .font(.system(size: sessionFigureSize, weight: .semibold))
                             .monospacedDigit()
                             .minimumScaleFactor(0.6)
                             .lineLimit(1)
@@ -92,8 +93,6 @@ struct SessionSummaryView: View {
                 }
             }
             .listStyle(.insetGrouped)
-            .scrollContentBackground(.hidden)
-            .taktScreenBackground()
             .navigationTitle(presetName)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -196,12 +195,11 @@ private struct RecapShareCard: View {
                 Spacer()
                 Text("Takt")
                     .font(.caption.weight(.semibold))
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(.white.opacity(0.7))
             }
 
             Text(presetName)
                 .font(.title2.weight(.semibold))
-                .foregroundStyle(.primary)
 
             Text(sessionTime)
                 .font(.system(size: 44, weight: .semibold))
@@ -228,7 +226,7 @@ private struct RecapShareCard: View {
                 if rehearsalRows.count > 6 {
                     Text("+\(rehearsalRows.count - 6) more")
                         .font(.caption2)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(.white.opacity(0.7))
                 }
             }
 
@@ -243,7 +241,7 @@ private struct RecapShareCard: View {
     private func row(_ k: String, _ v: String) -> some View {
         HStack {
             Text(k)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(.white.opacity(0.7))
             Spacer()
             Text(v)
                 .fontWeight(.semibold)

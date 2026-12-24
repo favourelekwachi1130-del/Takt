@@ -33,6 +33,11 @@ struct RunSessionView: View {
     @State private var confirmEndTalk = false
     /// Prevents a second `onAppear` from starting the talk again after it finishes.
     @State private var didBeginSession = false
+    @ScaledMetric(relativeTo: .largeTitle) private var clockSize: CGFloat = 56
+    @ScaledMetric(relativeTo: .largeTitle) private var ringSize: CGFloat = 236
+    @ScaledMetric(relativeTo: .largeTitle) private var countdownSize: CGFloat = 120
+    @ScaledMetric(relativeTo: .largeTitle) private var goSize: CGFloat = 88
+    @ScaledMetric(relativeTo: .title) private var completeSymbolSize: CGFloat = 48
 
     private enum Prelaunch: Equatable {
         case countdown(Int)
@@ -43,7 +48,7 @@ struct RunSessionView: View {
     var body: some View {
         NavigationStack {
             ZStack {
-                TaktTheme.rootBackdrop(for: colorScheme)
+                Color(.systemBackground)
                     .ignoresSafeArea()
 
                 Group {
@@ -63,7 +68,7 @@ struct RunSessionView: View {
                     prelaunchOverlay
                 }
             }
-            .navigationTitle("Live")
+            .navigationTitle(preset.name)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
@@ -76,19 +81,19 @@ struct RunSessionView: View {
                     .disabled(prelaunch != .live)
                 }
                 ToolbarItem(placement: .topBarTrailing) {
-                    Button("End talk", role: .destructive) {
+                    Button("End Talk", role: .destructive) {
                         confirmEndTalk = true
                     }
                 }
             }
         }
-        .confirmationDialog("End this talk?", isPresented: $confirmEndTalk, titleVisibility: .visible) {
-            Button("End talk", role: .destructive) {
+        .confirmationDialog("End This Talk?", isPresented: $confirmEndTalk, titleVisibility: .visible) {
+            Button("End Talk", role: .destructive) {
                 Task { notifications.cancelAll() }
                 launchTask?.cancel()
                 onEnd()
             }
-            Button("Keep going", role: .cancel) {}
+            Button("Keep Going", role: .cancel) {}
         } message: {
             Text("The timer stops and this run is discarded unless you already finished and saved the recap.")
         }
@@ -179,7 +184,7 @@ struct RunSessionView: View {
                 switch prelaunch {
                 case .countdown(let n):
                     Text("\(n)")
-                        .font(.system(size: 120, weight: .semibold))
+                        .font(.system(size: countdownSize, weight: .semibold))
                         .monospacedDigit()
                         .foregroundStyle(.white)
                         .transition(.asymmetric(
@@ -188,7 +193,7 @@ struct RunSessionView: View {
                         ))
                 case .go:
                     Text("Go")
-                        .font(.system(size: 88, weight: .semibold))
+                        .font(.system(size: goSize, weight: .semibold))
                         .foregroundStyle(TaktTheme.primaryFill)
                         .transition(.scale(scale: 0.9).combined(with: .opacity))
                 case .live:
@@ -263,7 +268,7 @@ struct RunSessionView: View {
             ZStack {
                 Circle()
                     .stroke(Color.primary.opacity(colorScheme == .dark ? 0.10 : 0.08), lineWidth: 10)
-                    .frame(width: 236, height: 236)
+                    .frame(width: ringSize, height: ringSize)
                 Circle()
                     .trim(from: 0, to: segmentRingProgress)
                     .stroke(
@@ -271,13 +276,14 @@ struct RunSessionView: View {
                         style: StrokeStyle(lineWidth: 10, lineCap: .round)
                     )
                     .rotationEffect(.degrees(-90))
-                    .frame(width: 236, height: 236)
+                    .frame(width: ringSize, height: ringSize)
                     .animation(.easeInOut(duration: 0.35), value: phase)
                 VStack(spacing: 4) {
                     Text(timeRemainingLabel)
-                        .font(.system(size: 56, weight: .semibold))
+                        .font(.system(size: clockSize, weight: .semibold))
                         .monospacedDigit()
-                        .minimumScaleFactor(0.5)
+                        .contentTransition(.numericText())
+                        .minimumScaleFactor(0.6)
                         .lineLimit(1)
                     Text(segmentProgressLabel)
                         .font(.subheadline)
@@ -332,7 +338,10 @@ struct RunSessionView: View {
                     } label: {
                         Label("Pause", systemImage: "pause.fill")
                     }
-                    .buttonStyle(TaktPrimaryButtonStyle())
+                    .buttonStyle(.borderedProminent)
+                    .controlSize(.large)
+                    .tint(TaktTheme.accent)
+                    .frame(maxWidth: .infinity)
                 } else if timerEngine.runState == .paused {
                     Button {
                         timerEngine.resume()
@@ -341,7 +350,10 @@ struct RunSessionView: View {
                     } label: {
                         Label("Resume", systemImage: "play.fill")
                     }
-                    .buttonStyle(TaktPrimaryButtonStyle())
+                    .buttonStyle(.borderedProminent)
+                    .controlSize(.large)
+                    .tint(TaktTheme.accent)
+                    .frame(maxWidth: .infinity)
                 }
 
                 if timerEngine.runState == .running || timerEngine.runState == .paused {
@@ -352,7 +364,10 @@ struct RunSessionView: View {
                     } label: {
                         Label(skipButtonTitle, systemImage: "forward.end.fill")
                     }
-                    .buttonStyle(TaktTimerControlStyle(filled: false))
+                    .buttonStyle(.bordered)
+                    .controlSize(.large)
+                    .tint(TaktTheme.accent)
+                    .frame(maxWidth: .infinity)
                     .accessibilityHint("Records the time spent on this segment and moves on.")
                 }
             }
@@ -450,7 +465,7 @@ struct RunSessionView: View {
     private var completionBlock: some View {
         VStack(spacing: 20) {
             Image(systemName: "checkmark.circle.fill")
-                .font(.system(size: 48))
+                .font(.system(size: completeSymbolSize))
                 .foregroundStyle(TaktTheme.primaryFill)
                 .symbolRenderingMode(.hierarchical)
 
@@ -471,9 +486,11 @@ struct RunSessionView: View {
                 )
                 showSessionSummary = true
             } label: {
-                Text("Save & close")
+                Text("Save & Close")
             }
-            .buttonStyle(TaktPrimaryButtonStyle())
+            .buttonStyle(.borderedProminent)
+            .controlSize(.large)
+            .tint(TaktTheme.accent)
         }
     }
 
@@ -559,30 +576,6 @@ struct RunSessionView: View {
                 syncWidgets()
             }
         }
-    }
-}
-
-private struct TaktTimerControlStyle: ButtonStyle {
-    var filled: Bool
-    var fillColor: Color = TaktTheme.primaryFill
-    @Environment(\.colorScheme) private var colorScheme
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-
-    func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .font(.body.weight(.semibold))
-            .foregroundStyle(filled ? (colorScheme == .dark ? Color.black : Color.white) : TaktTheme.accent)
-            .frame(maxWidth: .infinity)
-            .frame(minHeight: 44)
-            .background {
-                if filled {
-                    RoundedRectangle(cornerRadius: TaktTheme.controlRadius, style: .continuous)
-                        .fill(fillColor)
-                }
-            }
-            .scaleEffect(configuration.isPressed && !reduceMotion ? 0.96 : 1)
-            .opacity(configuration.isPressed ? 0.88 : 1)
-            .animation(.easeOut(duration: 0.12), value: configuration.isPressed)
     }
 }
 

@@ -4,6 +4,7 @@ import UniformTypeIdentifiers
 struct PresetListView: View {
     @EnvironmentObject private var presetStore: PresetStore
     @Environment(\.taktLaunchPresentation) private var launchPresentation
+    @Environment(\.taktOpenSettings) private var openSettings
     @Environment(\.colorScheme) private var colorScheme
 
     @State private var importError: String?
@@ -54,13 +55,19 @@ struct PresetListView: View {
             }
             .navigationTitle("Plans")
             .toolbar {
+                ToolbarItem(placement: .topBarLeading) {
+                    Button("Settings", systemImage: "gearshape") {
+                        openSettings?()
+                    }
+                    .labelStyle(.iconOnly)
+                }
                 ToolbarItem(placement: .primaryAction) {
                     Menu {
-                        Button("New plan") {
+                        Button("New Plan") {
                             let p = Preset(name: "Untitled talk", segments: [Segment(title: "Slide 1", durationSeconds: 180)])
                             presetStore.upsert(p)
                         }
-                        Button("Draft a pitch") {
+                        Button("Draft a Pitch") {
                             showPitchBrief = true
                         }
                         Button("Import JSON…") {
@@ -106,26 +113,18 @@ struct PresetListView: View {
     }
 
     private var emptyState: some View {
-        VStack(spacing: 16) {
-            Spacer()
-            Text("No plans yet")
-                .font(.title2.weight(.semibold))
-            Text("Add a talk with timed segments. You can start it from here or from Home.")
-                .font(.body)
-                .foregroundStyle(TaktTheme.secondaryLabel(for: colorScheme))
-                .multilineTextAlignment(.center)
-                .padding(.horizontal, 32)
-            Button("New plan") {
+        ContentUnavailableView {
+            Label("No Plans Yet", systemImage: "list.bullet")
+        } description: {
+            Text("Add a talk with timed segments. You can start it from here or from Talks.")
+        } actions: {
+            Button("New Plan") {
                 let p = Preset(name: "Untitled talk", segments: [Segment(title: "Slide 1", durationSeconds: 180)])
                 presetStore.upsert(p)
             }
             .buttonStyle(.borderedProminent)
             .tint(TaktTheme.accent)
-            .padding(.horizontal, 40)
-            Spacer()
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .taktScreenBackground()
     }
 
     private func planCaption(_ preset: Preset) -> String {

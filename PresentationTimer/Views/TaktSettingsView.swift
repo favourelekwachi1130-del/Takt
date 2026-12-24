@@ -3,6 +3,8 @@ import SwiftUI
 import UIKit
 
 struct TaktSettingsView: View {
+    var showsDoneButton = false
+
     @AppStorage("taktAppearance") private var appearanceRaw = "dark"
     @AppStorage(TaktUserSettings.accentPaletteKey) private var accentPaletteRaw = TaktAccentPalette.tangerine.rawValue
     @AppStorage(TaktUserSettings.displayNameKey) private var displayName = ""
@@ -18,7 +20,7 @@ struct TaktSettingsView: View {
     @AppStorage(TaktUserSettings.firstCueFractionKey) private var storedFirstCueFraction = 0.75
     @AppStorage(TaktUserSettings.secondCueFractionKey) private var storedSecondCueFraction = 0.9
 
-    @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.dismiss) private var dismiss
     @State private var iCloudStatusLabel = "…"
 
     @available(iOS 16.2, *)
@@ -98,12 +100,12 @@ struct TaktSettingsView: View {
         NavigationStack {
             Form {
                 Section {
-                    TextField("Name for greetings", text: $displayName)
+                    TextField("Name", text: $displayName)
                         .textContentType(.name)
                         .textInputAutocapitalization(.words)
                         .autocorrectionDisabled(false)
 
-                    Button("Clear name") {
+                    Button("Clear Name") {
                         displayName = ""
                     }
                     .foregroundStyle(.secondary)
@@ -111,7 +113,7 @@ struct TaktSettingsView: View {
                 } header: {
                     Text("Profile")
                 } footer: {
-                    Text("Used on Home (“Good morning, …”) and nowhere else. Leave blank for a generic greeting.")
+                    Text("Saved on this iPhone. Talks does not show a greeting.")
                 }
 
                 Section {
@@ -281,9 +283,14 @@ struct TaktSettingsView: View {
                     }
                 }
             }
-            .scrollContentBackground(.hidden)
-            .background(TaktTheme.rootBackdrop(for: colorScheme))
             .navigationTitle("Settings")
+            .toolbar {
+                if showsDoneButton {
+                    ToolbarItem(placement: .confirmationAction) {
+                        Button("Done") { dismiss() }
+                    }
+                }
+            }
             .task {
                 iCloudStatusLabel = await TaktICloudPresetsSync.iCloudStatusLabel()
             }

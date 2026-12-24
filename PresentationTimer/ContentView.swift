@@ -29,6 +29,7 @@ struct ContentView: View {
     @State private var pendingRunPreset: Preset?
     @State private var selectedTab = 0
     @State private var meetingMicAlert = false
+    @State private var showSettings = false
 
     private var preferredScheme: ColorScheme? {
         switch appearanceRaw {
@@ -47,13 +48,13 @@ struct ContentView: View {
         TabView(selection: $selectedTab) {
             TaktHomeView()
                 .tabItem {
-                    Label("Home", systemImage: "house.fill")
+                    Label("Talks", systemImage: "timer")
                 }
                 .tag(0)
 
             PresetListView()
                 .tabItem {
-                    Label("Plans", systemImage: "list.bullet.rectangle.fill")
+                    Label("Plans", systemImage: "list.bullet")
                 }
                 .tag(1)
 
@@ -62,12 +63,6 @@ struct ContentView: View {
                     Label("Meetings", systemImage: "waveform")
                 }
                 .tag(2)
-
-            TaktSettingsView()
-                .tabItem {
-                    Label("Settings", systemImage: "gearshape.fill")
-                }
-                .tag(3)
         }
         .id(accentPaletteRaw)
         .tint(TaktTheme.accent)
@@ -91,6 +86,12 @@ struct ContentView: View {
         .environment(\.taktSelectTab, { index in
             selectedTab = index
         })
+        .environment(\.taktOpenSettings, {
+            showSettings = true
+        })
+        .sheet(isPresented: $showSettings) {
+            TaktSettingsView(showsDoneButton: true)
+        }
         .environment(\.taktLaunchPresentation, { preset in
             beginRunIfAllowed(with: preset)
         })

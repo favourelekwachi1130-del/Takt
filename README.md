@@ -32,7 +32,8 @@ cues per segment so you always know whether you are on pace — without watching
   be corrected, and you can add people, projects, vocabulary, and standing decisions.
 - **Vocal coach** — optional on the live talk. It listens on-device and nudges when time
   and coverage disagree. It will not start while a meeting is recording.
-- **Pitch draft** — from Home or Plans, compose a timed plan with hooks and talking points.
+- **Pitch draft** — from Talks or Plans, compose a timed plan with hooks and talking points.
+- **Navigation** — Talks, Plans, and Meetings are tabs. Settings opens from the toolbar gear.
 
 ## Requirements
 

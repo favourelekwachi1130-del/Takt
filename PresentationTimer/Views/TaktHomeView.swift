@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Home: one next talk, one Start action, then quieter secondary paths.
+/// Talks: the next talk is the subject, Start is the one prominent action.
 struct TaktHomeView: View {
     @EnvironmentObject private var presetStore: PresetStore
     @EnvironmentObject private var timerEngine: TimerEngine
@@ -9,48 +9,46 @@ struct TaktHomeView: View {
     @Environment(\.taktOpenTimerFullScreen) private var openTimerFullScreen
     @Environment(\.taktSelectTab) private var selectTab
     @Environment(\.taktHasActiveSession) private var hasActiveSession
-    @Environment(\.colorScheme) private var colorScheme
-
-    @AppStorage("taktAppearance") private var appearanceRaw = "dark"
-    @AppStorage(TaktUserSettings.displayNameKey) private var displayName = ""
+    @Environment(\.taktOpenSettings) private var openSettings
 
     @State private var path = NavigationPath()
     @State private var statSheet: StatInfoSheet?
     @State private var showPitchBrief = false
+    @State private var secondBeat = 0
+    @ScaledMetric(relativeTo: .largeTitle) private var liveFigureSize: CGFloat = 48
 
     private var nextPreset: Preset? {
         presetStore.presets.first
     }
 
+    private var otherPresets: [Preset] {
+        Array(presetStore.presets.dropFirst().prefix(3))
+    }
+
     var body: some View {
         NavigationStack(path: $path) {
             List {
-                Section {
-                    TaktHeroBanner(displayName: displayName)
-                        .listRowInsets(EdgeInsets(top: 8, leading: 4, bottom: 8, trailing: 4))
-                        .listRowBackground(Color.clear)
-                }
-
                 if hasActiveSession {
                     activeTalkSection
                 } else {
                     nextTalkSection
                 }
 
+                if !hasActiveSession, !otherPresets.isEmpty {
+                    otherPlansSection
+                }
+
                 Section {
-                    if nextPreset != nil {
-                        Button("New plan") {
-                            createNewPresentation()
-                        }
-                    }
-                    Button("Listen in a meeting") {
+                    Button("Listen in a Meeting") {
                         selectTab?(2)
                     }
-                    Button("Draft a pitch") {
+                    Button("Draft a Pitch") {
                         showPitchBrief = true
                     }
-                    Button("All plans") {
-                        selectTab?(1)
+                    if presetStore.presets.count > 1 {
+                        Button("All Plans") {
+                            selectTab?(1)
+                        }
                     }
                 }
 
@@ -60,34 +58,32 @@ struct TaktHomeView: View {
                     } label: {
                         Text(footerCopy)
                             .font(.footnote)
-                            .foregroundStyle(TaktTheme.secondaryLabel(for: colorScheme))
+                            .foregroundStyle(.secondary)
                     }
                 }
             }
             .listStyle(.insetGrouped)
-            .scrollContentBackground(.hidden)
-            .taktScreenBackground()
-            .navigationTitle("Takt")
+            .navigationTitle("Talks")
             .navigationBarTitleDisplayMode(.large)
             .toolbar {
-                ToolbarItem(placement: .topBarTrailing) {
-                    Menu {
-                        Picker("Appearance", selection: $appearanceRaw) {
-                            Text("Dark").tag("dark")
-                            Text("Light").tag("light")
-                            Text("System").tag("system")
-                        }
-                    } label: {
-                        Image(systemName: "circle.lefthalf.filled")
+                ToolbarItem(placement: .topBarLeading) {
+                    Button("Settings", systemImage: "gearshape") {
+                        openSettings?()
                     }
-                    .accessibilityLabel("Appearance")
+                    .labelStyle(.iconOnly)
+                }
+                ToolbarItem(placement: .primaryAction) {
+                    Button("New Plan", systemImage: "plus") {
+                        createNewPresentation()
+                    }
+                    .labelStyle(.iconOnly)
                 }
             }
             .navigationDestination(for: UUID.self) { id in
                 if let preset = presetStore.presets.first(where: { $0.id == id }) {
                     PresetEditorView(preset: preset)
                 } else {
-                    Text("Missing plan")
+                    ContentUnavailableView("Missing Plan", systemImage: "questionmark.folder", description: Text("This plan is no longer on this iPhone."))
                 }
             }
             .sheet(item: $statSheet) { sheet in
@@ -98,30 +94,44 @@ struct TaktHomeView: View {
                     path.append(preset.id)
                 }
             }
+            .onReceive(Timer.publish(every: 1, on: .main, in: .common).autoconnect()) { _ in
+                if hasActiveSession {
+                    secondBeat &+= 1
+                }
+            }
         }
     }
 
     private var activeTalkSection: some View {
         Section {
-            VStack(alignment: .leading, spacing: 6) {
+            VStack(alignment: .leading, spacing: 8) {
                 Text(activeTalkStatus)
                     .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(TaktTheme.accent)
+                    .foregroundStyle(.secondary)
+                Text(liveRemainingLabel)
+                    .font(.system(size: liveFigureSize, weight: .semibold))
+                    .monospacedDigit()
+                    .contentTransition(.numericText())
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.6)
+                    .foregroundStyle(.primary)
                 Text(timerEngine.currentSegment?.title ?? nextPreset?.name ?? "Live talk")
-                    .font(.title2.weight(.semibold))
+                    .font(.title3.weight(.semibold))
                 Text(activeTalkCaption)
                     .font(.subheadline)
-                    .foregroundStyle(TaktTheme.secondaryLabel(for: colorScheme))
+                    .foregroundStyle(.secondary)
             }
             .padding(.vertical, 4)
+            .accessibilityElement(children: .combine)
 
             Button {
                 openTimerFullScreen?()
             } label: {
-                Text("Open timer")
+                Text("Open Timer")
                     .frame(maxWidth: .infinity)
             }
             .buttonStyle(.borderedProminent)
+            .controlSize(.large)
             .tint(TaktTheme.accent)
         }
     }
@@ -134,14 +144,21 @@ struct TaktHomeView: View {
         }
     }
 
+    private var liveRemainingLabel: String {
+        _ = secondBeat
+        if timerEngine.runState == .completed {
+            return "0:00"
+        }
+        return timerEngine.recordedTiming?.segmentClock ?? TaktTimeDisplay.clock(timerEngine.remainingInSegment)
+    }
+
     private var activeTalkCaption: String {
         if timerEngine.runState == .completed {
             return "Open the timer to save and close."
         }
-        let remaining = TaktTimeDisplay.clock(timerEngine.remainingInSegment)
         let index = timerEngine.currentSegmentIndex + 1
         let total = max(timerEngine.segments.count, 1)
-        return "\(remaining) left · segment \(index) of \(total)"
+        return "Segment \(index) of \(total)"
     }
 
     @ViewBuilder
@@ -153,7 +170,7 @@ struct TaktHomeView: View {
                         .font(.title2.weight(.semibold))
                     Text(planCaption(preset))
                         .font(.subheadline)
-                        .foregroundStyle(TaktTheme.secondaryLabel(for: colorScheme))
+                        .foregroundStyle(.secondary)
                 }
                 .padding(.vertical, 4)
 
@@ -164,29 +181,50 @@ struct TaktHomeView: View {
                         .frame(maxWidth: .infinity)
                 }
                 .buttonStyle(.borderedProminent)
+                .controlSize(.large)
                 .tint(TaktTheme.accent)
                 .disabled(preset.segments.isEmpty)
 
-                Button("Edit plan") {
+                Button("Edit Plan") {
                     path.append(preset.id)
                 }
             } header: {
-                Text("Next talk")
+                Text("Next Talk")
             }
         } else {
             Section {
-                Text("Create a talk with timed segments, then start when you are ready.")
-                    .foregroundStyle(TaktTheme.secondaryLabel(for: colorScheme))
-                Button {
-                    createNewPresentation()
-                } label: {
-                    Text("New plan")
-                        .frame(maxWidth: .infinity)
+                ContentUnavailableView {
+                    Label("No Talks Yet", systemImage: "timer")
+                } description: {
+                    Text("Create a plan with timed segments, then start when you are ready.")
+                } actions: {
+                    Button("New Plan") {
+                        createNewPresentation()
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .tint(TaktTheme.accent)
                 }
-                .buttonStyle(.borderedProminent)
-                .tint(TaktTheme.accent)
-            } header: {
-                Text("No plans yet")
+                .listRowBackground(Color.clear)
+            }
+        }
+    }
+
+    private var otherPlansSection: some View {
+        Section("Plans") {
+            ForEach(otherPresets) { preset in
+                NavigationLink(value: preset.id) {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(preset.name)
+                        Text(planCaption(preset))
+                            .font(.subheadline)
+                            .foregroundStyle(.secondary)
+                    }
+                }
+            }
+            if presetStore.presets.count > 4 {
+                Button("See All") {
+                    selectTab?(1)
+                }
             }
         }
     }
@@ -220,7 +258,6 @@ struct TaktHomeView: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(20)
             }
-            .taktScreenBackground()
             .navigationTitle(sheet.title)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -229,6 +266,7 @@ struct TaktHomeView: View {
                 }
             }
         }
+        .presentationDetents([.medium, .large])
     }
 }
 

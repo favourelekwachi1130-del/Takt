@@ -21,7 +21,6 @@ struct TaktLaunchSplashView: View {
             VStack(spacing: 32) {
                 wordmarkBlock
                     .opacity(contentVisible ? 1 : 0)
-                    .offset(y: contentVisible ? 0 : 10)
 
                 settlingBar
                     .opacity(contentVisible ? 1 : 0)
@@ -78,8 +77,7 @@ struct TaktLaunchSplashView: View {
 
     private var textWordmark: some View {
         Text("Takt")
-            .font(.system(size: 44, weight: .semibold))
-            .tracking(-0.8)
+            .font(.largeTitle.weight(.semibold))
             .foregroundStyle(TaktTheme.accent)
     }
 

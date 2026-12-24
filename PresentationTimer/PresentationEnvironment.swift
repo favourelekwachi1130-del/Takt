@@ -21,6 +21,10 @@ private struct LaunchSplashDismissedKey: EnvironmentKey {
     static let defaultValue = true
 }
 
+private struct OpenSettingsKey: EnvironmentKey {
+    static let defaultValue: (() -> Void)? = nil
+}
+
 extension EnvironmentValues {
     /// Starts the DND flow (if needed) and opens the full-screen timer for this preset.
     var taktLaunchPresentation: ((Preset) -> Void)? {
@@ -34,7 +38,7 @@ extension EnvironmentValues {
         set { self[OpenTimerFullScreenKey.self] = newValue }
     }
 
-    /// Switch main tab: 0 = Home, 1 = Plans, 2 = Meetings, 3 = Settings.
+    /// Switch main tab: 0 = Talks, 1 = Plans, 2 = Meetings.
     var taktSelectTab: ((Int) -> Void)? {
         get { self[SelectTabKey.self] }
         set { self[SelectTabKey.self] = newValue }
@@ -50,5 +54,11 @@ extension EnvironmentValues {
     var taktLaunchSplashDismissed: Bool {
         get { self[LaunchSplashDismissedKey.self] }
         set { self[LaunchSplashDismissedKey.self] = newValue }
+    }
+
+    /// Opens Settings from a toolbar button. Settings is not a tab.
+    var taktOpenSettings: (() -> Void)? {
+        get { self[OpenSettingsKey.self] }
+        set { self[OpenSettingsKey.self] = newValue }
     }
 }

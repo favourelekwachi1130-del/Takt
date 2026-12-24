@@ -18,37 +18,29 @@ enum TaktTheme {
     static var heroShareCardFill: Color { TaktAccentPalette.resolved().heroShareCardFill }
 
     static func background(for colorScheme: ColorScheme) -> Color {
-        colorScheme == .dark
-            ? Color(red: 0.07, green: 0.06, blue: 0.06)
-            : Color(red: 0.97, green: 0.96, blue: 0.95)
+        Color(.systemGroupedBackground)
     }
 
-    /// Root backdrop: a flat field. Accent lives on controls, not the wallpaper.
+    /// Root backdrop: the system grouped background, so light, dark, and Increase Contrast adapt.
     @ViewBuilder
     static func rootBackdrop(for colorScheme: ColorScheme) -> some View {
         background(for: colorScheme)
     }
 
     static func cardBackground(for colorScheme: ColorScheme) -> Color {
-        colorScheme == .dark
-            ? Color(red: 0.12, green: 0.11, blue: 0.10)
-            : Color.white
+        Color(.secondarySystemGroupedBackground)
     }
 
     static func cardBorder(for colorScheme: ColorScheme) -> Color {
-        colorScheme == .dark
-            ? Color.white.opacity(0.08)
-            : Color.black.opacity(0.06)
+        Color(.separator)
     }
 
     static func secondaryLabel(for colorScheme: ColorScheme) -> Color {
-        colorScheme == .dark
-            ? Color.white.opacity(0.55)
-            : Color.black.opacity(0.45)
+        Color(.secondaryLabel)
     }
 
     static func iconNeutral(for colorScheme: ColorScheme) -> Color {
-        colorScheme == .dark ? Color.white.opacity(0.48) : Color.black.opacity(0.38)
+        Color(.tertiaryLabel)
     }
 
     /// Live timer ring: steady, pacing zone, final segment — distinct solids per palette.
