@@ -510,7 +510,7 @@ struct RunSessionView: View {
 
     private var skipButtonTitle: String {
         let last = timerEngine.currentSegmentIndex >= max(timerEngine.segments.count - 1, 0)
-        return last ? "Finish talk" : "Next segment"
+        return last ? "Finish Talk" : "Next Segment"
     }
 
     private var timerAccessibilityLabel: String {

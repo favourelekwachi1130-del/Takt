@@ -41,9 +41,9 @@ struct TaktMeetingsView: View {
                             assistant.refreshHardware()
                         }
                     } label: {
-                        Image(systemName: "ellipsis.circle")
+                        Label("Meeting Actions", systemImage: "ellipsis.circle")
                     }
-                    .accessibilityLabel("Meeting actions")
+                    .labelStyle(.iconOnly)
                 }
             }
             .sheet(item: $selected) { meeting in
@@ -107,10 +107,10 @@ struct TaktMeetingsView: View {
     }
 
     private var knowledgeSection: some View {
-        Section("What Takt remembers") {
+        Section("Knowledge") {
             if store.knowledge.isEmpty {
                 Text("Decisions, people, projects, and standing notes show up here and are used the next time you listen.")
-                    .font(.caption)
+                    .font(.subheadline)
                     .foregroundStyle(.secondary)
             } else {
                 ForEach(store.sortedKnowledge) { card in
@@ -145,6 +145,7 @@ struct TaktMeetingsView: View {
             if store.meetings.filter({ !$0.isUnfinished }).isEmpty {
                 ContentUnavailableView("No Meetings Yet", systemImage: "waveform", description: Text("Start listening when the room knows you are recording."))
                     .listRowBackground(Color.clear)
+                    .listRowSeparator(.hidden)
             } else {
                 ForEach(store.meetings.filter { !$0.isUnfinished }) { meeting in
                     Button {
@@ -209,6 +210,8 @@ struct TaktMeetingsView: View {
                 .contentTransition(.numericText())
                 .lineLimit(1)
                 .minimumScaleFactor(0.6)
+                .accessibilityLabel("Elapsed \(TaktTimeDisplay.elapsedClock(assistant.elapsed))")
+                .accessibilityAddTraits(.updatesFrequently)
             Text(assistant.activeMeeting?.source.displayName ?? "Listening")
                 .font(.caption)
                 .foregroundStyle(.secondary)
@@ -232,15 +235,13 @@ struct TaktMeetingsView: View {
                         .foregroundStyle(.secondary)
                 }
             }
-            Button("Stop and interpret", role: .destructive) {
+            Button("Stop and Interpret", role: .destructive) {
                 if let finished = assistant.stopAndInterpret() {
                     selected = finished
                     consent = false
                 }
             }
         }
-        .accessibilityElement(children: .combine)
-        .accessibilityLabel("Recording. \(TaktTimeDisplay.elapsedClock(assistant.elapsed)) elapsed.")
     }
 
     @ViewBuilder
@@ -332,7 +333,7 @@ struct TaktMeetingRecapView: View {
                             set: { editingNote?.text = $0 }
                         ), axis: .vertical)
                     }
-                    .navigationTitle("Edit note")
+                    .navigationTitle("Edit Note")
                     .toolbar {
                         ToolbarItem(placement: .cancellationAction) {
                             Button("Cancel") { editingNote = nil }
@@ -527,7 +528,7 @@ struct TaktKnowledgeEditorView: View {
                 TextField("Topic", text: $topic)
                 TextField("Note", text: $note, axis: .vertical)
             }
-            .navigationTitle(card == nil ? "Add knowledge" : "Edit knowledge")
+            .navigationTitle(card == nil ? "Add Knowledge" : "Edit Knowledge")
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Cancel") { dismiss() }

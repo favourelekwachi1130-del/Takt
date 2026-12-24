@@ -74,10 +74,9 @@ struct PresetListView: View {
                             isImporting = true
                         }
                     } label: {
-                        Image(systemName: "plus")
-                            .font(.body.weight(.semibold))
+                        Label("Add or Import Plan", systemImage: "plus")
                     }
-                    .accessibilityLabel("Add or import plan")
+                    .labelStyle(.iconOnly)
                 }
             }
         }
@@ -105,7 +104,7 @@ struct PresetListView: View {
                 showImportError = true
             }
         }
-        .alert("Import failed", isPresented: $showImportError, presenting: importError) { _ in
+        .alert("Import Failed", isPresented: $showImportError, presenting: importError) { _ in
             Button("OK", role: .cancel) {}
         } message: { msg in
             Text(msg)

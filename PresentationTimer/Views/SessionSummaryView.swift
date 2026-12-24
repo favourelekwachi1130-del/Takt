@@ -85,7 +85,7 @@ struct SessionSummaryView: View {
                                         .font(.body.weight(.semibold).monospacedDigit())
                                     Text(deltaLabel(row.deltaSeconds))
                                         .font(.caption)
-                                        .foregroundStyle(deltaColor(row.deltaSeconds))
+                                        .foregroundStyle(.secondary)
                                 }
                             }
                         }
@@ -118,9 +118,9 @@ struct SessionSummaryView: View {
                 message: Text("Session recap from Takt."),
                 preview: SharePreview("Takt recap", image: Image(systemName: "photo.on.rectangle.angled"))
             ) {
-                Image(systemName: "square.and.arrow.up")
+                Label("Share Recap", systemImage: "square.and.arrow.up")
             }
-            .accessibilityLabel("Share recap image")
+            .labelStyle(.iconOnly)
         }
     }
 
@@ -170,12 +170,6 @@ struct SessionSummaryView: View {
             return "\(clock) over"
         }
         return "\(clock) under"
-    }
-
-    private func deltaColor(_ d: TimeInterval) -> Color {
-        if abs(d) < 2 { return TaktTheme.secondaryLabel(for: colorScheme) }
-        if d > 0 { return TaktTheme.accentSecondary }
-        return TaktTheme.secondaryLabel(for: colorScheme)
     }
 }
 

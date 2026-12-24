@@ -7,7 +7,6 @@ struct TaktSettingsView: View {
 
     @AppStorage("taktAppearance") private var appearanceRaw = "dark"
     @AppStorage(TaktUserSettings.accentPaletteKey) private var accentPaletteRaw = TaktAccentPalette.tangerine.rawValue
-    @AppStorage(TaktUserSettings.displayNameKey) private var displayName = ""
     @AppStorage(TaktUserSettings.miniBarExtraBottomKey) private var miniBarExtraBottom = 12.0
     @AppStorage(TaktUserSettings.rehearsalModeKey) private var rehearsalMode = false
     @AppStorage(TaktUserSettings.coachEnabledKey) private var coachEnabled = false
@@ -100,23 +99,6 @@ struct TaktSettingsView: View {
         NavigationStack {
             Form {
                 Section {
-                    TextField("Name", text: $displayName)
-                        .textContentType(.name)
-                        .textInputAutocapitalization(.words)
-                        .autocorrectionDisabled(false)
-
-                    Button("Clear Name") {
-                        displayName = ""
-                    }
-                    .foregroundStyle(.secondary)
-                    .disabled(displayName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-                } header: {
-                    Text("Profile")
-                } footer: {
-                    Text("Saved on this iPhone. Talks does not show a greeting.")
-                }
-
-                Section {
                     Toggle("Countdown before start", isOn: $countdownBeforeStart)
                         .tint(TaktTheme.accent)
                     Toggle("Rehearsal timing in recap", isOn: $rehearsalMode)
@@ -172,7 +154,7 @@ struct TaktSettingsView: View {
                 } header: {
                     Text("Look")
                 } footer: {
-                    Text("Accent updates tabs, buttons, timer rings, the home header mark, and—when supported—the Home Screen app icon. Dark is the default appearance—easy on the eyes before you go on stage.")
+                    Text("Accent updates tabs, buttons, timer rings, and—when supported—the Home Screen app icon. Dark is the default appearance.")
                 }
 
                 Section {
@@ -219,13 +201,13 @@ struct TaktSettingsView: View {
                     }
                     .tint(TaktTheme.accent)
 
-                    Button("Preview first cue") {
+                    Button("Preview First Cue") {
                         HapticsService.playFirstCue()
                     }
-                    Button("Preview second cue") {
+                    Button("Preview Second Cue") {
                         HapticsService.playSecondCue()
                     }
-                    Button("Preview segment end") {
+                    Button("Preview Segment End") {
                         HapticsService.playSegmentEnd()
                     }
                 } header: {

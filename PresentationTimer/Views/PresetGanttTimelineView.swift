@@ -93,7 +93,7 @@ private struct PresetGanttChartBlock: View {
                 .foregroundStyle(style.titleColor)
                 .lineLimit(2)
 
-            Text("Total \(totalDuration > 0 ? formatDuration(totalDuration) : "0:00") · \(preset.segments.count) segment(s)")
+            Text("Total \(totalDuration > 0 ? formatDuration(totalDuration) : "0:00") · \(preset.segments.count) \(preset.segments.count == 1 ? "segment" : "segments")")
                 .font(.caption.weight(.medium))
                 .foregroundStyle(style.subtitleColor)
 

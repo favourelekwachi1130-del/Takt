@@ -35,7 +35,7 @@ struct TaktPitchBriefView: View {
                     }
                 }
             }
-            .navigationTitle("Draft a pitch")
+            .navigationTitle("Draft a Pitch")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {

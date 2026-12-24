@@ -43,7 +43,7 @@ struct PresetEditorView: View {
                     preset.segments.remove(atOffsets: offsets)
                 }
 
-                Button("Add segment") {
+                Button("Add Segment") {
                     preset.segments.append(Segment(title: "Slide \(preset.segments.count + 1)", durationSeconds: 180))
                 }
             }
@@ -52,7 +52,7 @@ struct PresetEditorView: View {
                 NavigationLink {
                     PresetGanttTimelineView(preset: preset)
                 } label: {
-                    Label("Gantt chart", systemImage: "chart.bar.doc.horizontal")
+                    Label("Gantt Chart", systemImage: "chart.bar.doc.horizontal")
                 }
             }
 

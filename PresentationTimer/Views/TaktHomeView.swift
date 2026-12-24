@@ -205,6 +205,7 @@ struct TaktHomeView: View {
                     .tint(TaktTheme.accent)
                 }
                 .listRowBackground(Color.clear)
+                .listRowSeparator(.hidden)
             }
         }
     }
