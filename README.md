@@ -14,8 +14,8 @@ cues per segment so you always know whether you are on pace — without watching
 - **Pacing cues** — two configurable cues per segment (fraction of segment length, set in
   Settings), with haptics, optional sounds, and background notifications.
 - **Live Activity, Dynamic Island, and Home Screen widgets** — the running timer stays
-  visible outside the app via the `TaktWidgetExtension`. The Island shows the time Takt
-  last pushed, so closing the app stops the countdown. Finishing a talk clears the Island.
+  visible outside the app via the `TaktWidgetExtension`. The Island counts down during a
+  live talk, and finishing the talk clears it.
 - **Floating mini timer bar** — draggable overlay position, synced to widgets through the
   App Group.
 - **Session stats & rehearsal recap** — wall-clock actuals per segment on the summary screen.

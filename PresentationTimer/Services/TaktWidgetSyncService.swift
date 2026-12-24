@@ -114,20 +114,17 @@ enum TaktWidgetSyncService {
         }
     }
 
-    /// Seconds after the last app heartbeat before the Island freezes.
-    static let liveActivityStaleGrace: TimeInterval = 8
+    /// Keep a live talk fresh through the planned end, then mark it stale.
+    static let liveActivityStaleGrace: TimeInterval = 45
 
-    /// Pure helper: stay fresh only while Takt is still pushing. A closed app stops
-    /// the heartbeat, the activity goes stale, and the clock freezes.
+    /// Pure helper: a running talk stays live on the Island through the planned end.
     static func liveActivityStaleDate(
         talkEndDate: Date,
         segmentEndDate: Date,
         updatedAt: Date,
         grace: TimeInterval = liveActivityStaleGrace
     ) -> Date {
-        _ = talkEndDate
-        _ = segmentEndDate
-        return updatedAt.addingTimeInterval(grace)
+        max(talkEndDate, segmentEndDate, updatedAt).addingTimeInterval(grace)
     }
 
     static func endSessionVisuals() {

@@ -42,10 +42,9 @@ Dependencies point DOWN only. Domain never imports SwiftUI or talks to the syste
    beat. Everything else re-renders on semantic transitions alone.
 2. **One ticking clock per presentation surface.** Exactly one `Timer.publish` exists per
    visible timer surface (full-screen XOR minimized). No timers in background tabs.
-3. **App-driven Island clock.** `TaktWidgetSyncService` pushes the displayed second to the
-   Live Activity while Takt is running. The Island shows that pushed time and does not run
-   its own countdown, so closing the app stops the clock. Finishing a talk, or launching
-   with no active talk, ends the Live Activity.
+3. **Live Island clock.** While a talk is running, the Island counts down from
+   `segmentEndDate` and holds at 0:00. Finishing a talk, or launching with no active talk,
+   ends the Live Activity.
 4. **Coalesced persistence.** `PresetStore` collapses edit bursts into one encode + atomic
    write + index publish per 250 ms of quiet; `flushSaves()` runs on backgrounding so the
    debounce window never loses data.
