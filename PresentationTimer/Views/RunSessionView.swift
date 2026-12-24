@@ -154,6 +154,7 @@ struct RunSessionView: View {
             }
         }
         .onReceive(Timer.publish(every: 1, on: .main, in: .common).autoconnect()) { now in
+            guard scenePhase == .active else { return }
             refreshClock(now: now)
             syncWidgets()
         }

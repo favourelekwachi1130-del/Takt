@@ -5,7 +5,6 @@ struct TaktMeetingsView: View {
     @EnvironmentObject private var store: TaktMeetingStore
     @EnvironmentObject private var assistant: TaktMeetingAssistant
     @Environment(\.colorScheme) private var colorScheme
-    @Environment(\.taktHasActiveSession) private var hasActiveSession
     @Environment(\.taktOpenSettings) private var openSettings
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @ScaledMetric(relativeTo: .largeTitle) private var recordingFigureSize: CGFloat = 44
@@ -57,20 +56,13 @@ struct TaktMeetingsView: View {
                 TaktKnowledgeEditorView(card: nil)
             }
             .onAppear { assistant.refreshHardware() }
-            .onChange(of: assistant.isListening) { _, listening in
-                if listening {
-                    UIApplication.shared.isIdleTimerDisabled = true
-                } else if !hasActiveSession {
-                    UIApplication.shared.isIdleTimerDisabled = false
-                }
-            }
         }
     }
 
     @ViewBuilder
     private var recoverySection: some View {
-        let unfinished = store.unfinishedMeetings.filter { $0.id != assistant.activeMeeting?.id || !assistant.isListening }
-        if !assistant.isListening, !assistant.isFinishing, !unfinished.isEmpty {
+        let unfinished = store.unfinishedMeetings.filter { $0.id != assistant.activeMeeting?.id || !assistant.isCapturingMeeting }
+        if !assistant.isCapturingMeeting, !assistant.isFinishing, !unfinished.isEmpty {
             Section("Unfinished recording") {
                 ForEach(unfinished) { meeting in
                     VStack(alignment: .leading, spacing: 8) {
@@ -79,9 +71,29 @@ struct TaktMeetingsView: View {
                         Text(recoveryCopy(for: meeting))
                             .font(.caption)
                             .foregroundStyle(.secondary)
-                        if assistant.isFinishing, let copy = assistant.stopPhase.progressCopy {
+                        if let blocked = TaktListenResumePolicy.blockedMessage(for: assistant.resumeDecision),
+                           assistant.activeMeeting?.id == meeting.id {
+                            Text(blocked)
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                        }
+                        if assistant.isFinishing, let copy = assistant.stopPhase.progressCopy(fraction: assistant.stopProgressFraction) {
                             finishingProgress(copy)
                         }
+                        Button("Resume Listening") {
+                            assistant.resumeListening(meeting)
+                            if assistant.isListening {
+                                HapticsService.listenStarted()
+                                TaktWidgetSyncService.syncMeeting(
+                                    title: assistant.activeMeeting?.title ?? "Meeting",
+                                    elapsed: assistant.elapsed,
+                                    listening: true,
+                                    startedAt: assistant.activeMeeting?.startedAt
+                                )
+                            }
+                        }
+                        .buttonStyle(.borderedProminent)
+                        .disabled(assistant.isFinishing || (meeting.source == .magSafeListener && !assistant.hardware.connected))
                         HStack {
                             Button("Interpret") {
                                 Task {
@@ -102,7 +114,7 @@ struct TaktMeetingsView: View {
 
     private var listenSection: some View {
         Section {
-            if assistant.isListening || assistant.isFinishing {
+            if assistant.isCapturingMeeting || assistant.isFinishing {
                 listeningCard
             } else {
                 startCard
@@ -221,13 +233,19 @@ struct TaktMeetingsView: View {
         }
     }
 
+    private var listeningHeadline: String {
+        if assistant.isFinishing { return "Finishing" }
+        if assistant.isPausedForInterruption { return "Paused" }
+        return "Listening"
+    }
+
     private func recoveryCopy(for meeting: TaktMeetingRecord) -> String {
         if meeting.lines.isEmpty {
-            return "The recording so far is saved. Interpret it, or discard it."
+            return "The recording so far is saved. Resume listening, interpret it, or discard it."
         }
         let count = meeting.lines.count
         let lineWord = count == 1 ? "line" : "lines"
-        return "\(count) \(lineWord) were saved before listening stopped."
+        return "\(count) \(lineWord) were saved. Resume listening to keep this meeting, or interpret it."
     }
 
     private var listeningCard: some View {
@@ -236,7 +254,7 @@ struct TaktMeetingsView: View {
                 TaktListeningMark()
                     .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(assistant.isFinishing ? "Finishing" : "Listening")
+                    Text(listeningHeadline)
                         .font(.headline)
                         .foregroundStyle(.primary)
                     Text(assistant.activeMeeting?.title ?? "Meeting")
@@ -263,6 +281,11 @@ struct TaktMeetingsView: View {
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
+            if let status = assistant.listenStatus {
+                Text(status)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
             if let error = assistant.lastError {
                 Text(error)
                     .font(.caption)
@@ -282,7 +305,7 @@ struct TaktMeetingsView: View {
                 )
             }
             if assistant.isFinishing {
-                finishingProgress(assistant.stopPhase.progressCopy ?? "Finishing the transcript…")
+                finishingProgress(assistant.stopPhase.progressCopy(fraction: assistant.stopProgressFraction) ?? "Finishing the transcript…")
             }
             Button {
                 HapticsService.listenStopped()
@@ -450,7 +473,7 @@ struct TaktMeetingRecapView: View {
             if assistant.isFinishing {
                 HStack(alignment: .center, spacing: 10) {
                     ProgressView()
-                    Text(assistant.stopPhase.progressCopy ?? "Interpreting what was said…")
+                    Text(assistant.stopPhase.progressCopy(fraction: assistant.stopProgressFraction) ?? "Interpreting what was said…")
                         .foregroundStyle(.secondary)
                 }
                 .accessibilityElement(children: .combine)

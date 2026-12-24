@@ -94,28 +94,176 @@ final class TaktShiftSurvivalTests: XCTestCase {
         XCTAssertEqual(state.elapsedSeconds, 12)
     }
 
-    func testInterruptionAlwaysHaltsInsteadOfPretendingToListen() {
+    func testInterruptionPausesThenResumesTheSameMeeting() {
         XCTAssertEqual(
-            TaktListenInterruptionPolicy.haltReason(
+            TaktListenInterruptionPolicy.interruptionAction(
                 kind: .began,
                 source: .iPhoneMicrophone,
                 magSafeConnected: false,
+                magSafeIsCurrentInput: false,
                 hasAudioInput: true
             ),
-            .audioInterrupted
+            .pause(.audioInterrupted)
         )
         XCTAssertEqual(
-            TaktListenInterruptionPolicy.haltReason(
+            TaktListenInterruptionPolicy.interruptionAction(
                 kind: .ended,
                 source: .iPhoneMicrophone,
                 magSafeConnected: false,
+                magSafeIsCurrentInput: false,
                 hasAudioInput: true
             ),
-            .audioInterrupted
+            .resume
         )
+        XCTAssertEqual(TaktListenHaltReason.audioInterrupted.pausedMessage, "Listening paused for the call.")
         XCTAssertEqual(
             TaktListenHaltReason.audioInterrupted.userMessage.contains("saved"),
             true
+        )
+    }
+
+    func testAutoResumePolicyPrefersTheSameLiveMeeting() {
+        let now = Date(timeIntervalSince1970: 50_000)
+        let recent = TaktListenResumePolicy.Inputs(
+            listeningWasActive: true,
+            unfinishedMeeting: true,
+            consentRecorded: true,
+            microphoneGranted: true,
+            source: .iPhoneMicrophone,
+            magSafeConnected: false,
+            magSafeIsCurrentInput: false,
+            lastScenePhase: .background,
+            lastHeartbeatAt: now.addingTimeInterval(-30),
+            now: now,
+            userStopped: false
+        )
+        XCTAssertEqual(TaktListenResumePolicy.decision(recent), .autoResume)
+
+        var forceQuitSameSession = recent
+        forceQuitSameSession.lastScenePhase = .active
+        XCTAssertEqual(TaktListenResumePolicy.decision(forceQuitSameSession), .autoResume)
+
+        var staleForceQuit = recent
+        staleForceQuit.lastScenePhase = .active
+        staleForceQuit.lastHeartbeatAt = now.addingTimeInterval(-3_600)
+        XCTAssertEqual(TaktListenResumePolicy.decision(staleForceQuit), .offerResume)
+
+        var stopped = recent
+        stopped.userStopped = true
+        XCTAssertEqual(TaktListenResumePolicy.decision(stopped), .none)
+    }
+
+    func testMagSafeResumeNeverFallsBackToThePhoneMic() {
+        let now = Date(timeIntervalSince1970: 60_000)
+        let missing = TaktListenResumePolicy.Inputs(
+            listeningWasActive: true,
+            unfinishedMeeting: true,
+            consentRecorded: true,
+            microphoneGranted: true,
+            source: .magSafeListener,
+            magSafeConnected: false,
+            magSafeIsCurrentInput: false,
+            lastScenePhase: .background,
+            lastHeartbeatAt: now,
+            now: now,
+            userStopped: false
+        )
+        XCTAssertEqual(TaktListenResumePolicy.decision(missing), .blockedMagSafe)
+        XCTAssertFalse(
+            TaktListenResumePolicy.magSafeResumeAllowed(
+                source: .magSafeListener,
+                magSafeConnected: false,
+                magSafeIsCurrentInput: false
+            )
+        )
+        XCTAssertEqual(
+            TaktListenInterruptionPolicy.interruptionAction(
+                kind: .ended,
+                source: .magSafeListener,
+                magSafeConnected: false,
+                magSafeIsCurrentInput: false,
+                hasAudioInput: true
+            ),
+            .halt(.magSafeDisconnected)
+        )
+        XCTAssertTrue(
+            TaktListenResumePolicy.blockedMessage(for: .blockedMagSafe)?
+                .contains("phone mic is not treated as the hardware") == true
+        )
+    }
+
+    func testCompleteLiveTranscriptSkipsAFullCAFReread() {
+        let start = Date(timeIntervalSince1970: 1_800_400_000)
+        let end = start.addingTimeInterval(3_600)
+        let lines = [
+            TaktTranscriptLine(spokenAt: start.addingTimeInterval(4), text: "Opening stays.", isFinal: true),
+            TaktTranscriptLine(spokenAt: end.addingTimeInterval(-8), text: "Closing stays.", isFinal: true)
+        ]
+        XCTAssertFalse(
+            TaktTranscriptCoverage.needsFileReread(
+                liveLines: lines,
+                startedAt: start,
+                endedAt: end,
+                recordingDuration: 3_600,
+                lastLiveCaptureAt: end.addingTimeInterval(-2)
+            )
+        )
+        XCTAssertTrue(
+            TaktTranscriptCoverage.needsFileReread(
+                liveLines: [],
+                startedAt: start,
+                endedAt: end,
+                recordingDuration: 3_600,
+                lastLiveCaptureAt: end
+            )
+        )
+        XCTAssertTrue(
+            TaktTranscriptCoverage.needsFileReread(
+                liveLines: [
+                    TaktTranscriptLine(spokenAt: start.addingTimeInterval(2_400), text: "Only the tail.", isFinal: true)
+                ],
+                startedAt: start,
+                endedAt: end,
+                recordingDuration: 3_600,
+                lastLiveCaptureAt: end
+            )
+        )
+    }
+
+    func testIdleTimerSleepsUnlessTheLiveSurfaceIsVisible() {
+        XCTAssertTrue(
+            TaktIdleTimerPolicy.shouldKeepScreenAwake(
+                sceneIsActive: true,
+                lookingAtLiveTalk: true,
+                lookingAtLiveMeeting: false
+            )
+        )
+        XCTAssertTrue(
+            TaktIdleTimerPolicy.shouldKeepScreenAwake(
+                sceneIsActive: true,
+                lookingAtLiveTalk: false,
+                lookingAtLiveMeeting: true
+            )
+        )
+        XCTAssertFalse(
+            TaktIdleTimerPolicy.shouldKeepScreenAwake(
+                sceneIsActive: true,
+                lookingAtLiveTalk: false,
+                lookingAtLiveMeeting: false
+            )
+        )
+        XCTAssertFalse(
+            TaktIdleTimerPolicy.shouldKeepScreenAwake(
+                sceneIsActive: false,
+                lookingAtLiveTalk: true,
+                lookingAtLiveMeeting: true
+            )
+        )
+        XCTAssertEqual(TaktBackgroundWorkPolicy.clockInterval(sceneIsActive: false), 15)
+        XCTAssertFalse(TaktBackgroundWorkPolicy.shouldPublishUIClock(sceneIsActive: false))
+        XCTAssertGreaterThan(
+            TaktBackgroundWorkPolicy.diarizationInterval(sceneIsActive: false),
+            TaktBackgroundWorkPolicy.diarizationInterval(sceneIsActive: true)
         )
     }
 
@@ -190,6 +338,108 @@ final class TaktShiftSurvivalTests: XCTestCase {
         XCTAssertNil(store.meetings.first?.endedAt)
     }
 
+    func testPauseThenResumeKeepsTheSameMeetingAndOpeningLine() async {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        let store = TaktMeetingStore(directory: directory)
+        let transcriber = ShiftScriptedTranscriber(chunks: [
+            TaktTranscriptChunk(text: "Opening stays on resume.", isFinal: true)
+        ])
+        let assistant = TaktMeetingAssistant(
+            store: store,
+            transcriber: transcriber,
+            diarizer: TaktNoOpMeetingDiarizer(),
+            liveListenStore: TaktLiveListenStore(directory: directory),
+            microphoneGranted: { true },
+            now: { Date(timeIntervalSince1970: 1_800_100_200) }
+        )
+        assistant.startListening(title: "Call during standup", source: .iPhoneMicrophone, consentGranted: true)
+        try? await Task.sleep(for: .milliseconds(50))
+        let meetingID = assistant.activeMeeting?.id
+        await assistant.pauseForInterruption(reason: .phoneCall)
+        XCTAssertTrue(assistant.isPausedForInterruption)
+        XCTAssertEqual(assistant.listenStatus, "Listening paused for the call.")
+        XCTAssertEqual(store.unfinishedMeetings.first?.id, meetingID)
+        await assistant.resumeAfterInterruptionIfPossible()
+        try? await Task.sleep(for: .milliseconds(50))
+        XCTAssertTrue(assistant.isListening)
+        XCTAssertEqual(assistant.activeMeeting?.id, meetingID)
+        XCTAssertEqual(assistant.liveLines.first?.text, "Opening stays on resume.")
+        XCTAssertEqual(assistant.listenStatus, "Listening again.")
+    }
+
+    func testLaunchAutoResumeKeepsTheUnfinishedMeeting() async {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        let store = TaktMeetingStore(directory: directory)
+        let started = Date(timeIntervalSince1970: 1_800_100_300)
+        let meeting = TaktMeetingRecord(
+            id: UUID(),
+            title: "Shift standup",
+            startedAt: started,
+            endedAt: nil,
+            source: .iPhoneMicrophone,
+            lines: [
+                TaktTranscriptLine(spokenAt: started, text: "We opened with the tape.", isFinal: true)
+            ],
+            interpretation: nil,
+            consentGrantedAt: started,
+            audioFileName: "shift.caf",
+            speakerSense: .pause,
+            lastLiveCaptureAt: started,
+            listeningWasActive: true
+        )
+        store.upsert(meeting)
+        try? Data("caf".utf8).write(to: store.audioFileURL(named: "shift.caf"))
+        let listenStore = TaktLiveListenStore(directory: directory)
+        listenStore.save(
+            TaktLiveListenSnapshot(
+                meetingID: meeting.id,
+                listeningActive: true,
+                userStopped: false,
+                source: .iPhoneMicrophone,
+                lastHeartbeatAt: started,
+                lastScenePhase: .background,
+                interruptionPaused: false
+            )
+        )
+        let assistant = TaktMeetingAssistant(
+            store: store,
+            transcriber: ShiftScriptedTranscriber(chunks: [
+                TaktTranscriptChunk(text: "And then we continued.", isFinal: true)
+            ]),
+            diarizer: TaktNoOpMeetingDiarizer(),
+            liveListenStore: listenStore,
+            microphoneGranted: { true },
+            now: { started.addingTimeInterval(40) }
+        )
+        await assistant.restoreAfterLaunch()
+        try? await Task.sleep(for: .milliseconds(50))
+        XCTAssertTrue(assistant.isListening)
+        XCTAssertEqual(assistant.activeMeeting?.id, meeting.id)
+        XCTAssertEqual(assistant.liveLines.first?.text, "We opened with the tape.")
+    }
+
+    func testStopUsesTheLiveTranscriptWithoutRereadingACompleteCapture() async {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        let store = TaktMeetingStore(directory: directory)
+        let transcriber = ShiftCountingTranscriber(chunks: [
+            TaktTranscriptChunk(text: "Opening stays.", isFinal: true),
+            TaktTranscriptChunk(text: "Closing stays.", isFinal: true)
+        ])
+        let assistant = TaktMeetingAssistant(
+            store: store,
+            transcriber: transcriber,
+            diarizer: TaktNoOpMeetingDiarizer(),
+            now: { Date(timeIntervalSince1970: 1_800_500_000) }
+        )
+        assistant.startListening(title: "Hour meeting", source: .iPhoneMicrophone, consentGranted: true)
+        try? await Task.sleep(for: .milliseconds(50))
+        assistant.persistLiveCapture()
+        let finished = await assistant.stopAndInterpret()
+        XCTAssertEqual(transcriber.recordingReadCount, 0)
+        XCTAssertEqual(finished?.lines.first?.text, "Opening stays.")
+        XCTAssertEqual(finished?.lines.last?.text, "Closing stays.")
+    }
+
     func testSeveralMeetingsStayInTheListAfterADay() async {
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
         let store = TaktMeetingStore(directory: directory)
@@ -257,6 +507,22 @@ final class TaktShiftSurvivalTests: XCTestCase {
         XCTAssertEqual(engine.runState, .running)
         XCTAssertEqual(engine.elapsedInCurrentSegment, 18, accuracy: 0.05)
         XCTAssertEqual(engine.remainingInSegment, 12, accuracy: 0.05)
+
+        let later = ShiftManualClock(sampled.addingTimeInterval(25))
+        let continued = TimerEngine(nowProvider: { later.now })
+        continued.restore(
+            preset: snapshot!.preset,
+            runState: snapshot!.runState,
+            segmentIndex: snapshot!.segmentIndex,
+            elapsedInSegment: snapshot!.elapsedInSegment,
+            sessionStartedAt: snapshot!.sessionStartedAt,
+            sessionEndedAt: snapshot!.sessionEndedAt,
+            completedSegmentActualElapsed: snapshot!.completedSegmentActualElapsed,
+            sampledAt: snapshot!.sampledAt
+        )
+        XCTAssertEqual(continued.runState, .running)
+        XCTAssertEqual(continued.currentSegmentIndex, 1)
+        XCTAssertEqual(continued.elapsedInCurrentSegment, 5, accuracy: 0.05)
     }
 
     func testTalkRecapsStayAfterSeveralFinishedTalks() {
@@ -337,6 +603,43 @@ private final class ShiftScriptedTranscriber: TaktSpeechTranscribing, @unchecked
 
     func transcribeRecording(at url: URL) async throws -> String {
         recordingTranscript
+    }
+}
+
+private final class ShiftCountingTranscriber: TaktSpeechTranscribing, @unchecked Sendable {
+    let chunks: [TaktTranscriptChunk]
+    private(set) var recordingReadCount = 0
+    private var continuation: AsyncThrowingStream<TaktTranscriptChunk, Error>.Continuation?
+
+    init(chunks: [TaktTranscriptChunk]) {
+        self.chunks = chunks
+    }
+
+    func transcriptStream(preferMagSafeListener: Bool, recordingURL: URL?) -> AsyncThrowingStream<TaktTranscriptChunk, Error> {
+        if let recordingURL {
+            try? Data("caf".utf8).write(to: recordingURL)
+        }
+        return AsyncThrowingStream { continuation in
+            self.continuation = continuation
+            for chunk in chunks {
+                continuation.yield(chunk)
+            }
+        }
+    }
+
+    func requestStop() {
+        continuation?.finish()
+        continuation = nil
+    }
+
+    func transcribeRecording(at url: URL) async throws -> String {
+        recordingReadCount += 1
+        return chunks.map(\.text).joined(separator: " ")
+    }
+
+    func transcribeRecordingLines(at url: URL) async throws -> [TaktTranscriptChunk] {
+        recordingReadCount += 1
+        return chunks
     }
 }
 

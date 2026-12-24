@@ -16,6 +16,22 @@ final class TaktFluidAudioTranscriber: TaktSpeechTranscribing, @unchecked Sendab
     }
 
     func transcribeRecording(at url: URL) async throws -> String {
+        try await transcribeRecording(at: url, progress: nil)
+    }
+
+    func transcribeRecordingLines(
+        at url: URL,
+        progress: (@Sendable (Double) -> Void)?
+    ) async throws -> [TaktTranscriptChunk] {
+        let text = try await transcribeRecording(at: url, progress: progress)
+        guard !text.isEmpty else { return [] }
+        return [TaktTranscriptChunk(text: text, isFinal: true, language: nil)]
+    }
+
+    private func transcribeRecording(
+        at url: URL,
+        progress: (@Sendable (Double) -> Void)?
+    ) async throws -> String {
         #if canImport(FluidAudio)
         let models = try await AsrModels.downloadAndLoad(version: .ultra)
         let manager = SlidingWindowAsrManager(config: .streaming)
@@ -24,14 +40,18 @@ final class TaktFluidAudioTranscriber: TaktSpeechTranscribing, @unchecked Sendab
         let file = try AVAudioFile(forReading: url)
         let format = file.processingFormat
         let chunk: AVAudioFrameCount = 4_096
+        let total = max(file.length, 1)
+        progress?(0)
         while file.framePosition < file.length {
             guard let buffer = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: chunk) else { break }
             try file.read(into: buffer, frameCount: min(chunk, AVAudioFrameCount(file.length - file.framePosition)))
             if buffer.frameLength == 0 { break }
             await manager.streamAudio(buffer)
+            progress?(min(1, Double(file.framePosition) / Double(total)))
         }
         let text = try await manager.finish()
         await manager.cleanup()
+        progress?(1)
         return text.trimmingCharacters(in: .whitespacesAndNewlines)
         #else
         throw TaktTranscriberError.localModelsUnavailable

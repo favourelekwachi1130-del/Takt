@@ -64,6 +64,14 @@ final class TaktRoutedSpeechTranscriber: TaktSpeechTranscribing, @unchecked Send
         return try await engine.transcribeRecordingLines(at: url)
     }
 
+    func transcribeRecordingLines(
+        at url: URL,
+        progress: (@Sendable (Double) -> Void)?
+    ) async throws -> [TaktTranscriptChunk] {
+        let engine = try await resolveEngine()
+        return try await engine.transcribeRecordingLines(at: url, progress: progress)
+    }
+
     /// Tries linked engines in preference order. A failed model download moves
     /// to the next local path. If none work, listening fails closed.
     func resolveEngine() async throws -> any TaktSpeechTranscribing {

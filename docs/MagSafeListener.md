@@ -12,7 +12,7 @@ The accessory must appear as an `AVAudioSession` input whose port name contains 
 Examples that match: `Takt MagSafe Listener`, `Takt Listen`.
 Examples that do not: `iPhone Microphone`, `AirPods Pro`, `MagSafe Charger`.
 
-The app never treats the iPhone microphone as the MagSafe listener. If the accessory disconnects during a MagSafe recording, listening stops.
+The app never treats the iPhone microphone as the MagSafe listener. If the accessory disconnects during a MagSafe recording, listening stops. After a call, a kill, or a relaunch, MagSafe listening resumes only when that accessory is still the available input.
 
 ## Visible recording
 

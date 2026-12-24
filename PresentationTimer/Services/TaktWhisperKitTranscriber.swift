@@ -24,9 +24,16 @@ final class TaktWhisperKitTranscriber: TaktSpeechTranscribing, @unchecked Sendab
     }
 
     func transcribeRecordingLines(at url: URL) async throws -> [TaktTranscriptChunk] {
+        try await transcribeRecordingLines(at: url, progress: nil)
+    }
+
+    func transcribeRecordingLines(
+        at url: URL,
+        progress: (@Sendable (Double) -> Void)?
+    ) async throws -> [TaktTranscriptChunk] {
         #if canImport(WhisperKit)
         let kit = try await Self.loadKit()
-        return try await Self.transcribeRecordingFile(kit: kit, url: url)
+        return try await Self.transcribeRecordingFile(kit: kit, url: url, progress: progress)
         #else
         throw TaktTranscriberError.localModelsUnavailable
         #endif
@@ -250,7 +257,8 @@ final class TaktWhisperKitTranscriber: TaktSpeechTranscribing, @unchecked Sendab
     /// Re-reads the CAF in bounded windows so an hour-plus meeting is never loaded whole.
     private static func transcribeRecordingFile(
         kit: WhisperKit,
-        url: URL
+        url: URL,
+        progress: (@Sendable (Double) -> Void)?
     ) async throws -> [TaktTranscriptChunk] {
         let total = TaktMeetingAudioLoader.duration(of: url)
         guard total > 0 else { return [] }
@@ -258,6 +266,7 @@ final class TaktWhisperKitTranscriber: TaktSpeechTranscribing, @unchecked Sendab
         let hop = max(0.1, windowSeconds - TaktAudioChunkPlan.liveOverlapSeconds)
         var chunks: [TaktTranscriptChunk] = []
         var start: TimeInterval = 0
+        progress?(0)
         while start < total {
             let window = TaktMeetingAudioLoader.mono16kSamples(
                 from: url,
@@ -271,9 +280,11 @@ final class TaktWhisperKitTranscriber: TaktSpeechTranscribing, @unchecked Sendab
                     TaktTranscriptChunk(text: heard.text, isFinal: true, language: heard.language)
                 )
             }
+            progress?(min(1, (start + windowSeconds) / total))
             if start + windowSeconds >= total { break }
             start += hop
         }
+        progress?(1)
         return chunks
     }
     #endif

@@ -82,6 +82,10 @@ struct TaktMeetingRecord: Equatable, Codable, Sendable, Identifiable {
     var audioFileName: String?
     /// How speaker turns were sensed. Labels stay anonymous either way.
     var speakerSense: TaktSpeakerSense?
+    /// Last time the live transcript was written. Stop uses this to skip a CAF re-read.
+    var lastLiveCaptureAt: Date?
+    /// True while this unfinished meeting was still supposed to be listening.
+    var listeningWasActive: Bool?
 
     var transcriptText: String {
         TaktMeetingTools(meeting: self).fullVerbatimTranscript()
@@ -91,6 +95,7 @@ struct TaktMeetingRecord: Equatable, Codable, Sendable, Identifiable {
 
     enum CodingKeys: String, CodingKey {
         case id, title, startedAt, endedAt, source, lines, interpretation, consentGrantedAt, audioFileName, speakerSense
+        case lastLiveCaptureAt, listeningWasActive
     }
 
     init(
@@ -103,7 +108,9 @@ struct TaktMeetingRecord: Equatable, Codable, Sendable, Identifiable {
         interpretation: TaktMeetingInterpretation?,
         consentGrantedAt: Date? = nil,
         audioFileName: String? = nil,
-        speakerSense: TaktSpeakerSense? = nil
+        speakerSense: TaktSpeakerSense? = nil,
+        lastLiveCaptureAt: Date? = nil,
+        listeningWasActive: Bool? = nil
     ) {
         self.id = id
         self.title = title
@@ -115,6 +122,8 @@ struct TaktMeetingRecord: Equatable, Codable, Sendable, Identifiable {
         self.consentGrantedAt = consentGrantedAt
         self.audioFileName = audioFileName
         self.speakerSense = speakerSense
+        self.lastLiveCaptureAt = lastLiveCaptureAt
+        self.listeningWasActive = listeningWasActive
     }
 
     init(from decoder: Decoder) throws {
@@ -129,6 +138,8 @@ struct TaktMeetingRecord: Equatable, Codable, Sendable, Identifiable {
         consentGrantedAt = try c.decodeIfPresent(Date.self, forKey: .consentGrantedAt)
         audioFileName = try c.decodeIfPresent(String.self, forKey: .audioFileName)
         speakerSense = try c.decodeIfPresent(TaktSpeakerSense.self, forKey: .speakerSense)
+        lastLiveCaptureAt = try c.decodeIfPresent(Date.self, forKey: .lastLiveCaptureAt)
+        listeningWasActive = try c.decodeIfPresent(Bool.self, forKey: .listeningWasActive)
     }
 }
 

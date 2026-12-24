@@ -24,6 +24,12 @@ protocol TaktSpeechTranscribing: Sendable {
     /// transcript as one unknown-language chunk. Engines that detect language
     /// should override this and keep the spoken words verbatim.
     func transcribeRecordingLines(at url: URL) async throws -> [TaktTranscriptChunk]
+
+    /// Windowed re-read with progress in 0...1. Default ignores progress.
+    func transcribeRecordingLines(
+        at url: URL,
+        progress: (@Sendable (Double) -> Void)?
+    ) async throws -> [TaktTranscriptChunk]
 }
 
 extension TaktSpeechTranscribing {
@@ -44,6 +50,16 @@ extension TaktSpeechTranscribing {
             .trimmingCharacters(in: .whitespacesAndNewlines)
         guard !text.isEmpty else { return [] }
         return [TaktTranscriptChunk(text: text, isFinal: true, language: nil)]
+    }
+
+    func transcribeRecordingLines(
+        at url: URL,
+        progress: (@Sendable (Double) -> Void)?
+    ) async throws -> [TaktTranscriptChunk] {
+        progress?(0)
+        let lines = try await transcribeRecordingLines(at: url)
+        progress?(1)
+        return lines
     }
 }
 
@@ -107,6 +123,18 @@ final class TaktSpeechTranscriber: TaktSpeechTranscribing, @unchecked Sendable {
             start += TaktAudioChunkPlan.appleFileWindowSeconds
         }
         return parts.joined(separator: " ")
+    }
+
+    func transcribeRecordingLines(
+        at url: URL,
+        progress: (@Sendable (Double) -> Void)?
+    ) async throws -> [TaktTranscriptChunk] {
+        progress?(0)
+        let text = try await transcribeRecording(at: url)
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+        progress?(1)
+        guard !text.isEmpty else { return [] }
+        return [TaktTranscriptChunk(text: text, isFinal: true, language: nil)]
     }
 
     func transcriptStream(

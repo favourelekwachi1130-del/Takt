@@ -44,6 +44,8 @@ Dependencies point DOWN only. Domain never imports SwiftUI or talks to the syste
    beat. Everything else re-renders on semantic transitions alone.
 2. **One ticking clock per presentation surface.** Exactly one `Timer.publish` exists per
    visible timer surface (full-screen XOR minimized). No timers in background tabs.
+   Those beats stop while the scene is not active. The screen stays awake only while
+   the person is looking at a live talk or the Meetings tab during capture.
 3. **Live Island clock.** The Island counts down from the recorded `segmentEndDate`
    and holds 0:00 at the end of the closed interval, so a missed push cannot freeze
    remaining time or jump back to the full duration. Meeting elapsed counts from
@@ -74,9 +76,13 @@ Dependencies point DOWN only. Domain never imports SwiftUI or talks to the syste
    transcribed on-device and the same buffers are kept as a CAF file until the meeting
    is deleted. Lines are written to the store as they finish so a crash can be recovered.
    Live sample RAM keeps a short window; stop-time diarization reads the CAF in bounded
-   windows. Audio interruptions halt listening with a saved unfinished recording.
+   windows. Audio interruptions pause the same meeting and resume when the original
+   source is still valid. A killed process restores the unfinished meeting and
+   auto-resumes listening when consent, microphone permission, and the original source
+   still hold. Stop interprets the durable live transcript and re-reads the CAF only
+   when that transcript is missing, truncated, or clearly shorter than the recording.
    The MagSafe source runs only when the Takt listener is the current audio input; a
-   missing accessory fails closed. The transcript is verbatim speech in the language
+   missing accessory fails closed and never falls back to the phone mic. The transcript is verbatim speech in the language
    that was spoken. Engines that can detect language tag each line; engines that
    cannot leave language unknown rather than translating. Interpretation may quote
    captured lines and retrieved knowledge cards; it does not invent decisions or

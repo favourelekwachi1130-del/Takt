@@ -25,6 +25,31 @@ enum TaktListenHaltReason: String, Equatable, Sendable {
             return "Listening stopped because audio restarted on this iPhone. The recording so far is saved."
         }
     }
+
+    var pausedMessage: String {
+        switch self {
+        case .phoneCall:
+            return "Listening paused for the call."
+        case .siriOrSystem:
+            return "Listening paused because Siri or the iPhone took the microphone."
+        case .audioInterrupted:
+            return "Listening paused for the call."
+        case .magSafeDisconnected:
+            return userMessage
+        case .noAudioInput:
+            return "Listening paused because no microphone input was available."
+        case .mediaServicesReset:
+            return "Listening paused because audio restarted on this iPhone."
+        }
+    }
+}
+
+/// What to do when the audio session is interrupted or the route changes.
+enum TaktListenSessionAction: Equatable, Sendable {
+    case none
+    case pause(TaktListenHaltReason)
+    case resume
+    case halt(TaktListenHaltReason)
 }
 
 /// Pure interruption policy. Tests do not need a live audio session.
@@ -34,25 +59,50 @@ enum TaktListenInterruptionPolicy {
         case ended
     }
 
-    /// Maps a system interruption to a halt. Resume is never silent: the user
-    /// interprets the saved recording or starts a new listen.
+    /// Interruption began pauses the same meeting. Ended resumes when the
+    /// original source is still valid. MagSafe never falls back to the phone mic.
+    static func interruptionAction(
+        kind: Kind,
+        source: TaktListenSource,
+        magSafeConnected: Bool,
+        magSafeIsCurrentInput: Bool,
+        hasAudioInput: Bool
+    ) -> TaktListenSessionAction {
+        switch kind {
+        case .began:
+            return .pause(.audioInterrupted)
+        case .ended:
+            if source == .magSafeListener, !(magSafeConnected && magSafeIsCurrentInput) {
+                return .halt(.magSafeDisconnected)
+            }
+            if !hasAudioInput {
+                return .halt(.noAudioInput)
+            }
+            return .resume
+        }
+    }
+
+    /// Maps a system interruption to a halt. Kept for tests that still inspect
+    /// the fail-closed MagSafe path after an interruption ends without a listener.
     static func haltReason(
         kind: Kind,
         source: TaktListenSource,
         magSafeConnected: Bool,
         hasAudioInput: Bool
     ) -> TaktListenHaltReason? {
-        switch kind {
-        case .began:
-            return .audioInterrupted
-        case .ended:
-            if source == .magSafeListener, !magSafeConnected {
-                return .magSafeDisconnected
-            }
-            if !hasAudioInput {
-                return .noAudioInput
-            }
-            return .audioInterrupted
+        switch interruptionAction(
+            kind: kind,
+            source: source,
+            magSafeConnected: magSafeConnected,
+            magSafeIsCurrentInput: magSafeConnected,
+            hasAudioInput: hasAudioInput
+        ) {
+        case .halt(let reason):
+            return reason
+        case .pause(let reason):
+            return reason
+        case .resume, .none:
+            return nil
         }
     }
 
@@ -65,18 +115,39 @@ enum TaktListenInterruptionPolicy {
         return .magSafeDisconnected
     }
 
+    static func routeChangeAction(
+        source: TaktListenSource,
+        magSafeConnected: Bool,
+        magSafeIsCurrentInput: Bool,
+        hasAudioInput: Bool
+    ) -> TaktListenSessionAction {
+        if source == .magSafeListener, !(magSafeConnected && magSafeIsCurrentInput) {
+            return .halt(.magSafeDisconnected)
+        }
+        if !hasAudioInput {
+            return .halt(.noAudioInput)
+        }
+        return .none
+    }
+
     static func routeChangeHalt(
         source: TaktListenSource,
         magSafeConnected: Bool,
         hasAudioInput: Bool
     ) -> TaktListenHaltReason? {
-        if let magSafe = magSafeRouteHalt(source: source, magSafeConnected: magSafeConnected) {
-            return magSafe
+        switch routeChangeAction(
+            source: source,
+            magSafeConnected: magSafeConnected,
+            magSafeIsCurrentInput: magSafeConnected,
+            hasAudioInput: hasAudioInput
+        ) {
+        case .halt(let reason):
+            return reason
+        case .pause(let reason):
+            return reason
+        case .resume, .none:
+            return nil
         }
-        if !hasAudioInput {
-            return .noAudioInput
-        }
-        return nil
     }
 }
 

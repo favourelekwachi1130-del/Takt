@@ -23,6 +23,12 @@ enum TaktMagSafeListener {
         return TaktMagSafeListenerStatus(connected: false, inputName: nil)
     }
 
+    /// True only when the current route input is the Takt listener. A connected
+    /// accessory that is not the active input is not enough to resume MagSafe capture.
+    static func listenerIsCurrentInput(session: AVAudioSession = .sharedInstance()) -> Bool {
+        session.currentRoute.inputs.contains(where: { isListenerPort($0) })
+    }
+
     /// Prefer the MagSafe input when the user chose that source and it is connected.
     /// Call after the audio session is active so the category change cannot drop it.
     static func preferListenerInput(session: AVAudioSession = .sharedInstance()) throws {

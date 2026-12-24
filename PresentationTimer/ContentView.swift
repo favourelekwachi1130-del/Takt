@@ -132,8 +132,10 @@ struct ContentView: View {
         .onAppear {
             TaktLiveSessionCommand.startObserving()
             restoreLiveTalkIfNeeded()
+            Task { await restoreLiveMeetingIfNeeded() }
             clearOrphanedLiveActivitiesIfIdle()
             consumePendingLiveSession()
+            refreshIdleTimer()
             if launchSplashDismissed {
                 runPostSplashForegroundWork()
             }
@@ -141,8 +143,6 @@ struct ContentView: View {
         .onReceive(NotificationCenter.default.publisher(for: UIApplication.willTerminateNotification)) { _ in
             persistLiveTalkIfNeeded(force: true)
             meetingAssistant.persistLiveCapture()
-            TaktWidgetSyncService.endSessionVisuals()
-            TaktWidgetSyncService.endMeetingVisuals()
         }
         .task {
             await runLiveSessionHeartbeat()
@@ -171,24 +171,29 @@ struct ContentView: View {
             }
         }
         .onChange(of: presentedRunSession) { _, _ in
+            refreshIdleTimer()
             guard let p = activeRunPreset else { return }
             TaktWidgetSyncService.syncSession(engine: timerEngine, preset: p, sessionActive: true)
         }
         .onChange(of: scenePhase) { _, phase in
+            meetingAssistant.setScenePhase(persistedScenePhase(phase))
             if phase == .active {
                 presetStore.refreshFromCloudIfNeeded()
                 meetingAssistant.refreshHardware()
                 clearOrphanedLiveActivitiesIfIdle()
+                if meetingAssistant.isPausedForInterruption {
+                    Task { await meetingAssistant.resumeAfterInterruptionIfPossible() }
+                }
             } else if phase == .background {
                 presetStore.flushSaves()
                 persistLiveTalkIfNeeded(force: true)
                 meetingAssistant.persistLiveCapture()
             }
-            UIApplication.shared.isIdleTimerDisabled = activeRunPreset != nil || meetingAssistant.isListening
-            if meetingAssistant.isListening {
+            refreshIdleTimer()
+            if meetingAssistant.isCapturingMeeting {
                 TaktWidgetSyncService.syncMeeting(
                     title: meetingAssistant.activeMeeting?.title ?? "Meeting",
-                    elapsed: meetingAssistant.elapsed,
+                    elapsed: meetingElapsed(),
                     listening: true,
                     startedAt: meetingAssistant.activeMeeting?.startedAt
                 )
@@ -203,6 +208,15 @@ struct ContentView: View {
             @unknown default:
                 break
             }
+        }
+        .onChange(of: selectedTab) { _, _ in
+            refreshIdleTimer()
+        }
+        .onChange(of: meetingAssistant.isListening) { _, _ in
+            refreshIdleTimer()
+        }
+        .onChange(of: meetingAssistant.isPausedForInterruption) { _, _ in
+            refreshIdleTimer()
         }
     }
 
@@ -241,9 +255,49 @@ struct ContentView: View {
             return
         }
         activeRunPreset = snapshot.preset
-        UIApplication.shared.isIdleTimerDisabled = true
         persistLiveTalkIfNeeded(force: true)
         TaktWidgetSyncService.syncSession(engine: timerEngine, preset: snapshot.preset, sessionActive: true)
+        Task { await NotificationCueScheduler().reschedule(engine: timerEngine) }
+        refreshIdleTimer()
+    }
+
+    /// Restores an unfinished meeting and auto-resumes listening when that is safe.
+    private func restoreLiveMeetingIfNeeded() async {
+        await meetingAssistant.restoreAfterLaunch()
+        if meetingAssistant.isCapturingMeeting {
+            selectedTab = 2
+            TaktWidgetSyncService.syncMeeting(
+                title: meetingAssistant.activeMeeting?.title ?? "Meeting",
+                elapsed: meetingElapsed(),
+                listening: true,
+                startedAt: meetingAssistant.activeMeeting?.startedAt
+            )
+        }
+        refreshIdleTimer()
+    }
+
+    private func persistedScenePhase(_ phase: ScenePhase) -> TaktPersistedScenePhase {
+        switch phase {
+        case .active: return .active
+        case .inactive: return .inactive
+        case .background: return .background
+        @unknown default: return .inactive
+        }
+    }
+
+    private func meetingElapsed() -> TimeInterval {
+        if let started = meetingAssistant.activeMeeting?.startedAt {
+            return max(0, Date().timeIntervalSince(started))
+        }
+        return meetingAssistant.elapsed
+    }
+
+    private func refreshIdleTimer() {
+        UIApplication.shared.isIdleTimerDisabled = TaktIdleTimerPolicy.shouldKeepScreenAwake(
+            sceneIsActive: scenePhase == .active,
+            lookingAtLiveTalk: activeRunPreset != nil,
+            lookingAtLiveMeeting: selectedTab == 2 && meetingAssistant.isCapturingMeeting
+        )
     }
 
     private func persistLiveTalkIfNeeded(force: Bool = false) {
@@ -272,11 +326,12 @@ struct ContentView: View {
     /// kill can restore them.
     private func runLiveSessionHeartbeat() async {
         while !Task.isCancelled {
-            try? await Task.sleep(for: .seconds(1))
-            if meetingAssistant.isListening {
+            let interval = TaktBackgroundWorkPolicy.clockInterval(sceneIsActive: scenePhase == .active)
+            try? await Task.sleep(for: .seconds(interval))
+            if meetingAssistant.isCapturingMeeting, scenePhase == .active {
                 TaktWidgetSyncService.syncMeeting(
                     title: meetingAssistant.activeMeeting?.title ?? "Meeting",
-                    elapsed: meetingAssistant.elapsed,
+                    elapsed: meetingElapsed(),
                     listening: true,
                     startedAt: meetingAssistant.activeMeeting?.startedAt
                 )
@@ -293,7 +348,7 @@ struct ContentView: View {
         if activeRunPreset == nil {
             TaktWidgetSyncService.endSessionVisuals()
         }
-        if !meetingAssistant.isListening {
+        if !meetingAssistant.isCapturingMeeting {
             TaktWidgetSyncService.endMeetingVisuals()
         }
     }
@@ -306,7 +361,7 @@ struct ContentView: View {
 
     private func beginRunIfAllowed(with preset: Preset) {
         guard !preset.segments.isEmpty else { return }
-        if meetingAssistant.isListening {
+        if meetingAssistant.isCapturingMeeting {
             meetingMicAlert = true
             return
         }
@@ -322,7 +377,7 @@ struct ContentView: View {
         timerEngine.loadPreset(preset)
         activeRunPreset = preset
         presentedRunSession = preset
-        UIApplication.shared.isIdleTimerDisabled = true
+        refreshIdleTimer()
     }
 
     private func applyLiveSessionPause() {
@@ -362,10 +417,10 @@ struct ContentView: View {
             TaktWidgetSyncService.syncSession(engine: timerEngine, preset: preset, sessionActive: true)
         case .meeting:
             selectedTab = 2
-            if meetingAssistant.isListening {
+            if meetingAssistant.isCapturingMeeting {
                 TaktWidgetSyncService.syncMeeting(
                     title: meetingAssistant.activeMeeting?.title ?? "Meeting",
-                    elapsed: meetingAssistant.elapsed,
+                    elapsed: meetingElapsed(),
                     listening: true,
                     startedAt: meetingAssistant.activeMeeting?.startedAt
                 )
@@ -379,7 +434,7 @@ struct ContentView: View {
         timerEngine.stop(resetToIdle: true)
         activeRunPreset = nil
         presentedRunSession = nil
-        UIApplication.shared.isIdleTimerDisabled = meetingAssistant.isListening
+        refreshIdleTimer()
         TaktLiveTalkStore.shared.clearLive()
         TaktWidgetSyncService.endSessionVisuals()
     }
@@ -425,7 +480,8 @@ private struct MiniTimerOverlay: View {
             extraBottomLift: extraBottomLift,
             onOpen: onOpen
         )
-        .onReceive(Timer.publish(every: 1, on: .main, in: .common).autoconnect()) { now in
+            .onReceive(Timer.publish(every: 1, on: .main, in: .common).autoconnect()) { now in
+            guard UIApplication.shared.applicationState == .active else { return }
             secondBeat &+= 1
             _ = timerEngine.tick(now: now)
             sync()
@@ -461,8 +517,9 @@ private struct TaktMeetingLiveActivitySync: View {
             .accessibilityHidden(true)
             .onAppear { sync() }
             .onChange(of: assistant.isListening) { _, _ in sync() }
+            .onChange(of: assistant.isPausedForInterruption) { _, _ in sync() }
             .onChange(of: assistant.elapsed) { _, _ in
-                guard assistant.isListening else { return }
+                guard assistant.isCapturingMeeting else { return }
                 sync()
             }
             .onChange(of: assistant.activeMeeting?.title) { _, _ in sync() }
@@ -474,7 +531,7 @@ private struct TaktMeetingLiveActivitySync: View {
         TaktWidgetSyncService.syncMeeting(
             title: title,
             elapsed: assistant.elapsed,
-            listening: assistant.isListening,
+            listening: assistant.isCapturingMeeting,
             startedAt: assistant.activeMeeting?.startedAt
         )
     }

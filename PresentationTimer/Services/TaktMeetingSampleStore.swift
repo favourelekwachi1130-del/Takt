@@ -1,3 +1,4 @@
+import AudioToolbox
 import AVFoundation
 import Foundation
 
@@ -139,6 +140,71 @@ enum TaktMeetingAudioLoader {
             return []
         }
         return TaktAudioResampler.mono16kSamples(from: buffer)
+    }
+
+    /// Duration including a resume sidecar that has not been merged yet.
+    static func durationIncludingResumeSidecar(of url: URL) -> TimeInterval {
+        duration(of: url) + duration(of: resumeSidecarURL(for: url))
+    }
+
+    static func resumeSidecarURL(for url: URL) -> URL {
+        url.deletingPathExtension().appendingPathExtension("resume.caf")
+    }
+
+    /// Merges a resume sidecar onto the meeting CAF without loading the whole file.
+    static func mergeResumeSidecarIfNeeded(onto url: URL) {
+        let sidecar = resumeSidecarURL(for: url)
+        guard FileManager.default.fileExists(atPath: sidecar.path) else { return }
+        do {
+            try appendRecording(from: sidecar, onto: url)
+            try FileManager.default.removeItem(at: sidecar)
+        } catch {
+            // Keep the sidecar so a later Stop can try the merge again.
+        }
+    }
+
+    /// Appends `source` onto `destination` in bounded windows. Creates destination if needed.
+    static func appendRecording(from source: URL, onto destination: URL) throws {
+        guard FileManager.default.fileExists(atPath: source.path) else { return }
+        let sourceFile = try AVAudioFile(forReading: source)
+        let format = sourceFile.processingFormat
+        if !FileManager.default.fileExists(atPath: destination.path)
+            || duration(of: destination) <= 0 {
+            try FileManager.default.copyItem(at: source, to: destination)
+            return
+        }
+        var extFile: ExtAudioFileRef?
+        guard ExtAudioFileOpenURL(destination as CFURL, &extFile) == noErr, let extFile else {
+            throw TaktListenError.alreadyListening
+        }
+        defer { ExtAudioFileDispose(extFile) }
+        var client = format.streamDescription.pointee
+        guard ExtAudioFileSetProperty(
+            extFile,
+            kExtAudioFileProperty_ClientDataFormat,
+            UInt32(MemoryLayout<AudioStreamBasicDescription>.size),
+            &client
+        ) == noErr else {
+            throw TaktListenError.alreadyListening
+        }
+        var frames: Int64 = 0
+        var size = UInt32(MemoryLayout<Int64>.size)
+        guard ExtAudioFileGetProperty(
+            extFile,
+            kExtAudioFileProperty_FileLengthFrames,
+            &size,
+            &frames
+        ) == noErr, ExtAudioFileSeek(extFile, frames) == noErr else {
+            throw TaktListenError.alreadyListening
+        }
+        let window: AVAudioFrameCount = 4_096
+        while sourceFile.framePosition < sourceFile.length {
+            guard let buffer = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: window) else { break }
+            let remaining = AVAudioFrameCount(sourceFile.length - sourceFile.framePosition)
+            try sourceFile.read(into: buffer, frameCount: min(window, remaining))
+            if buffer.frameLength == 0 { break }
+            ExtAudioFileWrite(extFile, buffer.frameLength, buffer.audioBufferList)
+        }
     }
 
     /// Walks the recording from the first sample in bounded windows.

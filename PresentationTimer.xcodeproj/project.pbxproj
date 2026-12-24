@@ -121,6 +121,8 @@ objects = {
 		A100000000000000000000B5 /* TaktListenInterruption.swift in Sources */ = {isa = PBXBuildFile; fileRef = B100000000000000000000B5 /* TaktListenInterruption.swift */; };
 		A100000000000000000000B6 /* TaktLiveTalkStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = B100000000000000000000B6 /* TaktLiveTalkStore.swift */; };
 		A100000000000000000000B7 /* TaktShiftSurvivalTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B100000000000000000000B7 /* TaktShiftSurvivalTests.swift */; };
+		A100000000000000000000B8 /* TaktShiftPolicy.swift in Sources */ = {isa = PBXBuildFile; fileRef = B100000000000000000000B8 /* TaktShiftPolicy.swift */; };
+		A100000000000000000000B9 /* TaktLiveListenStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = B100000000000000000000B9 /* TaktLiveListenStore.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -236,6 +238,8 @@ objects = {
 		B100000000000000000000B5 /* TaktListenInterruption.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TaktListenInterruption.swift; sourceTree = "<group>"; };
 		B100000000000000000000B6 /* TaktLiveTalkStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TaktLiveTalkStore.swift; sourceTree = "<group>"; };
 		B100000000000000000000B7 /* TaktShiftSurvivalTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TaktShiftSurvivalTests.swift; sourceTree = "<group>"; };
+		B100000000000000000000B8 /* TaktShiftPolicy.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TaktShiftPolicy.swift; sourceTree = "<group>"; };
+		B100000000000000000000B9 /* TaktLiveListenStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TaktLiveListenStore.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -351,6 +355,7 @@ objects = {
 				B100000000000000000000A6 /* TaktMeetingTools.swift */,
 				B100000000000000000000A8 /* TaktMeetingInterpreterSlot.swift */,
 				B100000000000000000000B5 /* TaktListenInterruption.swift */,
+				B100000000000000000000B8 /* TaktShiftPolicy.swift */,
 				B10000000000000000000085 /* TaktCoachDeck.swift */,
 			);
 			path = Engine;
@@ -389,6 +394,7 @@ objects = {
 				B1000000000000000000009E /* TaktMeetingDiarizer.swift */,
 				B1000000000000000000009F /* TaktMeetingSampleStore.swift */,
 				B100000000000000000000B6 /* TaktLiveTalkStore.swift */,
+				B100000000000000000000B9 /* TaktLiveListenStore.swift */,
 				B10000000000000000000081 /* TaktMicrophoneGate.swift */,
 				B10000000000000000000083 /* TaktMeetingAudio.swift */,
 			);
@@ -693,7 +699,9 @@ objects = {
 				A100000000000000000000A6 /* TaktMeetingTools.swift in Sources */,
 				A100000000000000000000A8 /* TaktMeetingInterpreterSlot.swift in Sources */,
 				A100000000000000000000B5 /* TaktListenInterruption.swift in Sources */,
+				A100000000000000000000B8 /* TaktShiftPolicy.swift in Sources */,
 				A100000000000000000000B6 /* TaktLiveTalkStore.swift in Sources */,
+				A100000000000000000000B9 /* TaktLiveListenStore.swift in Sources */,
 				A1000000000000000000009E /* TaktMeetingDiarizer.swift in Sources */,
 				A1000000000000000000009F /* TaktMeetingSampleStore.swift in Sources */,
 				A10000000000000000000080 /* TaktMicrophoneGate.swift in Sources */,
@@ -898,7 +906,7 @@ objects = {
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_ENTITLEMENTS = PresentationTimer/PresentationTimer.personal.entitlements;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 18;
+				CURRENT_PROJECT_VERSION = 19;
 				DEVELOPMENT_TEAM = "";
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
@@ -934,7 +942,7 @@ objects = {
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_ENTITLEMENTS = PresentationTimer/PresentationTimer.entitlements;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 18;
+				CURRENT_PROJECT_VERSION = 19;
 				DEVELOPMENT_TEAM = "";
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
@@ -967,7 +975,7 @@ objects = {
 			buildSettings = {
 				BUNDLE_LOADER = "$(TEST_HOST)";
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 18;
+				CURRENT_PROJECT_VERSION = 19;
 				DEVELOPMENT_TEAM = "";
 				GENERATE_INFOPLIST_FILE = YES;
 				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
@@ -986,7 +994,7 @@ objects = {
 			buildSettings = {
 				BUNDLE_LOADER = "$(TEST_HOST)";
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 18;
+				CURRENT_PROJECT_VERSION = 19;
 				DEVELOPMENT_TEAM = "";
 				GENERATE_INFOPLIST_FILE = YES;
 				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
@@ -1006,7 +1014,7 @@ objects = {
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_ENTITLEMENTS = TaktWidgetExtension/TaktWidgetExtension.personal.entitlements;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 18;
+				CURRENT_PROJECT_VERSION = 19;
 				DEVELOPMENT_TEAM = "";
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = TaktWidgetExtension/Info.plist;
@@ -1032,7 +1040,7 @@ objects = {
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_ENTITLEMENTS = TaktWidgetExtension/TaktWidgetExtension.entitlements;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 18;
+				CURRENT_PROJECT_VERSION = 19;
 				DEVELOPMENT_TEAM = "";
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = TaktWidgetExtension/Info.plist;

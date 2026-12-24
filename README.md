@@ -8,7 +8,7 @@ cues per segment so you always know whether you are on pace — without watching
 
 - **Segment presets** — ordered segments with titles, durations, and one-line speaker notes.
 - **One recorded clock** — every countdown, widget, notification, and recap reads the same
-  timing sample. The screen stays awake while a talk is running.
+  timing sample. The screen stays awake while you are looking at a live talk.
 - **Live controls** — pause, resume, next segment (records the time actually spent), and a
   confirmed end so a talk is not discarded by accident.
 - **Pacing cues** — two configurable cues per segment (fraction of segment length, set in
@@ -29,9 +29,11 @@ cues per segment so you always know whether you are on pace — without watching
 - **Personalization** — accent palettes, alternate app icons, haptic intensity, launch splash.
 - **Meeting listener** — start a consented, on-device recording from the Meetings tab.
   Audio stays on the iPhone until you delete the meeting. The live transcript is saved
-  as you speak, so an interrupted recording can be interpreted or discarded. A phone
-  call or other audio interruption stops listening with a clear reason and keeps the
-  recording so far. Live sample memory stays bounded; the CAF file keeps the opening. Recaps can
+  as you speak, so an interrupted recording can be resumed, interpreted, or discarded.
+  A phone call or other audio interruption pauses listening, then resumes the same
+  meeting when the original microphone is still available. If iOS kills the app,
+  Takt restores the unfinished meeting and continues listening when that is still
+  safe. Live sample memory stays bounded; the CAF file keeps the opening. Recaps can
   be corrected, and you can add people, projects, vocabulary, and standing decisions.
   Listening uses a local model when one is available, then Apple on-device speech.
   The meeting transcript is verbatim in the language that was spoken. Live and recap
