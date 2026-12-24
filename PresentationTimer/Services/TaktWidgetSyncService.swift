@@ -5,9 +5,9 @@ import WidgetKit
 
 /// Pushes timer state to the App Group, Live Activities, and WidgetKit timelines.
 ///
-/// The Dynamic Island shows the last remaining time Takt pushed. It does not run its own
-/// clock, so closing the app stops the countdown. Pushes happen when the displayed second
-/// changes, plus a short heartbeat while a talk is running.
+/// The Dynamic Island counts from the recorded segment end date, so a missed push
+/// cannot freeze remaining time. Pushes still happen when the displayed second
+/// changes, plus a short heartbeat while a talk is running, so segment changes land.
 @MainActor
 enum TaktWidgetSyncService {
     private static let logger = Logger(subsystem: "com.presentationtimer.PresentationTimer", category: "TaktWidgetSync")
@@ -128,8 +128,9 @@ enum TaktWidgetSyncService {
     /// instead of letting `timerInterval` jump back to the full duration.
     static let liveActivityStaleGrace: TimeInterval = 1
 
-    /// Pure helper: a running segment stays live until it ends. A paused talk stays
-    /// fresh so a long pause does not freeze the Island at the old remaining time.
+    /// Pure helper: a running segment stays live until it ends. The Island counts
+    /// from `segmentEndDate` between pushes. A paused talk stays fresh so a long
+    /// pause does not freeze the Island at the old remaining time.
     static func liveActivityStaleDate(
         talkEndDate: Date,
         segmentEndDate: Date,
@@ -149,18 +150,26 @@ enum TaktWidgetSyncService {
     }
 
     /// Meeting recording occupies the Island with the Takt mark instead of the system mic.
-    static func syncMeeting(title: String, elapsed: TimeInterval, listening: Bool) {
+    static func syncMeeting(
+        title: String,
+        elapsed: TimeInterval,
+        listening: Bool,
+        startedAt: Date? = nil
+    ) {
         let seconds = max(0, Int(elapsed.rounded(.down)))
+        let start = startedAt ?? Date().addingTimeInterval(-elapsed)
         if listening {
             TaktMeetingLiveActivityController.shared.startIfNeeded(
                 title: title,
                 elapsedSeconds: seconds,
+                startedAt: start,
                 accentPaletteRaw: currentAccentPaletteRaw()
             )
             Task { @MainActor in
                 await TaktMeetingLiveActivityController.shared.reconcile(
                     title: title,
                     elapsedSeconds: seconds,
+                    startedAt: start,
                     accentPaletteRaw: currentAccentPaletteRaw()
                 )
             }
@@ -326,7 +335,7 @@ private final class TaktMeetingLiveActivityController {
     private let log = Logger(subsystem: "com.presentationtimer.PresentationTimer", category: "MeetingLiveActivity")
     private var cached: Activity<TaktMeetingAttributes>?
 
-    func startIfNeeded(title: String, elapsedSeconds: Int, accentPaletteRaw: String) {
+    func startIfNeeded(title: String, elapsedSeconds: Int, startedAt: Date, accentPaletteRaw: String) {
         guard #available(iOS 16.2, *) else { return }
         guard cached == nil else { return }
         guard Activity<TaktMeetingAttributes>.activities.isEmpty else { return }
@@ -336,7 +345,8 @@ private final class TaktMeetingLiveActivityController {
         let state = TaktMeetingAttributes.ContentState(
             title: title,
             elapsedSeconds: elapsedSeconds,
-            accentPaletteRaw: accentPaletteRaw
+            accentPaletteRaw: accentPaletteRaw,
+            startedAt: startedAt
         )
         let content = ActivityContent(state: state, staleDate: Date().addingTimeInterval(8 * 3600))
         do {
@@ -352,7 +362,7 @@ private final class TaktMeetingLiveActivityController {
         }
     }
 
-    func reconcile(title: String, elapsedSeconds: Int, accentPaletteRaw: String) async {
+    func reconcile(title: String, elapsedSeconds: Int, startedAt: Date, accentPaletteRaw: String) async {
         guard #available(iOS 16.2, *) else { return }
         let auth = ActivityAuthorizationInfo()
         if !auth.areActivitiesEnabled {
@@ -363,13 +373,19 @@ private final class TaktMeetingLiveActivityController {
         let state = TaktMeetingAttributes.ContentState(
             title: title,
             elapsedSeconds: elapsedSeconds,
-            accentPaletteRaw: accentPaletteRaw
+            accentPaletteRaw: accentPaletteRaw,
+            startedAt: startedAt
         )
         let content = ActivityContent(state: state, staleDate: Date().addingTimeInterval(8 * 3600))
 
         if cached == nil {
             await endAll()
-            startIfNeeded(title: title, elapsedSeconds: elapsedSeconds, accentPaletteRaw: accentPaletteRaw)
+            startIfNeeded(
+                title: title,
+                elapsedSeconds: elapsedSeconds,
+                startedAt: startedAt,
+                accentPaletteRaw: accentPaletteRaw
+            )
         } else {
             await cached?.update(content)
         }

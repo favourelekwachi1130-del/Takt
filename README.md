@@ -14,8 +14,9 @@ cues per segment so you always know whether you are on pace — without watching
 - **Pacing cues** — two configurable cues per segment (fraction of segment length, set in
   Settings), with haptics, optional sounds, and background notifications.
 - **Live Activity, Dynamic Island, and Home Screen widgets** — the running timer stays
-  visible outside the app via the `TaktWidgetExtension`. The Island shows the time Takt
-  pushes during a live talk, and finishing the talk clears it.
+  visible outside the app via the `TaktWidgetExtension`. The Island counts from the
+  recorded segment end, so remaining time keeps moving if a push is missed. Finishing
+  the talk clears it.
 - **Floating mini timer bar** — draggable overlay position, synced to widgets through the
   App Group.
 - **Session stats & rehearsal recap** — wall-clock actuals per segment on the summary screen.
@@ -28,7 +29,9 @@ cues per segment so you always know whether you are on pace — without watching
 - **Personalization** — accent palettes, alternate app icons, haptic intensity, launch splash.
 - **Meeting listener** — start a consented, on-device recording from the Meetings tab.
   Audio stays on the iPhone until you delete the meeting. The live transcript is saved
-  as you speak, so an interrupted recording can be interpreted or discarded. Recaps can
+  as you speak, so an interrupted recording can be interpreted or discarded. A phone
+  call or other audio interruption stops listening with a clear reason and keeps the
+  recording so far. Live sample memory stays bounded; the CAF file keeps the opening. Recaps can
   be corrected, and you can add people, projects, vocabulary, and standing decisions.
   Listening uses a local model when one is available, then Apple on-device speech.
   The meeting transcript is verbatim in the language that was spoken. Live and recap

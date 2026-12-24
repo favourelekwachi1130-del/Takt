@@ -123,11 +123,19 @@ final class TaktFluidAudioTranscriber: TaktSpeechTranscribing, @unchecked Sendab
             }
         }
 
+        let audioBox = FluidAudioBufferStream()
         try capture.start(
             preferMagSafeListener: preferMagSafeListener,
             recordingURL: recordingURL
         ) { buffer in
-            Task { await manager.streamAudio(buffer) }
+            audioBox.yield(buffer)
+        }
+
+        let feeder = Task {
+            for await buffer in audioBox.stream {
+                if Task.isCancelled { break }
+                await manager.streamAudio(buffer)
+            }
         }
 
         while !capture.isStopped {
@@ -136,6 +144,8 @@ final class TaktFluidAudioTranscriber: TaktSpeechTranscribing, @unchecked Sendab
                 capture.stop()
             }
         }
+        audioBox.finish()
+        await feeder.value
 
         capture.stop()
         let remainder = (try? await manager.finish())?
@@ -163,6 +173,28 @@ final class TaktFluidAudioTranscriber: TaktSpeechTranscribing, @unchecked Sendab
             return TaktTranscriberError.localModelsUnavailable
         }
         return error
+    }
+}
+
+/// Serial hop from the mic tap into FluidAudio. One stream, not one Task per buffer.
+private final class FluidAudioBufferStream: @unchecked Sendable {
+    let stream: AsyncStream<AVAudioPCMBuffer>
+    private let continuation: AsyncStream<AVAudioPCMBuffer>.Continuation
+
+    init() {
+        var captured: AsyncStream<AVAudioPCMBuffer>.Continuation?
+        stream = AsyncStream { continuation in
+            captured = continuation
+        }
+        continuation = captured!
+    }
+
+    func yield(_ buffer: AVAudioPCMBuffer) {
+        continuation.yield(buffer)
+    }
+
+    func finish() {
+        continuation.finish()
     }
 }
 

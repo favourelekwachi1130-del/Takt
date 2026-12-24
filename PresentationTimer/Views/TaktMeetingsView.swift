@@ -76,7 +76,7 @@ struct TaktMeetingsView: View {
                     VStack(alignment: .leading, spacing: 8) {
                         Text(meeting.title)
                             .font(.headline)
-                        Text("\(meeting.lines.count) lines were saved before the app stopped.")
+                        Text(recoveryCopy(for: meeting))
                             .font(.caption)
                             .foregroundStyle(.secondary)
                         if assistant.isFinishing, let copy = assistant.stopPhase.progressCopy {
@@ -201,7 +201,8 @@ struct TaktMeetingsView: View {
                     TaktWidgetSyncService.syncMeeting(
                         title: assistant.activeMeeting?.title ?? "Meeting",
                         elapsed: assistant.elapsed,
-                        listening: true
+                        listening: true,
+                        startedAt: assistant.activeMeeting?.startedAt
                     )
                 }
             } label: {
@@ -218,6 +219,15 @@ struct TaktMeetingsView: View {
                     .foregroundStyle(.red)
             }
         }
+    }
+
+    private func recoveryCopy(for meeting: TaktMeetingRecord) -> String {
+        if meeting.lines.isEmpty {
+            return "The recording so far is saved. Interpret it, or discard it."
+        }
+        let count = meeting.lines.count
+        let lineWord = count == 1 ? "line" : "lines"
+        return "\(count) \(lineWord) were saved before listening stopped."
     }
 
     private var listeningCard: some View {

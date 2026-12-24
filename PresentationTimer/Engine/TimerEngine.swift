@@ -135,6 +135,49 @@ final class TimerEngine: ObservableObject {
         recordedTiming = makeTimingRecord(at: nowProvider())
     }
 
+    /// Restores a talk that was running when the process died. Wall-clock catch-up
+    /// happens on the next `tick` / `recordTiming` if the talk was running.
+    func restore(
+        preset: Preset,
+        runState restoredState: TimerRunState,
+        segmentIndex: Int,
+        elapsedInSegment: TimeInterval,
+        sessionStartedAt: Date?,
+        sessionEndedAt: Date?,
+        completedSegmentActualElapsed: [TimeInterval],
+        sampledAt: Date
+    ) {
+        loadPreset(preset)
+        guard !segments.isEmpty else { return }
+        currentSegmentIndex = min(max(segmentIndex, 0), segments.count - 1)
+        elapsedInCurrentSegment = max(0, elapsedInSegment)
+        self.sessionStartedAt = sessionStartedAt
+        self.sessionEndedAt = sessionEndedAt
+        self.completedSegmentActualElapsed = completedSegmentActualElapsed
+        markFiredCuesThroughCurrentElapsed()
+        switch restoredState {
+        case .running:
+            lastTickDate = sampledAt
+            runState = .running
+            recordedTiming = makeTimingRecord(at: sampledAt)
+            _ = tick(now: nowProvider())
+        case .paused:
+            lastTickDate = nil
+            runState = .paused
+            recordedTiming = makeTimingRecord(at: nowProvider())
+        case .completed:
+            lastTickDate = nil
+            runState = .completed
+            if self.sessionEndedAt == nil {
+                self.sessionEndedAt = sampledAt
+            }
+            recordedTiming = makeTimingRecord(at: nowProvider())
+        case .idle:
+            runState = .idle
+            recordedTiming = makeTimingRecord(at: nowProvider())
+        }
+    }
+
     /// Starts or restarts from the first segment.
     func start() {
         guard !segments.isEmpty else { return }
@@ -331,5 +374,26 @@ final class TimerEngine: ObservableObject {
         let delta = now.timeIntervalSince(last)
         lastTickDate = now
         elapsedInCurrentSegment += delta
+    }
+
+    private func markFiredCuesThroughCurrentElapsed() {
+        for index in 0..<currentSegmentIndex {
+            firedFirstPacing.insert(index)
+            firedSecondPacing.insert(index)
+            firedEnd.insert(index)
+        }
+        guard let segment = currentSegment else { return }
+        let duration = segment.durationSeconds
+        let tFirst = firstCueFraction * duration
+        let tSecond = max(secondCueFraction * duration, tFirst + 0.001)
+        if elapsedInCurrentSegment >= tFirst {
+            firedFirstPacing.insert(currentSegmentIndex)
+        }
+        if elapsedInCurrentSegment >= tSecond {
+            firedSecondPacing.insert(currentSegmentIndex)
+        }
+        if elapsedInCurrentSegment >= duration {
+            firedEnd.insert(currentSegmentIndex)
+        }
     }
 }

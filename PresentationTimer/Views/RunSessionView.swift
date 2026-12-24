@@ -149,7 +149,7 @@ struct RunSessionView: View {
                 refreshClock()
                 Task { await notifications.reschedule(engine: timerEngine) }
             } else if phase == .background {
-                _ = timerEngine.recordTiming()
+                persistLiveTalk()
                 Task { await notifications.reschedule(engine: timerEngine) }
             }
         }
@@ -175,6 +175,22 @@ struct RunSessionView: View {
 
     private func syncWidgets() {
         TaktWidgetSyncService.syncSession(engine: timerEngine, preset: preset, sessionActive: true)
+    }
+
+    private func persistLiveTalk() {
+        let record = timerEngine.recordTiming()
+        TaktLiveTalkStore.shared.saveLive(
+            TaktLiveTalkSnapshot(
+                preset: preset,
+                runStateRaw: TaktLiveTalkSnapshot.raw(record.runState),
+                segmentIndex: record.segmentIndex,
+                elapsedInSegment: record.elapsedInSegment,
+                sampledAt: record.sampledAt,
+                sessionStartedAt: timerEngine.sessionStartedAt,
+                sessionEndedAt: timerEngine.sessionEndedAt,
+                completedSegmentActualElapsed: record.completedSegmentActualElapsed
+            )
+        )
     }
 
     private var prelaunchOverlay: some View {
@@ -252,6 +268,7 @@ struct RunSessionView: View {
         timerEngine.start()
         refreshClock()
         syncWidgets()
+        persistLiveTalk()
         if coachEnabled {
             startCoachIfPossible()
         }

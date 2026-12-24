@@ -160,6 +160,13 @@ final class TaktWidgetSyncTests: XCTestCase {
         XCTAssertEqual(state.title, "Standup")
         XCTAssertEqual(state.elapsedSeconds, 12)
         XCTAssertEqual(state.accentPaletteRaw, "tangerine")
+        XCTAssertEqual(
+            TaktTimeDisplay.islandMeetingElapsedSeconds(
+                startedAt: state.startedAt,
+                now: state.startedAt.addingTimeInterval(12)
+            ),
+            12
+        )
     }
 
     func testAccentChangePushesImmediately() {

@@ -87,7 +87,7 @@ struct TaktMeetingLiveActivityWidget: Widget {
         ActivityConfiguration(for: TaktMeetingAttributes.self) { context in
             TaktMeetingLiveActivityLockView(
                 title: context.state.title.isEmpty ? context.attributes.meetingTitle : context.state.title,
-                elapsedSeconds: context.state.elapsedSeconds,
+                state: context.state,
                 paletteRaw: context.state.accentPaletteRaw
             )
             .widgetURL(TaktLiveSessionURL.meeting)
@@ -121,7 +121,7 @@ struct TaktMeetingLiveActivityWidget: Widget {
                         .frame(maxWidth: .infinity, alignment: .trailing)
                 }
                 DynamicIslandExpandedRegion(.center) {
-                    meetingElapsedText(context.state.elapsedSeconds)
+                    meetingElapsedText(context.state)
                         .font(.system(size: 28, weight: .semibold))
                         .monospacedDigit()
                         .foregroundStyle(.white)
@@ -140,7 +140,7 @@ struct TaktMeetingLiveActivityWidget: Widget {
             } compactLeading: {
                 TaktIslandCompactMark(paletteRaw: context.state.accentPaletteRaw)
             } compactTrailing: {
-                meetingElapsedText(context.state.elapsedSeconds)
+                meetingElapsedText(context.state)
                     .font(.caption.weight(.bold).monospacedDigit())
                     .foregroundStyle(.white)
                     .lineLimit(1)
@@ -316,26 +316,48 @@ private func segmentBadge(_ state: TaktTimerAttributes.ContentState) -> String {
     return "\(index) of \(count)"
 }
 
-/// The Dynamic Island shows the remaining time Takt last pushed. It does not run
-/// `timerInterval`, which can jump back to the full duration after a talk finishes.
+/// Running talks count down from the recorded segment end so a missed push cannot
+/// freeze the Island. The closed interval holds 0:00 instead of jumping back to
+/// the full duration after the segment finishes.
 @ViewBuilder
 private func islandTimerText(_ state: TaktTimerAttributes.ContentState, isStale: Bool) -> some View {
-    Text(taktFormatTime(frozenRemainingSeconds(state, isStale: isStale)))
+    let remaining = frozenRemainingSeconds(state, isStale: isStale)
+    if state.isPaused || remaining <= 0 {
+        Text(taktFormatTime(remaining))
+            .contentTransition(.numericText(countsDown: true))
+    } else {
+        Text(
+            timerInterval: TaktTimeDisplay.countdownInterval(
+                endDate: state.segmentEndDate,
+                durationSeconds: state.segmentDurationSeconds,
+                remainingSeconds: remaining
+            ),
+            pauseTime: state.segmentEndDate,
+            countsDown: true,
+            showsHours: false
+        )
         .contentTransition(.numericText(countsDown: true))
+    }
 }
 
-private func meetingElapsedText(_ seconds: Int) -> some View {
-    Text(taktFormatTime(max(0, seconds)))
-        .contentTransition(.numericText())
+@ViewBuilder
+private func meetingElapsedText(_ state: TaktMeetingAttributes.ContentState) -> some View {
+    Text(
+        timerInterval: TaktTimeDisplay.countUpInterval(startedAt: state.startedAt),
+        countsDown: false,
+        showsHours: true
+    )
+    .contentTransition(.numericText())
 }
 
 private func frozenRemainingSeconds(_ state: TaktTimerAttributes.ContentState, isStale: Bool) -> Int {
-    if state.isPaused { return max(0, state.remainingSeconds) }
-    if state.remainingSeconds <= 0 || state.segmentEndDate <= .now { return 0 }
-    if isStale {
-        return TaktTimeDisplay.countdownSeconds(state.segmentEndDate.timeIntervalSinceNow)
-    }
-    return max(0, state.remainingSeconds)
+    _ = isStale
+    return TaktTimeDisplay.islandTalkRemainingSeconds(
+        isPaused: state.isPaused,
+        remainingSeconds: state.remainingSeconds,
+        segmentEndDate: state.segmentEndDate,
+        now: .now
+    )
 }
 
 private func taktFormatTime(_ sec: Int) -> String {
@@ -400,8 +422,20 @@ private struct TaktIslandProgressBar: View {
     var body: some View {
         Group {
             if state.segmentDurationSeconds > 0 {
-                ProgressView(value: frozenProgress)
-                    .tint(state.isPaused ? Color.orange : accent)
+                if state.isPaused || frozenRemainingSeconds(state, isStale: isStale) <= 0 {
+                    ProgressView(value: frozenProgress)
+                        .tint(state.isPaused ? Color.orange : accent)
+                } else {
+                    ProgressView(
+                        timerInterval: TaktTimeDisplay.countdownInterval(
+                            endDate: state.segmentEndDate,
+                            durationSeconds: state.segmentDurationSeconds,
+                            remainingSeconds: state.remainingSeconds
+                        ),
+                        countsDown: true
+                    )
+                    .tint(accent)
+                }
             }
         }
         .labelsHidden()
@@ -470,7 +504,7 @@ private struct TaktLiveActivityLockView: View {
 
 private struct TaktMeetingLiveActivityLockView: View {
     let title: String
-    let elapsedSeconds: Int
+    let state: TaktMeetingAttributes.ContentState
     let paletteRaw: String
 
     @Environment(\.colorScheme) private var colorScheme
@@ -498,7 +532,7 @@ private struct TaktMeetingLiveActivityLockView: View {
                     .foregroundStyle(accent)
             }
             Spacer(minLength: 0)
-            meetingElapsedText(elapsedSeconds)
+            meetingElapsedText(state)
                 .font(.system(size: 36, weight: .semibold))
                 .monospacedDigit()
                 .foregroundStyle(primaryText)

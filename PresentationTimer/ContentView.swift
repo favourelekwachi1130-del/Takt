@@ -30,6 +30,8 @@ struct ContentView: View {
     @State private var selectedTab = 0
     @State private var meetingMicAlert = false
     @State private var showSettings = false
+    @State private var didRestoreLiveTalk = false
+    @State private var lastLiveTalkPersist = Date.distantPast
 
     private var preferredScheme: ColorScheme? {
         switch appearanceRaw {
@@ -123,11 +125,13 @@ struct ContentView: View {
                 },
                 onRecordCompletion: {
                     sessionStats.recordPresentationCompleted()
+                    recordTalkRecap()
                 }
             )
         }
         .onAppear {
             TaktLiveSessionCommand.startObserving()
+            restoreLiveTalkIfNeeded()
             clearOrphanedLiveActivitiesIfIdle()
             consumePendingLiveSession()
             if launchSplashDismissed {
@@ -135,8 +139,13 @@ struct ContentView: View {
             }
         }
         .onReceive(NotificationCenter.default.publisher(for: UIApplication.willTerminateNotification)) { _ in
+            persistLiveTalkIfNeeded(force: true)
+            meetingAssistant.persistLiveCapture()
             TaktWidgetSyncService.endSessionVisuals()
             TaktWidgetSyncService.endMeetingVisuals()
+        }
+        .task {
+            await runLiveSessionHeartbeat()
         }
         .onReceive(NotificationCenter.default.publisher(for: TaktLiveSessionCommand.pauseNotification)) { _ in
             applyLiveSessionPause()
@@ -172,12 +181,16 @@ struct ContentView: View {
                 clearOrphanedLiveActivitiesIfIdle()
             } else if phase == .background {
                 presetStore.flushSaves()
+                persistLiveTalkIfNeeded(force: true)
+                meetingAssistant.persistLiveCapture()
             }
+            UIApplication.shared.isIdleTimerDisabled = activeRunPreset != nil || meetingAssistant.isListening
             if meetingAssistant.isListening {
                 TaktWidgetSyncService.syncMeeting(
                     title: meetingAssistant.activeMeeting?.title ?? "Meeting",
                     elapsed: meetingAssistant.elapsed,
-                    listening: true
+                    listening: true,
+                    startedAt: meetingAssistant.activeMeeting?.startedAt
                 )
             }
             guard let p = activeRunPreset else { return }
@@ -208,7 +221,74 @@ struct ContentView: View {
         }
     }
 
-    /// A killed process cannot keep a talk. Drop any Island left from the previous launch.
+    /// Restores a talk that was live when the process died, then catches the clock up.
+    private func restoreLiveTalkIfNeeded() {
+        guard !didRestoreLiveTalk else { return }
+        didRestoreLiveTalk = true
+        guard activeRunPreset == nil, let snapshot = TaktLiveTalkStore.shared.loadLive() else { return }
+        timerEngine.restore(
+            preset: snapshot.preset,
+            runState: snapshot.runState,
+            segmentIndex: snapshot.segmentIndex,
+            elapsedInSegment: snapshot.elapsedInSegment,
+            sessionStartedAt: snapshot.sessionStartedAt,
+            sessionEndedAt: snapshot.sessionEndedAt,
+            completedSegmentActualElapsed: snapshot.completedSegmentActualElapsed,
+            sampledAt: snapshot.sampledAt
+        )
+        guard timerEngine.runState == .running || timerEngine.runState == .paused || timerEngine.runState == .completed else {
+            TaktLiveTalkStore.shared.clearLive()
+            return
+        }
+        activeRunPreset = snapshot.preset
+        UIApplication.shared.isIdleTimerDisabled = true
+        persistLiveTalkIfNeeded(force: true)
+        TaktWidgetSyncService.syncSession(engine: timerEngine, preset: snapshot.preset, sessionActive: true)
+    }
+
+    private func persistLiveTalkIfNeeded(force: Bool = false) {
+        guard let preset = activeRunPreset else { return }
+        guard timerEngine.runState != .idle else { return }
+        let now = Date()
+        if !force, now.timeIntervalSince(lastLiveTalkPersist) < 5 { return }
+        lastLiveTalkPersist = now
+        let record = timerEngine.recordTiming()
+        TaktLiveTalkStore.shared.saveLive(
+            TaktLiveTalkSnapshot(
+                preset: preset,
+                runStateRaw: TaktLiveTalkSnapshot.raw(record.runState),
+                segmentIndex: record.segmentIndex,
+                elapsedInSegment: record.elapsedInSegment,
+                sampledAt: record.sampledAt,
+                sessionStartedAt: timerEngine.sessionStartedAt,
+                sessionEndedAt: timerEngine.sessionEndedAt,
+                completedSegmentActualElapsed: record.completedSegmentActualElapsed
+            )
+        )
+    }
+
+    /// Keeps the Island and the live talk clock honest while the app is backgrounded
+    /// but still running. Meeting audio keeps the process alive; talks persist so a
+    /// kill can restore them.
+    private func runLiveSessionHeartbeat() async {
+        while !Task.isCancelled {
+            try? await Task.sleep(for: .seconds(1))
+            if meetingAssistant.isListening {
+                TaktWidgetSyncService.syncMeeting(
+                    title: meetingAssistant.activeMeeting?.title ?? "Meeting",
+                    elapsed: meetingAssistant.elapsed,
+                    listening: true,
+                    startedAt: meetingAssistant.activeMeeting?.startedAt
+                )
+            }
+            guard let preset = activeRunPreset else { continue }
+            _ = timerEngine.recordTiming()
+            persistLiveTalkIfNeeded()
+            TaktWidgetSyncService.syncSession(engine: timerEngine, preset: preset, sessionActive: true)
+        }
+    }
+
+    /// Drop any Island left from a previous launch only when nothing live was restored.
     private func clearOrphanedLiveActivitiesIfIdle() {
         if activeRunPreset == nil {
             TaktWidgetSyncService.endSessionVisuals()
@@ -286,7 +366,8 @@ struct ContentView: View {
                 TaktWidgetSyncService.syncMeeting(
                     title: meetingAssistant.activeMeeting?.title ?? "Meeting",
                     elapsed: meetingAssistant.elapsed,
-                    listening: true
+                    listening: true,
+                    startedAt: meetingAssistant.activeMeeting?.startedAt
                 )
             }
         }
@@ -299,7 +380,23 @@ struct ContentView: View {
         activeRunPreset = nil
         presentedRunSession = nil
         UIApplication.shared.isIdleTimerDisabled = meetingAssistant.isListening
+        TaktLiveTalkStore.shared.clearLive()
         TaktWidgetSyncService.endSessionVisuals()
+    }
+
+    private func recordTalkRecap() {
+        guard let preset = activeRunPreset else { return }
+        let record = timerEngine.recordedTiming
+        TaktLiveTalkStore.shared.recordRecap(
+            TaktTalkRecapRecord(
+                id: UUID(),
+                presetName: preset.name,
+                finishedAt: Date(),
+                wallSeconds: record?.sessionWallElapsed ?? timerEngine.sessionWallElapsed() ?? 0,
+                plannedSeconds: record?.plannedTalkDuration ?? timerEngine.plannedTalkDuration,
+                segmentCount: record?.segmentCount ?? timerEngine.segments.count
+            )
+        )
     }
 }
 
@@ -377,7 +474,8 @@ private struct TaktMeetingLiveActivitySync: View {
         TaktWidgetSyncService.syncMeeting(
             title: title,
             elapsed: assistant.elapsed,
-            listening: assistant.isListening
+            listening: assistant.isListening,
+            startedAt: assistant.activeMeeting?.startedAt
         )
     }
 }

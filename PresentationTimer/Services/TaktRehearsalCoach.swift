@@ -1,3 +1,4 @@
+import AVFoundation
 import Foundation
 
 /// The rehearsal coach: listens while you present, tracks which talking points have
@@ -36,6 +37,7 @@ final class TaktRehearsalCoach: ObservableObject {
     private var rag = TaktInMemoryRAGStore()
     private var earsTask: Task<Void, Never>?
     private var beatTask: Task<Void, Never>?
+    private var interruptionObserver: NSObjectProtocol?
     /// Cooldown clock, scoped to the current slide (reset on slide change).
     private var elapsedAtLastIntervention: TimeInterval?
     private var observedSegmentIndex: Int?
@@ -74,6 +76,7 @@ final class TaktRehearsalCoach: ObservableObject {
         elapsedAtLastIntervention = nil
         observedSegmentIndex = engine.currentSegmentIndex
         isListening = true
+        watchAudioInterruptions()
 
         earsTask = Task { [weak self, transcriber] in
             do {
@@ -104,6 +107,28 @@ final class TaktRehearsalCoach: ObservableObject {
         stopCoaching(notify: true)
     }
 
+    private func watchAudioInterruptions() {
+        stopWatchingAudioInterruptions()
+        interruptionObserver = NotificationCenter.default.addObserver(
+            forName: AVAudioSession.interruptionNotification,
+            object: nil,
+            queue: .main
+        ) { [weak self] _ in
+            Task { @MainActor in
+                guard let self, self.isListening else { return }
+                self.lastError = "The vocal coach stopped because audio was interrupted."
+                self.stopCoaching()
+            }
+        }
+    }
+
+    private func stopWatchingAudioInterruptions() {
+        if let interruptionObserver {
+            NotificationCenter.default.removeObserver(interruptionObserver)
+            self.interruptionObserver = nil
+        }
+    }
+
     private func stopCoaching(notify: Bool) {
         let wasListening = isListening
         earsTask?.cancel()
@@ -111,6 +136,7 @@ final class TaktRehearsalCoach: ObservableObject {
         earsTask = nil
         beatTask = nil
         announcer.hush()
+        stopWatchingAudioInterruptions()
         isListening = false
         if notify, wasListening {
             onStopped?()

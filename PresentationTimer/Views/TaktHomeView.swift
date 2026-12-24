@@ -38,6 +38,8 @@ struct TaktHomeView: View {
                     otherPlansSection
                 }
 
+                recentTalksSection
+
                 Section {
                     Button("Listen in a Meeting") {
                         selectTab?(2)
@@ -208,6 +210,29 @@ struct TaktHomeView: View {
                 .listRowSeparator(.hidden)
             }
         }
+    }
+
+    @ViewBuilder
+    private var recentTalksSection: some View {
+        let recaps = TaktLiveTalkStore.shared.recaps
+        if !recaps.isEmpty {
+            Section("Recent Talks") {
+                ForEach(recaps.prefix(8)) { recap in
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(recap.presetName)
+                            .font(.headline)
+                        Text(recapLine(recap))
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
+                }
+            }
+        }
+    }
+
+    private func recapLine(_ recap: TaktTalkRecapRecord) -> String {
+        let when = recap.finishedAt.formatted(date: .abbreviated, time: .shortened)
+        return "\(when) · \(TaktTimeDisplay.elapsedClock(recap.wallSeconds)) · planned \(TaktTimeDisplay.elapsedClock(recap.plannedSeconds))"
     }
 
     private var otherPlansSection: some View {

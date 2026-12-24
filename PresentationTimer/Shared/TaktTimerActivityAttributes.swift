@@ -263,15 +263,23 @@ public struct TaktMeetingAttributes: ActivityAttributes {
         public var title: String
         public var elapsedSeconds: Int
         public var accentPaletteRaw: String
+        /// Wall-clock start so the Island can keep counting if a push is missed.
+        public var startedAt: Date
 
-        public init(title: String, elapsedSeconds: Int, accentPaletteRaw: String = "tangerine") {
+        public init(
+            title: String,
+            elapsedSeconds: Int,
+            accentPaletteRaw: String = "tangerine",
+            startedAt: Date = .now
+        ) {
             self.title = title
             self.elapsedSeconds = elapsedSeconds
             self.accentPaletteRaw = accentPaletteRaw
+            self.startedAt = startedAt
         }
 
         enum CodingKeys: String, CodingKey {
-            case title, elapsedSeconds, accentPaletteRaw
+            case title, elapsedSeconds, accentPaletteRaw, startedAt
         }
 
         public init(from decoder: Decoder) throws {
@@ -279,6 +287,8 @@ public struct TaktMeetingAttributes: ActivityAttributes {
             title = try c.decode(String.self, forKey: .title)
             elapsedSeconds = try c.decode(Int.self, forKey: .elapsedSeconds)
             accentPaletteRaw = try c.decodeIfPresent(String.self, forKey: .accentPaletteRaw) ?? "tangerine"
+            startedAt = try c.decodeIfPresent(Date.self, forKey: .startedAt)
+                ?? Date().addingTimeInterval(-TimeInterval(max(0, elapsedSeconds)))
         }
 
         public func encode(to encoder: Encoder) throws {
@@ -286,6 +296,7 @@ public struct TaktMeetingAttributes: ActivityAttributes {
             try c.encode(title, forKey: .title)
             try c.encode(elapsedSeconds, forKey: .elapsedSeconds)
             try c.encode(accentPaletteRaw, forKey: .accentPaletteRaw)
+            try c.encode(startedAt, forKey: .startedAt)
         }
     }
 

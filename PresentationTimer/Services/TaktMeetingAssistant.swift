@@ -54,9 +54,12 @@ final class TaktMeetingAssistant: ObservableObject {
     private var clockTask: Task<Void, Never>?
     private var diarizeTask: Task<Void, Never>?
     private var routeObserver: NSObjectProtocol?
+    private var interruptionObserver: NSObjectProtocol?
+    private var mediaResetObserver: NSObjectProtocol?
     private var startedAt: Date?
     private var activeSource: TaktListenSource?
     private var liveSegments: [TaktTimedSpeaker] = []
+    private var haltInFlight = false
 
     init(
         store: TaktMeetingStore,
@@ -144,7 +147,7 @@ final class TaktMeetingAssistant: ObservableObject {
         liveSegments = []
         isListening = true
         store.upsert(meeting)
-        watchMagSafeRouteIfNeeded(source: source)
+        watchAudioSession(source: source)
         TaktMeetingSampleStore.shared.start()
         startLiveDiarization()
 
@@ -174,8 +177,88 @@ final class TaktMeetingAssistant: ObservableObject {
                 try? await Task.sleep(for: .seconds(1))
                 guard let self, let startedAt = self.startedAt else { return }
                 self.elapsed = max(0, self.now().timeIntervalSince(startedAt))
+                self.persistLiveCapture()
+                TaktWidgetSyncService.syncMeeting(
+                    title: self.activeMeeting?.title ?? "Meeting",
+                    elapsed: self.elapsed,
+                    listening: self.isListening,
+                    startedAt: startedAt
+                )
             }
         }
+    }
+
+    /// Writes the transcript so far, including a live partial, so a kill can recover it.
+    func persistLiveCapture() {
+        guard isListening, var meeting = activeMeeting else { return }
+        var lines = liveLines
+        let partial = partialText.trimmingCharacters(in: .whitespacesAndNewlines)
+        if !partial.isEmpty {
+            lines.append(
+                TaktTranscriptLine(
+                    spokenAt: now(),
+                    text: partial,
+                    isFinal: false,
+                    language: partialLanguage
+                )
+            )
+        }
+        meeting.lines = lines
+        meeting.speakerSense = speakerSense
+        activeMeeting = meeting
+        store.upsert(meeting)
+    }
+
+    /// Stops capture and leaves the meeting unfinished. Never pretends listening continued.
+    func haltListening(reason: TaktListenHaltReason) async {
+        guard isListening, !isFinishing, !haltInFlight else { return }
+        haltInFlight = true
+        persistLiveCapture()
+        lastError = reason.userMessage
+        let finishing = listenTask
+        transcriber.requestStop()
+        clockTask?.cancel()
+        diarizeTask?.cancel()
+        listenTask = nil
+        clockTask = nil
+        diarizeTask = nil
+        stopWatchingAudioSession()
+        isListening = false
+        activeSource = nil
+        microphoneGate.release(.meeting)
+        let flushWatch = Task {
+            try? await Task.sleep(for: .seconds(8))
+            finishing?.cancel()
+        }
+        await finishing?.value
+        flushWatch.cancel()
+        finishing?.cancel()
+        persistLiveCaptureAfterHalt()
+        TaktMeetingSampleStore.shared.stop()
+        TaktWidgetSyncService.endMeetingVisuals()
+        haltInFlight = false
+    }
+
+    private func persistLiveCaptureAfterHalt() {
+        guard var meeting = activeMeeting else { return }
+        var lines = liveLines
+        let partial = partialText.trimmingCharacters(in: .whitespacesAndNewlines)
+        if !partial.isEmpty {
+            let line = TaktTranscriptLine(
+                spokenAt: now(),
+                text: partial,
+                isFinal: true,
+                language: partialLanguage
+            )
+            lines.append(line)
+            liveLines = lines
+            partialText = ""
+            partialLanguage = nil
+        }
+        meeting.lines = lines
+        meeting.endedAt = nil
+        activeMeeting = meeting
+        store.upsert(meeting)
     }
 
     /// Stops capture, interprets the recording, and stores what was learned.
@@ -195,7 +278,7 @@ final class TaktMeetingAssistant: ObservableObject {
         listenTask = nil
         clockTask = nil
         diarizeTask = nil
-        stopWatchingRoute()
+        stopWatchingAudioSession()
         isListening = false
         activeSource = nil
         microphoneGate.release(.meeting)
@@ -256,6 +339,11 @@ final class TaktMeetingAssistant: ObservableObject {
         lastStopWarning = nil
         var recovered = meeting
         recovered.endedAt = recovered.endedAt ?? now()
+        recovered.lines = recovered.lines.map { line in
+            var finalized = line
+            finalized.isFinal = true
+            return finalized
+        }
         activeMeeting = recovered
         liveLines = recovered.lines
         elapsed = max(0, (recovered.endedAt ?? now()).timeIntervalSince(recovered.startedAt))
@@ -455,18 +543,30 @@ final class TaktMeetingAssistant: ObservableObject {
         for meeting: TaktMeetingRecord,
         liveLines: [TaktTranscriptLine]
     ) async -> (lines: [TaktTranscriptLine], sense: TaktSpeakerSense) {
-        var samples = TaktMeetingSampleStore.shared.snapshot()
-        if samples.isEmpty, let name = meeting.audioFileName {
-            samples = TaktMeetingAudioLoader.mono16kSamples(from: store.audioFileURL(named: name))
-        }
         var segments = liveSegments
         var sense: TaktSpeakerSense = liveSegments.isEmpty ? .pause : .diarization
         let ready = await diarizer.prepare()
         if ready {
-            let full = await diarizer.diarize(samples: samples)
-            if !full.isEmpty {
-                segments = full
+            let fromFile = await diarizeRecordingWindows(meeting: meeting)
+            if !fromFile.isEmpty {
+                segments = fromFile
                 sense = .diarization
+            } else {
+                let liveWindow = TaktMeetingSampleStore.shared.snapshot()
+                if !liveWindow.isEmpty {
+                    let full = await diarizer.diarize(samples: liveWindow)
+                    if !full.isEmpty {
+                        let offset = max(0, TaktMeetingSampleStore.shared.capturedDuration - Double(liveWindow.count) / TaktAudioResampler.whisperSampleRate)
+                        segments = full.map {
+                            TaktTimedSpeaker(
+                                clusterID: $0.clusterID,
+                                start: $0.start + offset,
+                                end: $0.end + offset
+                            )
+                        }
+                        sense = .diarization
+                    }
+                }
             }
         }
         let lines = TaktTranscriptTurns.assign(
@@ -478,19 +578,29 @@ final class TaktMeetingAssistant: ObservableObject {
     }
 
     private func failListening(_ error: Error) {
+        persistLiveCapture()
         listenTask?.cancel()
         clockTask?.cancel()
         diarizeTask?.cancel()
         listenTask = nil
         clockTask = nil
         diarizeTask = nil
-        stopWatchingRoute()
+        stopWatchingAudioSession()
         isListening = false
         activeSource = nil
-        startedAt = nil
-        liveSegments = []
         TaktMeetingSampleStore.shared.stop()
         microphoneGate.release(.meeting)
+        TaktWidgetSyncService.endMeetingVisuals()
+        let capturedSomething = liveLines.isEmpty == false
+            || partialText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty == false
+            || meetingAudioExists()
+        if capturedSomething {
+            persistLiveCaptureAfterHalt()
+            lastError = Self.describe(error)
+            return
+        }
+        startedAt = nil
+        liveSegments = []
         if let id = activeMeeting?.id {
             store.deleteMeeting(id: id)
         }
@@ -498,9 +608,40 @@ final class TaktMeetingAssistant: ObservableObject {
         lastError = Self.describe(error)
     }
 
-    private func watchMagSafeRouteIfNeeded(source: TaktListenSource) {
-        stopWatchingRoute()
-        guard source == .magSafeListener else { return }
+    private func meetingAudioExists() -> Bool {
+        guard let name = activeMeeting?.audioFileName else { return false }
+        return FileManager.default.fileExists(atPath: store.audioFileURL(named: name).path)
+    }
+
+    private func diarizeRecordingWindows(meeting: TaktMeetingRecord) async -> [TaktTimedSpeaker] {
+        guard let name = meeting.audioFileName else { return [] }
+        let url = store.audioFileURL(named: name)
+        guard FileManager.default.fileExists(atPath: url.path) else { return [] }
+        let total = TaktMeetingAudioLoader.duration(of: url)
+        guard total > 0 else { return [] }
+        var spans: [TaktTimedSpeaker] = []
+        var start: TimeInterval = 0
+        let window = TaktMeetingAudioLoader.diarizationWindowSeconds
+        let hop = max(0.5, window - TaktMeetingAudioLoader.diarizationOverlapSeconds)
+        while start < total {
+            let samples = TaktMeetingAudioLoader.mono16kSamples(from: url, start: start, duration: window)
+            if samples.isEmpty { break }
+            let local = await diarizer.diarize(samples: samples)
+            spans.append(contentsOf: local.map {
+                TaktTimedSpeaker(
+                    clusterID: $0.clusterID,
+                    start: $0.start + start,
+                    end: $0.end + start
+                )
+            })
+            if start + window >= total { break }
+            start += hop
+        }
+        return spans
+    }
+
+    private func watchAudioSession(source: TaktListenSource) {
+        stopWatchingAudioSession()
         routeObserver = NotificationCenter.default.addObserver(
             forName: AVAudioSession.routeChangeNotification,
             object: nil,
@@ -510,19 +651,68 @@ final class TaktMeetingAssistant: ObservableObject {
                 self?.handleRouteChange()
             }
         }
+        interruptionObserver = NotificationCenter.default.addObserver(
+            forName: AVAudioSession.interruptionNotification,
+            object: nil,
+            queue: .main
+        ) { [weak self] note in
+            Task { @MainActor in
+                self?.handleInterruption(note)
+            }
+        }
+        mediaResetObserver = NotificationCenter.default.addObserver(
+            forName: AVAudioSession.mediaServicesWereResetNotification,
+            object: nil,
+            queue: .main
+        ) { [weak self] _ in
+            Task { @MainActor in
+                guard let self, self.isListening else { return }
+                await self.haltListening(reason: .mediaServicesReset)
+            }
+        }
+        _ = source
     }
 
     private func handleRouteChange() {
         refreshHardware()
-        guard isListening, activeSource == .magSafeListener, !hardware.connected else { return }
-        lastError = "The MagSafe listener disconnected. Listening stopped so the phone mic is not treated as the hardware."
-        Task { await stopAndInterpret() }
+        guard isListening, let source = activeSource else { return }
+        let hasInput = !(AVAudioSession.sharedInstance().currentRoute.inputs.isEmpty)
+        guard let reason = TaktListenInterruptionPolicy.routeChangeHalt(
+            source: source,
+            magSafeConnected: hardware.connected,
+            hasAudioInput: hasInput
+        ) else { return }
+        Task { await haltListening(reason: reason) }
     }
 
-    private func stopWatchingRoute() {
+    private func handleInterruption(_ note: Notification) {
+        guard isListening, let source = activeSource else { return }
+        let raw = note.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt
+        let type = raw.flatMap(AVAudioSession.InterruptionType.init(rawValue:))
+        let kind: TaktListenInterruptionPolicy.Kind = type == .ended ? .ended : .began
+        refreshHardware()
+        let hasInput = !(AVAudioSession.sharedInstance().currentRoute.inputs.isEmpty)
+        guard let reason = TaktListenInterruptionPolicy.haltReason(
+            kind: kind,
+            source: source,
+            magSafeConnected: hardware.connected,
+            hasAudioInput: hasInput
+        ) else { return }
+        Task { await haltListening(reason: reason) }
+    }
+
+    private func stopWatchingAudioSession() {
         if let routeObserver {
             NotificationCenter.default.removeObserver(routeObserver)
             self.routeObserver = nil
+        }
+        if let interruptionObserver {
+            NotificationCenter.default.removeObserver(interruptionObserver)
+            self.interruptionObserver = nil
+        }
+        if let mediaResetObserver {
+            NotificationCenter.default.removeObserver(mediaResetObserver)
+            self.mediaResetObserver = nil
         }
     }
 

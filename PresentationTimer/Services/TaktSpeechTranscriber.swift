@@ -81,27 +81,30 @@ final class TaktSpeechTranscriber: TaktSpeechTranscribing, @unchecked Sendable {
         if !recognizer.supportsOnDeviceRecognition, !allowServerFallback {
             throw TaktTranscriberError.onDeviceRecognitionUnsupported
         }
-        let samples = TaktMeetingAudioLoader.mono16kSamples(from: url)
-        let ranges = TaktAudioChunkPlan.ranges(
-            sampleCount: samples.count,
-            sampleRate: TaktAudioResampler.whisperSampleRate,
-            windowSeconds: TaktAudioChunkPlan.appleFileWindowSeconds
-        )
-        if ranges.count <= 1 {
+        let duration = TaktMeetingAudioLoader.duration(of: url)
+        if duration <= TaktAudioChunkPlan.appleFileWindowSeconds {
             return try await Self.recognizeFile(url: url, recognizer: recognizer, onDevice: recognizer.supportsOnDeviceRecognition)
         }
         var parts: [String] = []
-        for range in ranges {
+        var start: TimeInterval = 0
+        while start < duration {
+            let window = TaktMeetingAudioLoader.mono16kSamples(
+                from: url,
+                start: start,
+                duration: TaktAudioChunkPlan.appleFileWindowSeconds
+            )
+            if window.isEmpty { break }
             let chunkURL = FileManager.default.temporaryDirectory
                 .appendingPathComponent("takt-apple-\(UUID().uuidString).caf")
             defer { try? FileManager.default.removeItem(at: chunkURL) }
-            try Self.writeMono16k(Array(samples[range]), to: chunkURL)
+            try Self.writeMono16k(window, to: chunkURL)
             let text = try await Self.recognizeFile(
                 url: chunkURL,
                 recognizer: recognizer,
                 onDevice: recognizer.supportsOnDeviceRecognition
             )
             if !text.isEmpty { parts.append(text) }
+            start += TaktAudioChunkPlan.appleFileWindowSeconds
         }
         return parts.joined(separator: " ")
     }

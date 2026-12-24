@@ -44,9 +44,10 @@ Dependencies point DOWN only. Domain never imports SwiftUI or talks to the syste
    beat. Everything else re-renders on semantic transitions alone.
 2. **One ticking clock per presentation surface.** Exactly one `Timer.publish` exists per
    visible timer surface (full-screen XOR minimized). No timers in background tabs.
-3. **Live Island clock.** The Island shows the remaining time Takt pushes each second.
-   It does not run its own countdown, so a finished talk cannot restart the Island clock.
-   Finishing a talk, or launching with no active talk, ends the Live Activity.
+3. **Live Island clock.** The Island counts down from the recorded `segmentEndDate`
+   and holds 0:00 at the end of the closed interval, so a missed push cannot freeze
+   remaining time or jump back to the full duration. Meeting elapsed counts from
+   `startedAt`. Finishing a talk, or launching with no restored talk, ends the Live Activity.
    Starting a talk or meeting requests the Live Activity immediately. Compact and
    minimal presentations keep the Takt mark; expanded converts that mark to a
    microphone. Tapping the Island opens `takt://live/talk` or `takt://live/meeting`
@@ -72,6 +73,8 @@ Dependencies point DOWN only. Domain never imports SwiftUI or talks to the syste
    an explicit consent toggle, and that timestamp is stored on the meeting. Audio is
    transcribed on-device and the same buffers are kept as a CAF file until the meeting
    is deleted. Lines are written to the store as they finish so a crash can be recovered.
+   Live sample RAM keeps a short window; stop-time diarization reads the CAF in bounded
+   windows. Audio interruptions halt listening with a saved unfinished recording.
    The MagSafe source runs only when the Takt listener is the current audio input; a
    missing accessory fails closed. The transcript is verbatim speech in the language
    that was spoken. Engines that can detect language tag each line; engines that

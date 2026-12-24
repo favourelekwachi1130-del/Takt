@@ -26,8 +26,7 @@ final class TaktWhisperKitTranscriber: TaktSpeechTranscribing, @unchecked Sendab
     func transcribeRecordingLines(at url: URL) async throws -> [TaktTranscriptChunk] {
         #if canImport(WhisperKit)
         let kit = try await Self.loadKit()
-        let samples = TaktMeetingAudioLoader.mono16kSamples(from: url)
-        return try await Self.transcribeAllChunks(kit: kit, samples: samples)
+        return try await Self.transcribeRecordingFile(kit: kit, url: url)
         #else
         throw TaktTranscriberError.localModelsUnavailable
         #endif
@@ -124,7 +123,16 @@ final class TaktWhisperKitTranscriber: TaktSpeechTranscribing, @unchecked Sendab
                 capture.stop()
                 samples.stopped = true
             }
-            let snapshot = samples.snapshot()
+            var snapshot = samples.snapshot()
+            var liveCursor = cursor
+            TaktLiveSampleWindow.trim(
+                samples: &snapshot,
+                cursor: &liveCursor,
+                keepOverlap: overlap,
+                maxSamples: Int(TaktAudioResampler.whisperSampleRate * TaktLiveSampleWindow.maxLiveSeconds)
+            )
+            samples.replace(snapshot)
+            cursor = liveCursor
             let available = snapshot.count - cursor
             guard available >= tickSamples else { continue }
 
@@ -238,6 +246,36 @@ final class TaktWhisperKitTranscriber: TaktSpeechTranscribing, @unchecked Sendab
         }
         return chunks
     }
+
+    /// Re-reads the CAF in bounded windows so an hour-plus meeting is never loaded whole.
+    private static func transcribeRecordingFile(
+        kit: WhisperKit,
+        url: URL
+    ) async throws -> [TaktTranscriptChunk] {
+        let total = TaktMeetingAudioLoader.duration(of: url)
+        guard total > 0 else { return [] }
+        let windowSeconds = TaktAudioChunkPlan.fileWindowSeconds
+        let hop = max(0.1, windowSeconds - TaktAudioChunkPlan.liveOverlapSeconds)
+        var chunks: [TaktTranscriptChunk] = []
+        var start: TimeInterval = 0
+        while start < total {
+            let window = TaktMeetingAudioLoader.mono16kSamples(
+                from: url,
+                start: start,
+                duration: windowSeconds
+            )
+            if window.isEmpty { break }
+            let heard = try await transcribe(kit: kit, samples: window)
+            if !heard.text.isEmpty {
+                chunks.append(
+                    TaktTranscriptChunk(text: heard.text, isFinal: true, language: heard.language)
+                )
+            }
+            if start + windowSeconds >= total { break }
+            start += hop
+        }
+        return chunks
+    }
     #endif
 }
 
@@ -261,6 +299,12 @@ private final class SampleBox: @unchecked Sendable {
         lock.lock()
         defer { lock.unlock() }
         return samples
+    }
+
+    func replace(_ next: [Float]) {
+        lock.lock()
+        samples = next
+        lock.unlock()
     }
 }
 
