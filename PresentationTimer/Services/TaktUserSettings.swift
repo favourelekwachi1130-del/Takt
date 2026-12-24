@@ -7,6 +7,8 @@ enum TaktUserSettings {
     static let backgroundNotificationsEnabledKey = "taktBackgroundNotificationsEnabled"
     static let rehearsalModeKey = "taktRehearsalMode"
     static let coachEnabledKey = "taktCoachEnabled"
+    /// `TaktSpeechEngineKind` raw value for meeting listen and vocal coach.
+    static let speechEngineKey = "taktSpeechEngine"
     static let startCountdownRitualKey = "taktStartCountdownRitual"
     static let displayNameKey = "taktDisplayName"
     static let profileSetupDoneKey = "taktProfileSetupDone"

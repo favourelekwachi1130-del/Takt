@@ -27,7 +27,7 @@ final class TaktMeetingAssistant: ObservableObject {
 
     init(
         store: TaktMeetingStore,
-        transcriber: any TaktSpeechTranscribing = TaktSpeechTranscriber(),
+        transcriber: any TaktSpeechTranscribing = TaktSpeechEngines.makeDefault(),
         interpreter: any TaktMeetingInterpreting = TaktRootedMeetingInterpreter(),
         microphoneGate: TaktMicrophoneGate? = nil,
         now: @escaping () -> Date = Date.init
@@ -239,6 +239,10 @@ final class TaktMeetingAssistant: ObservableObject {
             return "Speech recognition is unavailable right now."
         case .onDeviceRecognitionUnsupported:
             return "This device cannot transcribe on-device, so listening stayed off rather than upload the meeting."
+        case .localModelsUnavailable:
+            return "The local transcription model could not be loaded. Meeting audio stayed on this iPhone."
+        case .noOnDeviceEngineAvailable:
+            return "No on-device transcription engine is available, so listening stayed off rather than upload the meeting."
         case nil:
             if let listen = error as? TaktListenError, listen == .magSafeListenerUnavailable {
                 return "The MagSafe listener is not connected."

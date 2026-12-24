@@ -18,7 +18,7 @@
 	<key>NSMicrophoneUsageDescription</key>
 	<string>Takt listens during meetings and rehearsals you start. Meeting audio is kept on this iPhone until you delete the meeting, transcribed on-device, and never uploaded. The Takt MagSafe listener is used only when that accessory is the microphone.</string>
 	<key>NSSpeechRecognitionUsageDescription</key>
-	<string>Takt transcribes meetings and rehearsals on-device so it can interpret what was said and remember decisions for the next meeting.</string>
+	<string>Takt transcribes meetings and rehearsals on-device so it can interpret what was said and remember decisions for the next meeting. Local models may download weights on first use; meeting audio is never uploaded.</string>
 	<key>UIBackgroundModes</key>
 	<array>
 		<string>audio</string>

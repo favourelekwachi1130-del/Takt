@@ -308,7 +308,7 @@ private struct MiniTimerOverlay: View {
     let meetingAssistant = TaktMeetingAssistant(store: meetingStore)
     let engine = TimerEngine()
     let gate = TaktMicrophoneGate()
-    let coach = TaktRehearsalCoach(engine: engine, transcriber: TaktSpeechTranscriber(), announcer: TaktVoiceCoachAnnouncer())
+    let coach = TaktRehearsalCoach(engine: engine, transcriber: TaktSpeechEngines.makeDefault(), announcer: TaktVoiceCoachAnnouncer())
     ContentView(timerEngine: engine, meetingAssistant: meetingAssistant, rehearsalCoach: coach, microphoneGate: gate)
         .environmentObject(PresetStore())
         .environmentObject(engine)

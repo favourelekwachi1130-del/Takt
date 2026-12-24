@@ -198,6 +198,10 @@ final class TaktRehearsalCoach: ObservableObject {
             return "Speech recognition isn't available right now. Try again in a moment."
         case .onDeviceRecognitionUnsupported:
             return "This device can't transcribe on-device for the current locale, so the coach stayed silent rather than upload your rehearsal."
+        case .localModelsUnavailable:
+            return "The local transcription model could not be loaded, so the coach stayed silent rather than upload your rehearsal."
+        case .noOnDeviceEngineAvailable:
+            return "No on-device transcription engine is available, so the coach stayed silent rather than upload your rehearsal."
         case nil:
             return "The coach's ears stopped unexpectedly: \(error.localizedDescription)"
         }

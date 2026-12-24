@@ -30,6 +30,8 @@ cues per segment so you always know whether you are on pace — without watching
   Audio stays on the iPhone until you delete the meeting. The live transcript is saved
   as you speak, so an interrupted recording can be interpreted or discarded. Recaps can
   be corrected, and you can add people, projects, vocabulary, and standing decisions.
+  Listening uses FluidAudio or WhisperKit when their local models are available, then
+  Apple on-device speech. Speaker names stay blank until you type them.
 - **Vocal coach** — optional on the live talk. It listens on-device and nudges when time
   and coverage disagree. It will not start while a meeting is recording.
 - **Pitch draft** — from Talks or Plans, compose a timed plan with hooks and talking points.
@@ -66,6 +68,8 @@ talking points, or from the speaker note and title when a plan has no talking po
 recorded. Transcription and the audio file stay on-device. Interpretation quotes captured
 lines and retrieved cards. You can correct or drop notes, label speaker turns, and delete
 a meeting. The MagSafe path stays fail-closed. See [`docs/MagSafeListener.md`](docs/MagSafeListener.md).
+Settings can pick the listening engine. First use may download model weights; meeting
+audio is never uploaded. Open-source notices are in [`docs/ThirdPartyNotices.md`](docs/ThirdPartyNotices.md).
 
 ## Build & test
 

@@ -21,7 +21,7 @@ struct PresentationTimerApp: App {
         _meetingAssistant = StateObject(wrappedValue: TaktMeetingAssistant(store: store, microphoneGate: gate))
         let coach = TaktRehearsalCoach(
             engine: engine,
-            transcriber: TaktSpeechTranscriber(),
+            transcriber: TaktSpeechEngines.makeDefault(),
             announcer: TaktVoiceCoachAnnouncer()
         )
         coach.onStopped = { [weak gate] in

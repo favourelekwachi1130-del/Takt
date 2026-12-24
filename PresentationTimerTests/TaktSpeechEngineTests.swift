@@ -1,0 +1,253 @@
+import XCTest
+@testable import PresentationTimer
+
+/// Engine selection and fallback, without loading Core ML models or opening the mic.
+final class TaktSpeechEngineTests: XCTestCase {
+
+    private let allLinked = TaktSpeechEngineAvailability(
+        fluidAudioLinked: true,
+        whisperKitLinked: true,
+        appleOnDeviceAvailable: true
+    )
+
+    func testAutomaticPrefersFluidAudioThenWhisperKitThenApple() {
+        XCTAssertEqual(
+            TaktSpeechEngineSelector.candidateOrder(for: .automatic),
+            [.fluidAudio, .whisperKit, .appleOnDevice]
+        )
+        XCTAssertEqual(
+            TaktSpeechEngineSelector.preferredLinkedEngine(preference: .automatic, availability: allLinked),
+            .fluidAudio
+        )
+    }
+
+    func testExplicitWhisperKitFallsBackToFluidAudioThenApple() {
+        XCTAssertEqual(
+            TaktSpeechEngineSelector.candidateOrder(for: .whisperKit),
+            [.whisperKit, .fluidAudio, .appleOnDevice]
+        )
+    }
+
+    func testApplePreferenceDoesNotPromoteLocalModels() {
+        XCTAssertEqual(
+            TaktSpeechEngineSelector.candidateOrder(for: .appleOnDevice),
+            [.appleOnDevice]
+        )
+        XCTAssertEqual(
+            TaktSpeechEngineSelector.linkedCandidates(preference: .appleOnDevice, availability: allLinked),
+            [.appleOnDevice]
+        )
+    }
+
+    func testUnlinkedLocalEnginesAreSkipped() {
+        let availability = TaktSpeechEngineAvailability(
+            fluidAudioLinked: false,
+            whisperKitLinked: true,
+            appleOnDeviceAvailable: true
+        )
+        XCTAssertEqual(
+            TaktSpeechEngineSelector.linkedCandidates(preference: .automatic, availability: availability),
+            [.whisperKit, .appleOnDevice]
+        )
+        XCTAssertEqual(
+            TaktSpeechEngineSelector.preferredLinkedEngine(preference: .fluidAudio, availability: availability),
+            .whisperKit
+        )
+    }
+
+    func testFallbackAfterFailedFluidAudioDownload() {
+        XCTAssertEqual(
+            TaktSpeechEngineSelector.fallbacks(after: .fluidAudio, preference: .automatic, availability: allLinked),
+            [.whisperKit, .appleOnDevice]
+        )
+    }
+
+    func testFailClosedWhenNoLocalPathWorks() {
+        let availability = TaktSpeechEngineAvailability(
+            fluidAudioLinked: false,
+            whisperKitLinked: false,
+            appleOnDeviceAvailable: false
+        )
+        XCTAssertNil(
+            TaktSpeechEngineSelector.preferredLinkedEngine(preference: .automatic, availability: availability)
+        )
+        XCTAssertTrue(
+            TaktSpeechEngineSelector.linkedCandidates(preference: .automatic, availability: availability).isEmpty
+        )
+    }
+
+    func testRoutedTranscriberUsesFirstEngineWhoseModelsPrepare() async throws {
+        let fluid = FakePreparingEngine(name: "fluid", prepareError: nil, chunks: [
+            TaktTranscriptChunk(text: "from fluid", isFinal: true)
+        ])
+        let whisper = FakePreparingEngine(name: "whisper", prepareError: nil, chunks: [
+            TaktTranscriptChunk(text: "from whisper", isFinal: true)
+        ])
+        let apple = FakeEngine(chunks: [TaktTranscriptChunk(text: "from apple", isFinal: true)])
+        let availability = allLinked
+        let routed = TaktRoutedSpeechTranscriber(
+            preferenceProvider: { .automatic },
+            availabilityProvider: { availability },
+            fluidAudio: fluid,
+            whisperKit: whisper,
+            apple: apple
+        )
+
+        let engine = try await routed.resolveEngine()
+        XCTAssertTrue(engine is FakePreparingEngine)
+        XCTAssertEqual((engine as? FakePreparingEngine)?.name, "fluid")
+        XCTAssertEqual(fluid.prepareCount, 1)
+        XCTAssertEqual(whisper.prepareCount, 0)
+    }
+
+    func testRoutedTranscriberFallsBackWhenLocalModelsFail() async throws {
+        let fluid = FakePreparingEngine(
+            name: "fluid",
+            prepareError: TaktTranscriberError.localModelsUnavailable,
+            chunks: []
+        )
+        let whisper = FakePreparingEngine(
+            name: "whisper",
+            prepareError: TaktTranscriberError.localModelsUnavailable,
+            chunks: []
+        )
+        let apple = FakeEngine(chunks: [TaktTranscriptChunk(text: "from apple", isFinal: true)])
+        let availability = allLinked
+        let routed = TaktRoutedSpeechTranscriber(
+            preferenceProvider: { .automatic },
+            availabilityProvider: { availability },
+            fluidAudio: fluid,
+            whisperKit: whisper,
+            apple: apple
+        )
+
+        let engine = try await routed.resolveEngine()
+        XCTAssertTrue(engine is FakeEngine)
+        XCTAssertEqual(fluid.prepareCount, 1)
+        XCTAssertEqual(whisper.prepareCount, 1)
+    }
+
+    func testRoutedTranscriberFailsClosedWhenAppleAlsoUnavailable() async {
+        let fluid = FakePreparingEngine(
+            name: "fluid",
+            prepareError: TaktTranscriberError.localModelsUnavailable,
+            chunks: []
+        )
+        let whisper = FakePreparingEngine(
+            name: "whisper",
+            prepareError: TaktTranscriberError.localModelsUnavailable,
+            chunks: []
+        )
+        let apple = FakeEngine(chunks: [])
+        let routed = TaktRoutedSpeechTranscriber(
+            preferenceProvider: { .automatic },
+            availabilityProvider: {
+                TaktSpeechEngineAvailability(
+                    fluidAudioLinked: true,
+                    whisperKitLinked: true,
+                    appleOnDeviceAvailable: false
+                )
+            },
+            fluidAudio: fluid,
+            whisperKit: whisper,
+            apple: apple
+        )
+
+        do {
+            _ = try await routed.resolveEngine()
+            XCTFail("Expected fail-closed error")
+        } catch let error as TaktTranscriberError {
+            XCTAssertEqual(error, .localModelsUnavailable)
+        } catch {
+            XCTFail("Unexpected error \(error)")
+        }
+    }
+
+    func testResolveEngineFailsClosedWhenNothingIsLinked() async {
+        let routed = TaktRoutedSpeechTranscriber(
+            preferenceProvider: { .automatic },
+            availabilityProvider: {
+                TaktSpeechEngineAvailability(
+                    fluidAudioLinked: false,
+                    whisperKitLinked: false,
+                    appleOnDeviceAvailable: false
+                )
+            },
+            fluidAudio: FakePreparingEngine(name: "fluid", prepareError: nil, chunks: []),
+            whisperKit: FakePreparingEngine(name: "whisper", prepareError: nil, chunks: []),
+            apple: FakeEngine(chunks: [])
+        )
+
+        do {
+            _ = try await routed.resolveEngine()
+            XCTFail("Expected fail-closed error")
+        } catch let error as TaktTranscriberError {
+            XCTAssertEqual(error, .noOnDeviceEngineAvailable)
+        } catch {
+            XCTFail("Unexpected error \(error)")
+        }
+    }
+
+    func testSpeakerTurnsStayPauseBasedAndDoNotInventNames() {
+        let start = Date(timeIntervalSince1970: 1_700_000_000)
+        let lines = [
+            TaktTranscriptLine(spokenAt: start, text: "Hello", isFinal: true),
+            TaktTranscriptLine(spokenAt: start.addingTimeInterval(8), text: "Someone else", isFinal: true)
+        ]
+        let grouped = TaktTranscriptTurns.assign(lines)
+        XCTAssertEqual(grouped.map(\.turnIndex), [0, 1])
+        XCTAssertTrue(grouped.allSatisfy { $0.speakerLabel == nil })
+    }
+}
+
+private final class FakePreparingEngine: TaktSpeechModelPreparing, @unchecked Sendable {
+    let name: String
+    let prepareError: Error?
+    let chunks: [TaktTranscriptChunk]
+    private(set) var prepareCount = 0
+
+    init(name: String, prepareError: Error?, chunks: [TaktTranscriptChunk]) {
+        self.name = name
+        self.prepareError = prepareError
+        self.chunks = chunks
+    }
+
+    func prepareModels() async throws {
+        prepareCount += 1
+        if let prepareError {
+            throw prepareError
+        }
+    }
+
+    func transcriptStream(
+        preferMagSafeListener: Bool,
+        recordingURL: URL?
+    ) -> AsyncThrowingStream<TaktTranscriptChunk, Error> {
+        AsyncThrowingStream { continuation in
+            for chunk in chunks {
+                continuation.yield(chunk)
+            }
+            continuation.finish()
+        }
+    }
+}
+
+private final class FakeEngine: TaktSpeechTranscribing, @unchecked Sendable {
+    let chunks: [TaktTranscriptChunk]
+
+    init(chunks: [TaktTranscriptChunk]) {
+        self.chunks = chunks
+    }
+
+    func transcriptStream(
+        preferMagSafeListener: Bool,
+        recordingURL: URL?
+    ) -> AsyncThrowingStream<TaktTranscriptChunk, Error> {
+        AsyncThrowingStream { continuation in
+            for chunk in chunks {
+                continuation.yield(chunk)
+            }
+            continuation.finish()
+        }
+    }
+}

@@ -29,7 +29,7 @@ the territory. When they disagree, fix one of them.
 │ Infrastructure                                                   │
 │  App Group defaults (TaktAppGroup)  CloudKit  ActivityKit        │
 │  AVAudioSession  UserNotifications  WidgetKit (extension target) │
-│  Speech (on-device SFSpeechRecognizer)  AVSpeechSynthesizer      │
+│  FluidAudio / WhisperKit / SFSpeechRecognizer  AVSpeechSynthesizer │
 └──────────────────────────────────────────────────────────────────┘
 Dependencies point DOWN only. Domain never imports SwiftUI or talks to the system.
 ```
@@ -50,11 +50,12 @@ Dependencies point DOWN only. Domain never imports SwiftUI or talks to the syste
    debounce window never loses data.
 5. **Deterministic domain.** The engine takes a `nowProvider` clock; the pacing engine is
    pure. Everything in the domain layer is testable without sleeping or a simulator.
-6. **Rehearsal audio never leaves the device.** The coach's transcriber sets
-   `requiresOnDeviceRecognition = true` whenever the hardware supports it and *fails
-   loudly* (`onDeviceRecognitionUnsupported`) when it doesn't — server fallback is an
-   explicit constructor opt-out, never a silent default. An unreleased pitch is
-   confidential; a coach that uploads it is a liability, not a feature.
+6. **Rehearsal audio never leaves the device.** Local FluidAudio and WhisperKit
+   models run on-device. Apple's fallback sets `requiresOnDeviceRecognition = true`
+   whenever the hardware supports it and *fails loudly* (`onDeviceRecognitionUnsupported`)
+   when it doesn't — server fallback is an explicit constructor opt-out, never a silent
+   default. First use may download model weights; the pitch audio itself is not uploaded.
+   An unreleased pitch is confidential; a coach that uploads it is a liability, not a feature.
 7. **One recorded timing sample.** `TimerEngine.recordTiming` / `tick` freezes a
    `TaktTimingRecord` (sampled-at, remaining, end dates, display seconds, actuals).
    The live clock, mini bar, widgets, Live Activity, notifications, coach, and recap
@@ -67,7 +68,8 @@ Dependencies point DOWN only. Domain never imports SwiftUI or talks to the syste
    is deleted. Lines are written to the store as they finish so a crash can be recovered.
    The MagSafe source runs only when the Takt listener is the current audio input; a
    missing accessory fails closed. Interpretation may quote captured lines and retrieved
-   knowledge cards; it does not invent decisions or speaker names. The meeting listener
+   knowledge cards; it does not invent decisions or speaker names. Diarization is not
+   used; speaker labels stay empty until the user types them. The meeting listener
    and the stage coach cannot hold the microphone at the same time.
 
 ## The pitch agent seam (neural engine ready)
@@ -115,10 +117,10 @@ The vocal interface is four objects with one job each. Mixing them is how this b
 slop: a view that transcribes, a policy that embeds, a synthesizer that tracks time.
 
 ```
-SFSpeechRecognizer (on-device)          AVSpeechSynthesizer
+FluidAudio / WhisperKit / Apple         AVSpeechSynthesizer
         │                                        ▲
         ▼                                        │
-TaktSpeechTranscriber ──ingest──► TaktCoverageTracker
+TaktRoutedSpeechTranscriber ──ingest──► TaktCoverageTracker
         │                                  │
         │ upsert transcript slot           │ coverage fraction
         ▼                                  ▼
@@ -131,8 +133,8 @@ TaktSpeechTranscriber ──ingest──► TaktCoverageTracker
                     (no embed, no retrieve, no speech)
 ```
 
-- **Ears** (`TaktSpeechTranscriber`): streaming on-device STT. Fails closed if the
-  device cannot recognize on-device.
+- **Ears** (`TaktRoutedSpeechTranscriber`): streaming on-device STT. Tries the
+  selected local model, then Apple on-device speech. Fails closed if no local path works.
 - **Coverage** (`TaktCoverageTracker`): cheap keyword/inflection match, monotone. Runs on
   every transcript chunk. Not RAG. A point is covered only when enough of its own
   words were heard.
@@ -154,7 +156,7 @@ consent + visible Recording state
 TaktMagSafeListener (fail closed)  or  iPhone microphone
         │
         ▼
-TaktSpeechTranscriber (on-device, restarts after each utterance)
+TaktRoutedSpeechTranscriber (on-device local models, Apple fallback)
         │
         ▼
 TaktMeetingRecord.lines  ──►  TaktRootedMeetingInterpreter

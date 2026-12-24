@@ -588,7 +588,7 @@ struct RunSessionView: View {
         onRecordCompletion: {}
     )
     .environmentObject(engine)
-    .environmentObject(TaktRehearsalCoach(engine: engine, transcriber: TaktSpeechTranscriber(), announcer: TaktVoiceCoachAnnouncer()))
+    .environmentObject(TaktRehearsalCoach(engine: engine, transcriber: TaktSpeechEngines.makeDefault(), announcer: TaktVoiceCoachAnnouncer()))
     .environmentObject(TaktMicrophoneGate())
     .environmentObject(TaktMeetingAssistant(store: TaktMeetingStore()))
 }

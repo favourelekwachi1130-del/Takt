@@ -29,6 +29,8 @@ enum TaktTranscriberError: Error, Equatable {
     case microphoneDenied
     case recognizerUnavailable
     case onDeviceRecognitionUnsupported
+    case localModelsUnavailable
+    case noOnDeviceEngineAvailable
 }
 
 /// On-device `SFSpeechRecognizer` streaming. Privacy is the product: meeting and rehearsal

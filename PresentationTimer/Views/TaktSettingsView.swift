@@ -11,6 +11,7 @@ struct TaktSettingsView: View {
     @AppStorage(TaktUserSettings.rehearsalModeKey) private var rehearsalMode = false
     @AppStorage(TaktUserSettings.coachEnabledKey) private var coachEnabled = false
     @AppStorage(TaktUserSettings.startCountdownRitualKey) private var countdownBeforeStart = true
+    @AppStorage(TaktUserSettings.speechEngineKey) private var speechEngineRaw = TaktSpeechEngineKind.automatic.rawValue
 
     @AppStorage(TaktUserSettings.hapticIntensityKey) private var hapticRaw = TaktUserSettings.HapticIntensity.medium.rawValue
     @AppStorage(TaktUserSettings.cueSoundsEnabledKey) private var cueSounds = false
@@ -66,6 +67,13 @@ struct TaktSettingsView: View {
         )
     }
 
+    private var speechEngineBinding: Binding<TaktSpeechEngineKind> {
+        Binding(
+            get: { TaktSpeechEngineKind(rawValue: speechEngineRaw) ?? .automatic },
+            set: { speechEngineRaw = $0.rawValue }
+        )
+    }
+
     private var accentPaletteBinding: Binding<TaktAccentPalette> {
         Binding(
             get: { TaktAccentPalette(rawValue: accentPaletteRaw) ?? .tangerine },
@@ -114,6 +122,18 @@ struct TaktSettingsView: View {
         return "Takt \(version) (\(build))"
     }
 
+    private var speechEngineStatusLabel: String {
+        let availability = TaktSpeechEngineAvailability.current()
+        let preference = TaktSpeechEngineKind(rawValue: speechEngineRaw) ?? .automatic
+        if let engine = TaktSpeechEngineSelector.preferredLinkedEngine(
+            preference: preference,
+            availability: availability
+        ) {
+            return engine.displayName
+        }
+        return "Unavailable"
+    }
+
     var body: some View {
         NavigationStack {
             Form {
@@ -128,6 +148,30 @@ struct TaktSettingsView: View {
                     Text("Timer session")
                 } footer: {
                     Text("Countdown: 3-2-1 before the segment timer runs. Rehearsal: after a talk, the recap can show planned vs actual time per segment. Vocal coach listens on-device and nudges when time and coverage disagree.")
+                }
+
+                Section {
+                    Picker("Listening engine", selection: speechEngineBinding) {
+                        ForEach(TaktSpeechEngineKind.allCases) { engine in
+                            Text(engine.displayName).tag(engine)
+                        }
+                    }
+                    .tint(TaktTheme.accent)
+                    LabeledContent("On this iPhone", value: speechEngineStatusLabel)
+                } header: {
+                    Text("Listening")
+                } footer: {
+                    Text(speechEngineBinding.wrappedValue.settingsFooter)
+                }
+
+                Section {
+                    Text("WhisperKit is MIT-licensed. FluidAudio is Apache-2.0. Parakeet Ultra weights are CC-BY-4.0 (NVIDIA / moondream / FluidInference). OpenAI Whisper weights are MIT. Meeting audio is never uploaded; only model weights may download on first use.")
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                } header: {
+                    Text("Open-source licenses")
+                } footer: {
+                    Text("Speaker names stay blank until you type them. Takt does not identify people from voice.")
                 }
 
                 Section {
