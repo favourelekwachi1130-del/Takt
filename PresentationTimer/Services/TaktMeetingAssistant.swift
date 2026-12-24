@@ -1,24 +1,51 @@
 import AVFoundation
 import Foundation
 
+/// Honest progress while Stop and Interpret finishes the recording.
+enum TaktMeetingStopPhase: Equatable, Sendable {
+    case idle
+    case finishingTranscript
+    case sensingSpeakers
+    case interpreting
+
+    var progressCopy: String? {
+        switch self {
+        case .idle:
+            return nil
+        case .finishingTranscript:
+            return "Finishing the transcript…"
+        case .sensingSpeakers:
+            return "Finishing the transcript…"
+        case .interpreting:
+            return "Interpreting what was said…"
+        }
+    }
+}
+
 /// Living meeting assistant: listen, keep the transcript and audio, interpret from what
 /// was said plus what this user has already learned, then remember the new decisions.
 @MainActor
 final class TaktMeetingAssistant: ObservableObject {
     @Published private(set) var isListening = false
+    @Published private(set) var isFinishing = false
+    @Published private(set) var stopPhase: TaktMeetingStopPhase = .idle
     @Published private(set) var liveLines: [TaktTranscriptLine] = []
     @Published private(set) var partialText = ""
     @Published private(set) var partialLanguage: String?
     @Published private(set) var elapsed: TimeInterval = 0
     @Published private(set) var lastError: String?
+    @Published private(set) var lastStopWarning: String?
     @Published private(set) var activeMeeting: TaktMeetingRecord?
+    @Published private(set) var lastFinishedMeeting: TaktMeetingRecord?
     @Published private(set) var hardware = TaktMagSafeListener.status()
     @Published private(set) var listenerCheckMessage: String?
     @Published private(set) var speakerSense: TaktSpeakerSense = .pause
+    @Published private(set) var interpreterCapability: TaktMeetingInterpreterCapability = .localChildModelNotInstalled
 
     private let store: TaktMeetingStore
     private let transcriber: any TaktSpeechTranscribing
     private let interpreter: any TaktMeetingInterpreting
+    private let interpreterSlot: TaktMeetingInterpreterSlot?
     private let microphoneGate: TaktMicrophoneGate
     private let diarizer: any TaktMeetingDiarizing
     private let now: () -> Date
@@ -34,17 +61,26 @@ final class TaktMeetingAssistant: ObservableObject {
     init(
         store: TaktMeetingStore,
         transcriber: any TaktSpeechTranscribing = TaktSpeechEngines.makeDefault(),
-        interpreter: any TaktMeetingInterpreting = TaktRootedMeetingInterpreter(),
+        interpreter: (any TaktMeetingInterpreting)? = nil,
+        interpreterSlot: TaktMeetingInterpreterSlot? = nil,
         microphoneGate: TaktMicrophoneGate? = nil,
         diarizer: any TaktMeetingDiarizing = TaktOnDeviceMeetingDiarizer(),
         now: @escaping () -> Date = Date.init
     ) {
         self.store = store
         self.transcriber = transcriber
-        self.interpreter = interpreter
+        if let interpreter {
+            self.interpreter = interpreter
+            self.interpreterSlot = interpreterSlot
+        } else {
+            let slot = interpreterSlot ?? TaktMeetingInterpreterSlot()
+            self.interpreterSlot = slot
+            self.interpreter = slot.rooted
+        }
         self.microphoneGate = microphoneGate ?? TaktMicrophoneGate()
         self.diarizer = diarizer
         self.now = now
+        self.interpreterCapability = self.interpreterSlot?.capability ?? .rootedFallback
     }
 
     func refreshHardware() {
@@ -65,7 +101,7 @@ final class TaktMeetingAssistant: ObservableObject {
             lastError = "Listening starts only after everyone in the room has been told and you confirm consent."
             return
         }
-        guard !isListening else { return }
+        guard !isListening, !isFinishing else { return }
         guard microphoneGate.acquire(.meeting) else {
             lastError = "The vocal coach is using the microphone. End the talk before listening to a meeting."
             return
@@ -102,6 +138,8 @@ final class TaktMeetingAssistant: ObservableObject {
         partialLanguage = nil
         elapsed = 0
         lastError = nil
+        lastStopWarning = nil
+        lastFinishedMeeting = nil
         speakerSense = .pause
         liveSegments = []
         isListening = true
@@ -143,6 +181,13 @@ final class TaktMeetingAssistant: ObservableObject {
     /// Stops capture, interprets the recording, and stores what was learned.
     @discardableResult
     func stopAndInterpret() async -> TaktMeetingRecord? {
+        if isFinishing { return lastFinishedMeeting }
+        guard isListening else { return lastFinishedMeeting }
+
+        isFinishing = true
+        stopPhase = .finishingTranscript
+        lastStopWarning = nil
+
         let finishing = listenTask
         transcriber.requestStop()
         clockTask?.cancel()
@@ -164,6 +209,7 @@ final class TaktMeetingAssistant: ObservableObject {
 
         guard var meeting = activeMeeting else {
             TaktMeetingSampleStore.shared.stop()
+            finishStopProgress()
             return nil
         }
         if !partialText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
@@ -179,39 +225,74 @@ final class TaktMeetingAssistant: ObservableObject {
             partialLanguage = nil
         }
         meeting.endedAt = now()
-        let previousLines = liveLines
-        liveLines = await transcriptCoveringWholeRecording(meeting: meeting, liveLines: liveLines)
         meeting.lines = liveLines
-        let sensed = await sensedTurns(for: meeting, liveLines: liveLines)
-        meeting.lines = TaktMeetingChat.restoreSpeakerLabels(from: previousLines, onto: sensed.lines)
-        meeting.speakerSense = sensed.sense
-        liveLines = meeting.lines
-        speakerSense = sensed.sense
-        let interpretation = interpreter.interpret(meeting: meeting, knowledge: store.knowledge)
-        meeting.interpretation = interpretation
         store.upsert(meeting)
-        store.learn(from: meeting, interpretation: interpretation)
+
+        let recovered = await recoverTranscriptAndTurns(meeting: meeting, liveLines: liveLines)
+        meeting = recovered.meeting
+        liveLines = meeting.lines
+        speakerSense = meeting.speakerSense ?? .pause
+        store.upsert(meeting)
+
+        stopPhase = .interpreting
+        let interpreted = await interpretAndLearn(meeting)
+        meeting = interpreted
         activeMeeting = meeting
+        lastFinishedMeeting = meeting
         startedAt = nil
         liveSegments = []
         TaktMeetingSampleStore.shared.stop()
+        finishStopProgress()
         return meeting
     }
 
     @discardableResult
     func interpretRecovered(_ meeting: TaktMeetingRecord) async -> TaktMeetingRecord {
+        if isFinishing {
+            return lastFinishedMeeting ?? store.meetings.first(where: { $0.id == meeting.id }) ?? meeting
+        }
+        isFinishing = true
+        stopPhase = .finishingTranscript
+        lastStopWarning = nil
         var recovered = meeting
         recovered.endedAt = recovered.endedAt ?? now()
-        let previousLines = recovered.lines
-        recovered.lines = await transcriptCoveringWholeRecording(meeting: recovered, liveLines: recovered.lines)
-        let sensed = await sensedTurns(for: recovered, liveLines: recovered.lines)
-        recovered.lines = TaktMeetingChat.restoreSpeakerLabels(from: previousLines, onto: sensed.lines)
-        recovered.speakerSense = sensed.sense
-        let interpretation = interpreter.interpret(meeting: recovered, knowledge: store.knowledge)
-        recovered.interpretation = interpretation
+        activeMeeting = recovered
+        liveLines = recovered.lines
+        elapsed = max(0, (recovered.endedAt ?? now()).timeIntervalSince(recovered.startedAt))
+        speakerSense = recovered.speakerSense ?? .pause
         store.upsert(recovered)
-        store.learn(from: recovered, interpretation: interpretation)
+        let restored = await recoverTranscriptAndTurns(meeting: recovered, liveLines: recovered.lines)
+        recovered = restored.meeting
+        store.upsert(recovered)
+        stopPhase = .interpreting
+        recovered = await interpretAndLearn(recovered)
+        lastFinishedMeeting = recovered
+        finishStopProgress()
         return recovered
+    }
+
+    /// Re-runs interpretation from the stored verbatim transcript. Does not invent notes.
+    @discardableResult
+    func retryInterpretation(_ meeting: TaktMeetingRecord) async -> TaktMeetingRecord {
+        if isFinishing {
+            return lastFinishedMeeting ?? store.meetings.first(where: { $0.id == meeting.id }) ?? meeting
+        }
+        isFinishing = true
+        stopPhase = .finishingTranscript
+        lastError = nil
+        lastStopWarning = nil
+        var current = store.meetings.first(where: { $0.id == meeting.id }) ?? meeting
+        current.endedAt = current.endedAt ?? now()
+        if current.audioFileName != nil {
+            let restored = await recoverTranscriptAndTurns(meeting: current, liveLines: current.lines)
+            current = restored.meeting
+            store.upsert(current)
+        }
+        stopPhase = .interpreting
+        current = await interpretAndLearn(current)
+        lastFinishedMeeting = current
+        finishStopProgress()
+        return current
     }
 
     func discardRecovered(_ meeting: TaktMeetingRecord) {
@@ -260,6 +341,66 @@ final class TaktMeetingAssistant: ObservableObject {
         }
     }
 
+    private func recoverTranscriptAndTurns(
+        meeting: TaktMeetingRecord,
+        liveLines: [TaktTranscriptLine]
+    ) async -> (meeting: TaktMeetingRecord, warning: String?) {
+        var recovered = meeting
+        let previousLines = liveLines
+        stopPhase = .finishingTranscript
+        let covered = await transcriptCoveringWholeRecording(meeting: recovered, liveLines: liveLines)
+        recovered.lines = covered
+        if covered.isEmpty, recovered.audioFileName != nil {
+            lastStopWarning = "The recording was saved, but the transcript could not be finished. Interpret again to retry."
+        } else if covered.map(\.text) == liveLines.map(\.text),
+                  let name = recovered.audioFileName,
+                  FileManager.default.fileExists(atPath: store.audioFileURL(named: name).path),
+                  liveLines.isEmpty {
+            lastStopWarning = "The recording was saved, but no speech was recovered yet. Interpret again to retry."
+        }
+        stopPhase = .sensingSpeakers
+        let sensed = await sensedTurns(for: recovered, liveLines: recovered.lines)
+        recovered.lines = TaktMeetingChat.restoreSpeakerLabels(from: previousLines, onto: sensed.lines)
+        recovered.speakerSense = sensed.sense
+        return (recovered, lastStopWarning)
+    }
+
+    private func interpretAndLearn(_ meeting: TaktMeetingRecord) async -> TaktMeetingRecord {
+        var interpreted = meeting
+        let result = await runInterpretation(meeting: interpreted)
+        interpreted.interpretation = result.interpretation
+        if interpreted.lines.filter(\.isFinal).isEmpty {
+            lastStopWarning = lastStopWarning ?? "Nothing was captured, so there is nothing to interpret."
+        } else if result.interpretation.summary.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            lastStopWarning = "Interpretation is incomplete. Interpret again from the stored transcript."
+            interpreted.interpretation = interpreter.interpret(meeting: interpreted, knowledge: store.knowledge)
+        }
+        store.upsert(interpreted)
+        if let interpretation = interpreted.interpretation {
+            store.learn(
+                from: interpreted,
+                interpretation: interpretation,
+                proposed: result.proposedKnowledge
+            )
+        }
+        return interpreted
+    }
+
+    private func runInterpretation(
+        meeting: TaktMeetingRecord
+    ) async -> (interpretation: TaktMeetingInterpretation, proposedKnowledge: [TaktKnowledgeCard]) {
+        if let interpreterSlot {
+            interpreterCapability = interpreterSlot.capability
+            return await interpreterSlot.interpret(meeting: meeting, knowledge: store.knowledge)
+        }
+        return (interpreter.interpret(meeting: meeting, knowledge: store.knowledge), [])
+    }
+
+    private func finishStopProgress() {
+        isFinishing = false
+        stopPhase = .idle
+    }
+
     /// Re-reads the on-device CAF when the live transcript looks shorter than the
     /// recording. A trailing window is never stored as the whole meeting.
     private func transcriptCoveringWholeRecording(
@@ -274,6 +415,7 @@ final class TaktMeetingAssistant: ObservableObject {
         do {
             recordingChunks = try await transcriber.transcribeRecordingLines(at: url)
         } catch {
+            lastStopWarning = "The recording was saved, but the full transcript could not be re-read. Interpret again to retry."
             return liveLines
         }
         let recordingText = recordingChunks.map(\.text).joined(separator: " ")

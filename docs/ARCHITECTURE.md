@@ -23,6 +23,7 @@ the territory. When they disagree, fix one of them.
 │  TaktCoverageTracker  TaktCoachPolicy  TaktCoachPhrases          │
 │  TaktRAGStore  TaktRAGEmbedder  TaktTextTokens                   │
 │  TaktRootedMeetingInterpreter  TaktKnowledgeLearner              │
+│  TaktMeetingInterpreterSlot  TaktMeetingToolDispatcher           │
 │  TaktMeetingTools  TaktMeetingChat  TaktTranscriptLanguage       │
 │  Models/Preset  Services/TaktPresetURL  TaktPresetMermaid        │
 │  — fully unit-testable without a simulator                       │
@@ -76,7 +77,9 @@ Dependencies point DOWN only. Domain never imports SwiftUI or talks to the syste
    model loads; otherwise turns follow pauses. Labels stay anonymous (`Speaker 1`,
    `Speaker 2`) until the user types a name, and that name applies to the speaker
    across the meeting. Interjections stay their own short turns. The meeting listener
-   and the stage coach cannot hold the microphone at the same time.
+   and the stage coach cannot hold the microphone at the same time. Stop and Interpret
+   persists the meeting before the recap opens. The rooted interpreter is the default.
+   A later local child model may use the same tools; ungrounded notes are rejected.
 
 ## The pitch agent seam (neural engine ready)
 

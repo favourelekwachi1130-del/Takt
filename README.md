@@ -34,7 +34,11 @@ cues per segment so you always know whether you are on pace — without watching
   The meeting transcript is verbatim in the language that was spoken. Live and recap
   transcripts read like Messages: one thread, anonymous labels such as Speaker 1 and
   Speaker 2, and a name you type applies to that speaker for the whole meeting.
-  Interjections stay in the transcript.
+  Interjections stay in the transcript. Stop and Interpret finishes the
+  recording, shows progress while the transcript and interpretation complete,
+  then opens a recap: interpretation, Messages transcript, then cited notes.
+  If interpretation is missing, Interpret Again re-runs it from the stored
+  verbatim transcript.
 - **Vocal coach** — optional on the live talk. It listens on-device and nudges when time
   and coverage disagree. It will not start while a meeting is recording.
 - **Pitch draft** — from Talks or Plans, compose a timed plan with hooks and talking points.
@@ -78,6 +82,19 @@ correct or drop notes, name a speaker, and delete a meeting. The MagSafe path st
 fail-closed. See [`docs/MagSafeListener.md`](docs/MagSafeListener.md).
 Settings can pick the listening engine. First use may download model weights; meeting
 audio is never uploaded. Open-source notices are in [`docs/ThirdPartyNotices.md`](docs/ThirdPartyNotices.md).
+
+**Local child-model slot (not installed):** `TaktMeetingInterpreterSlot` keeps the
+deterministic rooted interpreter as the default and fallback. A later on-device child
+model can plug in through `TaktLocalChildMeetingInterpreting`. It receives the meeting
+record, prior knowledge cards, and `TaktMeetingTools`, and it can list and invoke those
+tools by name through `TaktMeetingToolDispatcher` (verbatim lines, turns, speakers,
+search, surrounding context, languages, quotes, prior knowledge). Model notes are kept
+only when every decision, action, and question cites a captured line and speaker label;
+otherwise the rooted interpreter runs. After a successful interpretation, knowledge
+cards are written only from grounded notes. A future model may propose extra cards;
+they are accepted only when the note is in the transcript or matches a card already
+stored on this iPhone. No child model ships in this build. Meeting audio never leaves
+the iPhone.
 
 ## Build & test
 

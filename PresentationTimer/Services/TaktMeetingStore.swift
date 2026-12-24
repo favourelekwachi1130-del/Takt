@@ -64,10 +64,15 @@ final class TaktMeetingStore: ObservableObject {
         saveMeetings()
     }
 
-    func learn(from meeting: TaktMeetingRecord, interpretation: TaktMeetingInterpretation) {
+    func learn(
+        from meeting: TaktMeetingRecord,
+        interpretation: TaktMeetingInterpretation,
+        proposed: [TaktKnowledgeCard] = []
+    ) {
         knowledge.removeAll { $0.meetingID == meeting.id && !$0.userEntered }
-        let learned = TaktKnowledgeLearner.cards(from: meeting, interpretation: interpretation)
-        knowledge = TaktKnowledgeLearner.merge(existing: knowledge, learned: learned)
+        let learned = TaktKnowledgeLearner.groundedCards(from: meeting, interpretation: interpretation)
+        let accepted = TaktKnowledgeLearner.acceptedProposals(proposed, meeting: meeting, existing: knowledge)
+        knowledge = TaktKnowledgeLearner.merge(existing: knowledge, learned: learned + accepted)
         saveKnowledge()
     }
 

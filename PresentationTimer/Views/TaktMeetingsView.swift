@@ -69,7 +69,7 @@ struct TaktMeetingsView: View {
     @ViewBuilder
     private var recoverySection: some View {
         let unfinished = store.unfinishedMeetings.filter { $0.id != assistant.activeMeeting?.id || !assistant.isListening }
-        if !assistant.isListening, !unfinished.isEmpty {
+        if !assistant.isListening, !assistant.isFinishing, !unfinished.isEmpty {
             Section("Unfinished recording") {
                 ForEach(unfinished) { meeting in
                     VStack(alignment: .leading, spacing: 8) {
@@ -78,15 +78,20 @@ struct TaktMeetingsView: View {
                         Text("\(meeting.lines.count) lines were saved before the app stopped.")
                             .font(.caption)
                             .foregroundStyle(.secondary)
+                        if assistant.isFinishing, let copy = assistant.stopPhase.progressCopy {
+                            finishingProgress(copy)
+                        }
                         HStack {
                             Button("Interpret") {
                                 Task {
                                     selected = await assistant.interpretRecovered(meeting)
                                 }
                             }
+                            .disabled(assistant.isFinishing)
                             Button("Discard", role: .destructive) {
                                 assistant.discardRecovered(meeting)
                             }
+                            .disabled(assistant.isFinishing)
                         }
                     }
                 }
@@ -96,7 +101,7 @@ struct TaktMeetingsView: View {
 
     private var listenSection: some View {
         Section {
-            if assistant.isListening {
+            if assistant.isListening || assistant.isFinishing {
                 listeningCard
             } else {
                 startCard
@@ -197,7 +202,7 @@ struct TaktMeetingsView: View {
             .buttonStyle(.borderedProminent)
             .controlSize(.large)
             .tint(TaktTheme.accent)
-            .disabled(!consent || (source == .magSafeListener && !assistant.hardware.connected))
+            .disabled(!consent || assistant.isFinishing || (source == .magSafeListener && !assistant.hardware.connected))
             if let error = assistant.lastError {
                 Text(error)
                     .font(.caption)
@@ -208,9 +213,15 @@ struct TaktMeetingsView: View {
 
     private var listeningCard: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Label("Recording", systemImage: "record.circle.fill")
-                .foregroundStyle(.red)
-                .font(.headline)
+            if assistant.isFinishing {
+                Label("Finishing", systemImage: "text.badge.checkmark")
+                    .foregroundStyle(.secondary)
+                    .font(.headline)
+            } else {
+                Label("Recording", systemImage: "record.circle.fill")
+                    .foregroundStyle(.red)
+                    .font(.headline)
+            }
             Text(TaktTimeDisplay.elapsedClock(assistant.elapsed))
                 .font(.system(size: recordingFigureSize, weight: .semibold))
                 .monospacedDigit()
@@ -234,27 +245,50 @@ struct TaktMeetingsView: View {
                     .foregroundStyle(.red)
             }
             if assistant.liveLines.isEmpty && assistant.partialText.isEmpty {
-                Text("Waiting for speech…")
+                Text(assistant.isFinishing ? "Finishing the transcript…" : "Waiting for speech…")
                     .foregroundStyle(.secondary)
             } else {
                 TaktMeetingChatTranscript(
                     lines: assistant.liveLines,
-                    partialText: assistant.partialText,
+                    partialText: assistant.isFinishing ? "" : assistant.partialText,
                     partialLanguage: assistant.partialLanguage,
                     speakerSense: assistant.speakerSense,
                     editableSpeakers: false,
                     onRename: { _, _ in }
                 )
             }
-            Button("Stop and Interpret", role: .destructive) {
+            if assistant.isFinishing {
+                finishingProgress(assistant.stopPhase.progressCopy ?? "Finishing the transcript…")
+            }
+            Button {
                 Task {
                     if let finished = await assistant.stopAndInterpret() {
                         selected = finished
                         consent = false
                     }
                 }
+            } label: {
+                Text(assistant.isFinishing ? "Finishing…" : "Stop and Interpret")
+                    .frame(maxWidth: .infinity)
             }
+            .buttonStyle(.borderedProminent)
+            .controlSize(.large)
+            .tint(TaktTheme.accent)
+            .disabled(assistant.isFinishing)
+            .accessibilityHint("Stops listening, finishes the transcript, and opens the recap.")
         }
+    }
+
+    private func finishingProgress(_ copy: String) -> some View {
+        HStack(alignment: .center, spacing: 10) {
+            ProgressView()
+            Text(copy)
+                .font(.subheadline)
+                .foregroundStyle(.secondary)
+        }
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel(copy)
+        .accessibilityAddTraits(.updatesFrequently)
     }
 
     @ViewBuilder
@@ -289,6 +323,7 @@ struct TaktMeetingsView: View {
 struct TaktMeetingRecapView: View {
     let meetingID: UUID
     @EnvironmentObject private var store: TaktMeetingStore
+    @EnvironmentObject private var assistant: TaktMeetingAssistant
     @Environment(\.dismiss) private var dismiss
     @StateObject private var player = TaktMeetingAudioPlayer()
     @State private var draft: TaktMeetingRecord?
@@ -305,20 +340,19 @@ struct TaktMeetingRecapView: View {
         NavigationStack {
             List {
                 if let meeting = draft {
-                    Section("Interpretation") {
-                        Text(meeting.interpretation?.summary ?? "No interpretation was stored.")
-                        if meeting.consentGrantedAt != nil {
-                            Text("Consent recorded when listening started.")
-                                .font(.caption)
-                                .foregroundStyle(.secondary)
-                        }
-                    }
-                    audioSection(meeting)
-                    editableNotes("Decisions", meeting.interpretation?.decisions ?? [], bucket: .decision)
-                    editableNotes("Actions", meeting.interpretation?.actions ?? [], bucket: .action)
-                    editableNotes("Open questions", meeting.interpretation?.openQuestions ?? [], bucket: .question)
-                    noteSection("Remembered from earlier meetings", meeting.interpretation?.remembered ?? [])
+                    interpretationSection(meeting)
                     transcriptSection(meeting)
+                    citedNotes(meeting)
+                    noteSection("Remembered from earlier meetings", meeting.interpretation?.remembered ?? [])
+                    audioSection(meeting)
+                } else {
+                    ContentUnavailableView(
+                        "Meeting unavailable",
+                        systemImage: "waveform",
+                        description: Text("This meeting is no longer on this iPhone.")
+                    )
+                    .listRowBackground(Color.clear)
+                    .listRowSeparator(.hidden)
                 }
             }
             .navigationTitle(draft?.title ?? "Meeting")
@@ -329,10 +363,16 @@ struct TaktMeetingRecapView: View {
                         persist()
                         dismiss()
                     }
+                    .disabled(assistant.isFinishing)
                 }
             }
             .onAppear {
                 draft = store.meetings.first(where: { $0.id == meetingID })
+            }
+            .onChange(of: store.meetings) { _, meetings in
+                if let updated = meetings.first(where: { $0.id == meetingID }) {
+                    draft = updated
+                }
             }
             .onDisappear {
                 player.stop()
@@ -361,6 +401,82 @@ struct TaktMeetingRecapView: View {
     }
 
     @ViewBuilder
+    private func interpretationSection(_ meeting: TaktMeetingRecord) -> some View {
+        Section {
+            if assistant.isFinishing {
+                HStack(alignment: .center, spacing: 10) {
+                    ProgressView()
+                    Text(assistant.stopPhase.progressCopy ?? "Interpreting what was said…")
+                        .foregroundStyle(.secondary)
+                }
+                .accessibilityElement(children: .combine)
+            } else if let summary = meeting.interpretation?.summary.trimmingCharacters(in: .whitespacesAndNewlines),
+                      !summary.isEmpty {
+                Text(summary)
+                    .font(.body)
+            } else {
+                Text("Interpretation is missing. Interpret again from the stored transcript.")
+                    .foregroundStyle(.secondary)
+            }
+            if meeting.consentGrantedAt != nil {
+                Text("Consent recorded when listening started.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+            if let warning = assistant.lastStopWarning {
+                Text(warning)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+            if let error = assistant.lastError {
+                Text(error)
+                    .font(.caption)
+                    .foregroundStyle(.red)
+            }
+            if needsRetry(meeting) {
+                Button("Interpret Again") {
+                    Task {
+                        persist()
+                        draft = await assistant.retryInterpretation(meeting)
+                    }
+                }
+                .disabled(assistant.isFinishing)
+            }
+        } header: {
+            Text("Interpretation")
+        } footer: {
+            Text("On-device interpretation from the words that were spoken. Audio stays on this iPhone.")
+        }
+    }
+
+    private func needsRetry(_ meeting: TaktMeetingRecord) -> Bool {
+        if assistant.isFinishing { return false }
+        if meeting.interpretation == nil { return true }
+        let summary = meeting.interpretation?.summary.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        if summary.isEmpty { return true }
+        if assistant.lastStopWarning != nil { return true }
+        if meeting.lines.isEmpty { return true }
+        return false
+    }
+
+    @ViewBuilder
+    private func citedNotes(_ meeting: TaktMeetingRecord) -> some View {
+        let decisions = meeting.interpretation?.decisions ?? []
+        let actions = meeting.interpretation?.actions ?? []
+        let questions = meeting.interpretation?.openQuestions ?? []
+        if meeting.interpretation != nil, decisions.isEmpty, actions.isEmpty, questions.isEmpty {
+            Section("Cited notes") {
+                Text("No decision, action, or question was cited from the transcript.")
+                    .foregroundStyle(.secondary)
+            }
+        } else {
+            editableNotes("Decisions", decisions, bucket: .decision)
+            editableNotes("Actions", actions, bucket: .action)
+            editableNotes("Open questions", questions, bucket: .question)
+        }
+    }
+
+    @ViewBuilder
     private func audioSection(_ meeting: TaktMeetingRecord) -> some View {
         if let url = store.audioURL(for: meeting) {
             Section("Recording") {
@@ -380,11 +496,26 @@ struct TaktMeetingRecapView: View {
         if !notes.isEmpty {
             Section(title) {
                 ForEach(notes) { note in
-                    VStack(alignment: .leading, spacing: 4) {
+                    VStack(alignment: .leading, spacing: 8) {
                         Text(note.text)
                         Text(note.sourceLabel)
                             .font(.caption2)
                             .foregroundStyle(.secondary)
+                        HStack(spacing: 16) {
+                            Button("Confirm") {
+                                confirm(note.id, bucket: bucket)
+                            }
+                            .buttonStyle(.borderless)
+                            Button("Edit") {
+                                editingNote = NoteEdit(id: note.id, bucket: bucket, text: note.text)
+                            }
+                            .buttonStyle(.borderless)
+                            Button("Drop", role: .destructive) {
+                                drop(note.id, bucket: bucket)
+                            }
+                            .buttonStyle(.borderless)
+                        }
+                        .font(.subheadline)
                     }
                     .swipeActions {
                         Button("Confirm") {
@@ -396,6 +527,13 @@ struct TaktMeetingRecapView: View {
                         Button("Drop", role: .destructive) {
                             drop(note.id, bucket: bucket)
                         }
+                    }
+                    .contextMenu {
+                        Button("Confirm") { confirm(note.id, bucket: bucket) }
+                        Button("Edit") {
+                            editingNote = NoteEdit(id: note.id, bucket: bucket, text: note.text)
+                        }
+                        Button("Drop", role: .destructive) { drop(note.id, bucket: bucket) }
                     }
                 }
             }
@@ -421,8 +559,17 @@ struct TaktMeetingRecapView: View {
     private func transcriptSection(_ meeting: TaktMeetingRecord) -> some View {
         Section {
             if meeting.lines.isEmpty {
-                Text("Nothing was captured.")
+                Text(assistant.lastStopWarning ?? "Nothing was captured.")
                     .foregroundStyle(.secondary)
+                if needsRetry(meeting) {
+                    Button("Interpret Again") {
+                        Task {
+                            persist()
+                            draft = await assistant.retryInterpretation(meeting)
+                        }
+                    }
+                    .disabled(assistant.isFinishing)
+                }
             } else {
                 TaktMeetingChatTranscript(
                     lines: meeting.lines,
@@ -456,6 +603,7 @@ struct TaktMeetingRecapView: View {
         guard var meeting = draft else { return }
         meeting.lines = TaktMeetingChat.rename(speakerIndex: speakerIndex, to: name, in: meeting.lines)
         draft = meeting
+        persist()
     }
 
     private func drop(_ id: UUID, bucket: NoteEdit.Bucket) {
