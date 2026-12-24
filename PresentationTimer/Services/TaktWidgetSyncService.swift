@@ -56,6 +56,10 @@ enum TaktWidgetSyncService {
 
         // One recorded sample for widgets, Live Activity, and the in-app clock.
         let record = engine.recordTiming()
+        if record.runState == .completed || record.runState == .idle {
+            endSessionVisuals()
+            return
+        }
         let segTitle = record.segmentTitle.isEmpty ? preset.name : record.segmentTitle
         let fingerprint = PushFingerprint(
             presetName: preset.name,
@@ -182,8 +186,8 @@ private final class TaktLiveActivityController {
         let state = snapshot.contentState()
         let shouldShow: Bool = {
             switch engine.runState {
-            case .running, .paused, .completed: return true
-            case .idle: return false
+            case .running, .paused: return true
+            case .completed, .idle: return false
             }
         }()
 

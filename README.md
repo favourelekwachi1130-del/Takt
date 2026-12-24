@@ -15,8 +15,7 @@ cues per segment so you always know whether you are on pace — without watching
   Settings), with haptics, optional sounds, and background notifications.
 - **Live Activity, Dynamic Island, and Home Screen widgets** — the running timer stays
   visible outside the app via the `TaktWidgetExtension`. The Island shows the time Takt
-  last pushed, so closing the app stops the countdown. Leftover Live Activities are
-  cleared when Takt launches with no talk.
+  last pushed, so closing the app stops the countdown. Finishing a talk clears the Island.
 - **Floating mini timer bar** — draggable overlay position, synced to widgets through the
   App Group.
 - **Session stats & rehearsal recap** — wall-clock actuals per segment on the summary screen.

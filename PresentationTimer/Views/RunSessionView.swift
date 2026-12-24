@@ -569,6 +569,7 @@ struct RunSessionView: View {
                 HapticsService.playSessionComplete(intensity: hi)
                 CueSoundPlayer.playSessionComplete()
                 Task { notifications.cancelAll() }
+                syncWidgets()
             }
         }
     }

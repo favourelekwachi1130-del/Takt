@@ -44,8 +44,8 @@ Dependencies point DOWN only. Domain never imports SwiftUI or talks to the syste
    visible timer surface (full-screen XOR minimized). No timers in background tabs.
 3. **App-driven Island clock.** `TaktWidgetSyncService` pushes the displayed second to the
    Live Activity while Takt is running. The Island shows that pushed time and does not run
-   its own countdown, so closing the app stops the clock. Launching with no active talk
-   ends leftover Live Activities from a killed process.
+   its own countdown, so closing the app stops the clock. Finishing a talk, or launching
+   with no active talk, ends the Live Activity.
 4. **Coalesced persistence.** `PresetStore` collapses edit bursts into one encode + atomic
    write + index publish per 250 ms of quiet; `flushSaves()` runs on backgrounding so the
    debounce window never loses data.
