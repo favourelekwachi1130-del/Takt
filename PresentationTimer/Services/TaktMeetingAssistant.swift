@@ -8,6 +8,7 @@ final class TaktMeetingAssistant: ObservableObject {
     @Published private(set) var isListening = false
     @Published private(set) var liveLines: [TaktTranscriptLine] = []
     @Published private(set) var partialText = ""
+    @Published private(set) var partialLanguage: String?
     @Published private(set) var elapsed: TimeInterval = 0
     @Published private(set) var lastError: String?
     @Published private(set) var activeMeeting: TaktMeetingRecord?
@@ -98,6 +99,7 @@ final class TaktMeetingAssistant: ObservableObject {
         activeSource = source
         liveLines = []
         partialText = ""
+        partialLanguage = nil
         elapsed = 0
         lastError = nil
         speakerSense = .pause
@@ -165,18 +167,25 @@ final class TaktMeetingAssistant: ObservableObject {
             return nil
         }
         if !partialText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-            let line = TaktTranscriptLine(spokenAt: now(), text: partialText, isFinal: true)
+            let line = TaktTranscriptLine(
+                spokenAt: now(),
+                text: partialText,
+                isFinal: true,
+                language: partialLanguage
+            )
             meeting.lines.append(line)
             liveLines.append(line)
             partialText = ""
+            partialLanguage = nil
         }
         meeting.endedAt = now()
+        let previousLines = liveLines
         liveLines = await transcriptCoveringWholeRecording(meeting: meeting, liveLines: liveLines)
         meeting.lines = liveLines
         let sensed = await sensedTurns(for: meeting, liveLines: liveLines)
-        meeting.lines = sensed.lines
+        meeting.lines = TaktMeetingChat.restoreSpeakerLabels(from: previousLines, onto: sensed.lines)
         meeting.speakerSense = sensed.sense
-        liveLines = sensed.lines
+        liveLines = meeting.lines
         speakerSense = sensed.sense
         let interpretation = interpreter.interpret(meeting: meeting, knowledge: store.knowledge)
         meeting.interpretation = interpretation
@@ -193,9 +202,10 @@ final class TaktMeetingAssistant: ObservableObject {
     func interpretRecovered(_ meeting: TaktMeetingRecord) async -> TaktMeetingRecord {
         var recovered = meeting
         recovered.endedAt = recovered.endedAt ?? now()
+        let previousLines = recovered.lines
         recovered.lines = await transcriptCoveringWholeRecording(meeting: recovered, liveLines: recovered.lines)
         let sensed = await sensedTurns(for: recovered, liveLines: recovered.lines)
-        recovered.lines = sensed.lines
+        recovered.lines = TaktMeetingChat.restoreSpeakerLabels(from: previousLines, onto: sensed.lines)
         recovered.speakerSense = sensed.sense
         let interpretation = interpreter.interpret(meeting: recovered, knowledge: store.knowledge)
         recovered.interpretation = interpretation
@@ -260,18 +270,43 @@ final class TaktMeetingAssistant: ObservableObject {
         guard let name = meeting.audioFileName else { return liveLines }
         let url = store.audioFileURL(named: name)
         guard FileManager.default.fileExists(atPath: url.path) else { return liveLines }
-        let recordingText: String
+        let recordingChunks: [TaktTranscriptChunk]
         do {
-            recordingText = try await transcriber.transcribeRecording(at: url)
+            recordingChunks = try await transcriber.transcribeRecordingLines(at: url)
         } catch {
             return liveLines
         }
+        let recordingText = recordingChunks.map(\.text).joined(separator: " ")
         let preferred = TaktSessionTranscript.preferred(live: liveText, recording: recordingText)
         guard preferred != liveText.trimmingCharacters(in: .whitespacesAndNewlines), !preferred.isEmpty else {
             return liveLines
         }
         let ended = meeting.endedAt ?? now()
-        return TaktSessionTranscript.lines(from: preferred, startedAt: meeting.startedAt, endedAt: ended)
+        let recordingLines: [TaktTranscriptLine]
+        if recordingChunks.isEmpty {
+            recordingLines = TaktSessionTranscript.lines(
+                from: preferred,
+                startedAt: meeting.startedAt,
+                endedAt: ended
+            )
+        } else if preferred == recordingText.trimmingCharacters(in: .whitespacesAndNewlines) {
+            recordingLines = TaktSessionTranscript.lines(
+                from: recordingChunks,
+                startedAt: meeting.startedAt,
+                endedAt: ended
+            )
+        } else {
+            recordingLines = TaktSessionTranscript.lines(
+                from: preferred,
+                startedAt: meeting.startedAt,
+                endedAt: ended,
+                language: recordingChunks.first?.language
+            )
+        }
+        return TaktSessionTranscript.preservingLanguage(
+            recordingLines: recordingLines,
+            liveLines: liveLines
+        )
     }
 
     private func sensedTurns(
@@ -353,7 +388,12 @@ final class TaktMeetingAssistant: ObservableObject {
         let text = chunk.text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !text.isEmpty else { return }
         if chunk.isFinal {
-            var line = TaktTranscriptLine(spokenAt: now(), text: text, isFinal: true)
+            var line = TaktTranscriptLine(
+                spokenAt: now(),
+                text: text,
+                isFinal: true,
+                language: chunk.language
+            )
             var lines = liveLines
             lines.append(line)
             lines = TaktTranscriptTurns.assign(
@@ -366,11 +406,13 @@ final class TaktMeetingAssistant: ObservableObject {
             activeMeeting?.lines = lines
             activeMeeting?.speakerSense = speakerSense
             partialText = ""
+            partialLanguage = nil
             if let meeting = activeMeeting {
                 store.upsert(meeting)
             }
         } else {
             partialText = text
+            partialLanguage = chunk.language
         }
     }
 

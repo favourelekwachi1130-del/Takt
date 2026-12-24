@@ -11,14 +11,17 @@ import Foundation
 // change when either the tracker or the embedder is upgraded. See docs/ARCHITECTURE.md.
 
 /// One recognized-speech fragment from the transcriber. Partials arrive as the speaker
-/// talks; `isFinal` marks the end of an utterance.
+/// talks; `isFinal` marks the end of an utterance. `language` is a BCP-47 / ISO code
+/// when the engine detected or carried one; `nil` means unknown, never a translation.
 struct TaktTranscriptChunk: Equatable, Sendable {
     var text: String
     var isFinal: Bool
+    var language: String?
 
-    init(text: String, isFinal: Bool) {
+    init(text: String, isFinal: Bool, language: String? = nil) {
         self.text = text
         self.isFinal = isFinal
+        self.language = TaktTranscriptLanguage.normalized(language)
     }
 }
 

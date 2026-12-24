@@ -310,6 +310,41 @@ final class TaktMeetingMindTests: XCTestCase {
         XCTAssertEqual(finished?.interpretation?.decisions.first?.sourceLabel, "Said by Speaker 1 in this meeting")
     }
 
+    func testAssistantKeepsVerbatimLanguageTagsFromTheEngine() async {
+        let store = TaktMeetingStore(directory: FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true))
+        let transcriber = ScriptedMeetingTranscriber(chunks: [
+            TaktTranscriptChunk(text: "We decided to keep notes on device.", isFinal: true, language: "en"),
+            TaktTranscriptChunk(text: "On décide de garder ça ici.", isFinal: true, language: "fr"),
+            TaktTranscriptChunk(text: "vale, seguimos", isFinal: true, language: nil)
+        ])
+        let assistant = TaktMeetingAssistant(
+            store: store,
+            transcriber: transcriber,
+            diarizer: TaktNoOpMeetingDiarizer(),
+            now: { Date(timeIntervalSince1970: 1_800_000_600) }
+        )
+
+        assistant.startListening(title: "Mixed language", source: .iPhoneMicrophone, consentGranted: true)
+        for _ in 0..<40 where assistant.liveLines.count < 3 {
+            try? await Task.sleep(for: .milliseconds(25))
+        }
+        let finished = await assistant.stopAndInterpret()
+
+        XCTAssertEqual(finished?.lines.map(\.text), [
+            "We decided to keep notes on device.",
+            "On décide de garder ça ici.",
+            "vale, seguimos"
+        ])
+        XCTAssertEqual(finished?.lines.map(\.language), ["en", "fr", nil])
+        if let finished {
+            XCTAssertEqual(
+                TaktMeetingTools(meeting: finished).languagesPresent(),
+                ["en", "fr", "und"]
+            )
+        }
+        XCTAssertFalse(finished?.transcriptText.contains("We decide to keep that here") == true)
+    }
+
     func testCasualWillIsNotADecision() {
         let meeting = meeting(title: "Chat", lines: ["We will see how it goes.", "I will be around."])
         let interpretation = TaktRootedMeetingInterpreter().interpret(meeting: meeting, knowledge: [])

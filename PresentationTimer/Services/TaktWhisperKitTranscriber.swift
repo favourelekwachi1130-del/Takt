@@ -18,10 +18,16 @@ final class TaktWhisperKitTranscriber: TaktSpeechTranscribing, @unchecked Sendab
     }
 
     func transcribeRecording(at url: URL) async throws -> String {
+        let lines = try await transcribeRecordingLines(at: url)
+        return lines.map(\.text).joined(separator: " ")
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    func transcribeRecordingLines(at url: URL) async throws -> [TaktTranscriptChunk] {
         #if canImport(WhisperKit)
         let kit = try await Self.loadKit()
         let samples = TaktMeetingAudioLoader.mono16kSamples(from: url)
-        return try await Self.transcribeAll(kit: kit, samples: samples)
+        return try await Self.transcribeAllChunks(kit: kit, samples: samples)
         #else
         throw TaktTranscriberError.localModelsUnavailable
         #endif
@@ -105,6 +111,7 @@ final class TaktWhisperKitTranscriber: TaktSpeechTranscribing, @unchecked Sendab
         }
 
         var lastPartial = ""
+        var lastLanguage: String?
         var silentTicks = 0
         var cursor = 0
         let tickSamples = Int(TaktAudioResampler.whisperSampleRate * 1.6)
@@ -132,17 +139,24 @@ final class TaktWhisperKitTranscriber: TaktSpeechTranscribing, @unchecked Sendab
                 silentTicks = 0
             }
 
-            let text = try await transcribe(kit: kit, samples: window)
+            let heard = try await transcribe(kit: kit, samples: window)
+            let text = heard.text
             if !text.isEmpty, text != lastPartial {
                 lastPartial = text
-                continuation.yield(TaktTranscriptChunk(text: text, isFinal: false))
+                lastLanguage = heard.language
+                continuation.yield(
+                    TaktTranscriptChunk(text: text, isFinal: false, language: heard.language)
+                )
             }
 
             let filledWindow = (windowEnd - cursor) >= maxWindow
             let shouldCommit = filledWindow || (silentTicks >= 3 && !text.isEmpty)
             if shouldCommit, !text.isEmpty {
-                continuation.yield(TaktTranscriptChunk(text: text, isFinal: true))
+                continuation.yield(
+                    TaktTranscriptChunk(text: text, isFinal: true, language: heard.language)
+                )
                 lastPartial = ""
+                lastLanguage = nil
                 silentTicks = 0
                 cursor = max(cursor, windowEnd - overlap)
             }
@@ -152,12 +166,14 @@ final class TaktWhisperKitTranscriber: TaktSpeechTranscribing, @unchecked Sendab
         let leftover = samples.snapshot()
         if cursor < leftover.count {
             let remaining = Array(leftover[cursor...])
-            let text = try await transcribeAll(kit: kit, samples: remaining)
-            if !text.isEmpty {
-                continuation.yield(TaktTranscriptChunk(text: text, isFinal: true))
+            let chunks = try await transcribeAllChunks(kit: kit, samples: remaining)
+            for chunk in chunks {
+                continuation.yield(chunk)
             }
         } else if !lastPartial.isEmpty {
-            continuation.yield(TaktTranscriptChunk(text: lastPartial, isFinal: true))
+            continuation.yield(
+                TaktTranscriptChunk(text: lastPartial, isFinal: true, language: lastLanguage)
+            )
         }
         #else
         throw TaktTranscriberError.localModelsUnavailable
@@ -176,31 +192,51 @@ final class TaktWhisperKitTranscriber: TaktSpeechTranscribing, @unchecked Sendab
     }
 
     #if canImport(WhisperKit)
-    private static func transcribe(kit: WhisperKit, samples: [Float]) async throws -> String {
-        let results = try await kit.transcribe(audioArray: samples)
+    /// Verbatim decode in the spoken language. Translation into English is never requested.
+    private static var verbatimOptions: DecodingOptions {
+        DecodingOptions(
+            task: .transcribe,
+            language: nil,
+            detectLanguage: true
+        )
+    }
+
+    private static func transcribe(
+        kit: WhisperKit,
+        samples: [Float]
+    ) async throws -> (text: String, language: String?) {
+        let results = try await kit.transcribe(audioArray: samples, decodeOptions: verbatimOptions)
         let text = results
             .map(\.text)
             .joined(separator: " ")
             .replacingOccurrences(of: "[BLANK_AUDIO]", with: "")
             .trimmingCharacters(in: .whitespacesAndNewlines)
-        return text
+        let language = TaktTranscriptLanguage.normalized(results.first?.language)
+        return (text, language)
     }
 
     /// Walks the recording from the first sample so a long leftover is not
-    /// reduced to one trailing model window.
-    private static func transcribeAll(kit: WhisperKit, samples: [Float]) async throws -> String {
+    /// reduced to one trailing model window. Each window keeps its detected language.
+    private static func transcribeAllChunks(
+        kit: WhisperKit,
+        samples: [Float]
+    ) async throws -> [TaktTranscriptChunk] {
         let ranges = TaktAudioChunkPlan.ranges(
             sampleCount: samples.count,
             sampleRate: TaktAudioResampler.whisperSampleRate,
             windowSeconds: TaktAudioChunkPlan.fileWindowSeconds,
             overlapSeconds: TaktAudioChunkPlan.liveOverlapSeconds
         )
-        var parts: [String] = []
+        var chunks: [TaktTranscriptChunk] = []
         for range in ranges {
-            let text = try await transcribe(kit: kit, samples: Array(samples[range]))
-            if !text.isEmpty { parts.append(text) }
+            let heard = try await transcribe(kit: kit, samples: Array(samples[range]))
+            if !heard.text.isEmpty {
+                chunks.append(
+                    TaktTranscriptChunk(text: heard.text, isFinal: true, language: heard.language)
+                )
+            }
         }
-        return parts.joined(separator: " ")
+        return chunks
     }
     #endif
 }

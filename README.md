@@ -30,9 +30,10 @@ cues per segment so you always know whether you are on pace — without watching
   Audio stays on the iPhone until you delete the meeting. The live transcript is saved
   as you speak, so an interrupted recording can be interpreted or discarded. Recaps can
   be corrected, and you can add people, projects, vocabulary, and standing decisions.
-  Listening uses FluidAudio or WhisperKit when their local models are available, then
-  Apple on-device speech. Live transcripts read like a group chat with anonymous
-  labels such as Speaker 1 and Speaker 2. You can type a name onto a turn.
+  Listening uses a local model when one is available, then Apple on-device speech.
+  The meeting transcript is verbatim in the language that was spoken. Live and recap
+  transcripts read like Messages: one thread, anonymous labels such as Speaker 1 and
+  Speaker 2, and a name you type applies to that speaker for the whole meeting.
   Interjections stay in the transcript.
 - **Vocal coach** — optional on the live talk. It listens on-device and nudges when time
   and coverage disagree. It will not start while a meeting is recording.
@@ -67,11 +68,14 @@ hook as the live speaker note.
 talking points, or from the speaker note and title when a plan has no talking points.
 
 **Meeting assistant:** listening starts only after you confirm the room knows it is being
-recorded. Transcription and the audio file stay on-device. Speaker changes are sensed
-on-device when a local voice-clustering model is available; otherwise turns follow pauses.
-Labels stay anonymous until you type a name. Interpretation quotes captured lines and
-retrieved cards. You can correct or drop notes, label speaker turns, and delete
-a meeting. The MagSafe path stays fail-closed. See [`docs/MagSafeListener.md`](docs/MagSafeListener.md).
+recorded. Transcription and the audio file stay on-device. The transcript keeps the
+spoken words and, when the engine can tell, the spoken language. It is not translated
+or rewritten into polished prose. Speaker changes are sensed on-device when a local
+voice-clustering model is available; otherwise turns follow pauses. Labels stay
+anonymous until you type a name. Interpretation quotes captured lines and retrieved
+cards through on-device meeting tools. You can copy a bubble, tap for the time,
+correct or drop notes, name a speaker, and delete a meeting. The MagSafe path stays
+fail-closed. See [`docs/MagSafeListener.md`](docs/MagSafeListener.md).
 Settings can pick the listening engine. First use may download model weights; meeting
 audio is never uploaded. Open-source notices are in [`docs/ThirdPartyNotices.md`](docs/ThirdPartyNotices.md).
 

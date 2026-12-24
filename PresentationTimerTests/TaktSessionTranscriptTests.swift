@@ -121,6 +121,10 @@ final class TaktSessionTranscriptTests: XCTestCase {
         XCTAssertTrue(interpretation.summary.contains("We decided to keep the recording on this iPhone."))
         XCTAssertTrue(meeting.lines.first?.text.contains("We decided to keep the recording on this iPhone.") == true)
         XCTAssertTrue(meeting.lines.last?.text.contains("Time to die.") == true)
+        XCTAssertEqual(
+            TaktMeetingTools(meeting: meeting).fullVerbatimTranscript(),
+            meeting.transcriptText
+        )
     }
 
     func testListenerCheckCopyIsHonestWhenTheAccessoryIsMissing() {

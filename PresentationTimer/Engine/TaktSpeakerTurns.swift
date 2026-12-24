@@ -85,6 +85,7 @@ enum TaktSpeakerTurns {
     /// Assigns anonymous speaker indices and turn indices.
     /// Diarization clusters win when present. Otherwise turns split on pauses.
     /// Interjections always keep their own turn. User-typed `speakerLabel` is preserved.
+    /// Verbatim `text` and `language` are never rewritten.
     static func assign(
         _ lines: [TaktTranscriptLine],
         pause: TimeInterval = pauseThreshold,

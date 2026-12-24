@@ -22,8 +22,11 @@ enum TaktListenSource: String, Codable, Sendable, CaseIterable {
 struct TaktTranscriptLine: Equatable, Codable, Sendable, Identifiable {
     var id: UUID
     var spokenAt: Date
+    /// Verbatim captured speech. Never a paraphrase, summary, or translation.
     var text: String
     var isFinal: Bool
+    /// Detected or carried language code. `nil` means the engine could not say.
+    var language: String?
     /// User-assigned name. The app never invents a speaker.
     var speakerLabel: String?
     /// Anonymous cluster or pause-turn index (1-based). Never a person's name.
@@ -35,6 +38,7 @@ struct TaktTranscriptLine: Equatable, Codable, Sendable, Identifiable {
         spokenAt: Date,
         text: String,
         isFinal: Bool,
+        language: String? = nil,
         speakerLabel: String? = nil,
         speakerIndex: Int? = nil,
         turnIndex: Int = 0
@@ -43,13 +47,14 @@ struct TaktTranscriptLine: Equatable, Codable, Sendable, Identifiable {
         self.spokenAt = spokenAt
         self.text = text
         self.isFinal = isFinal
+        self.language = TaktTranscriptLanguage.normalized(language)
         self.speakerLabel = speakerLabel
         self.speakerIndex = speakerIndex
         self.turnIndex = turnIndex
     }
 
     enum CodingKeys: String, CodingKey {
-        case id, spokenAt, text, isFinal, speakerLabel, speakerIndex, turnIndex
+        case id, spokenAt, text, isFinal, language, speakerLabel, speakerIndex, turnIndex
     }
 
     init(from decoder: Decoder) throws {
@@ -58,6 +63,7 @@ struct TaktTranscriptLine: Equatable, Codable, Sendable, Identifiable {
         spokenAt = try c.decode(Date.self, forKey: .spokenAt)
         text = try c.decode(String.self, forKey: .text)
         isFinal = try c.decode(Bool.self, forKey: .isFinal)
+        language = TaktTranscriptLanguage.normalized(try c.decodeIfPresent(String.self, forKey: .language))
         speakerLabel = try c.decodeIfPresent(String.self, forKey: .speakerLabel)
         speakerIndex = try c.decodeIfPresent(Int.self, forKey: .speakerIndex)
         turnIndex = try c.decodeIfPresent(Int.self, forKey: .turnIndex) ?? 0
@@ -78,7 +84,7 @@ struct TaktMeetingRecord: Equatable, Codable, Sendable, Identifiable {
     var speakerSense: TaktSpeakerSense?
 
     var transcriptText: String {
-        lines.filter(\.isFinal).map(\.text).joined(separator: " ")
+        TaktMeetingTools(meeting: self).fullVerbatimTranscript()
     }
 
     var isUnfinished: Bool { endedAt == nil }
@@ -262,12 +268,14 @@ struct TaktRootedMeetingInterpreter: TaktMeetingInterpreting {
         meeting: TaktMeetingRecord,
         knowledge: [TaktKnowledgeCard]
     ) -> TaktMeetingInterpretation {
-        let finals = meeting.lines.filter { $0.isFinal && !$0.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+        let tools = TaktMeetingTools(meeting: meeting)
+        let finals = tools.messages()
         let decisions = finals.compactMap { line -> TaktCitedNote? in
             guard Self.isDecision(line.text) else { return nil }
+            let quote = tools.quote(for: line)
             return TaktCitedNote(
-                text: line.text,
-                sourceID: line.id.uuidString,
+                text: quote.text,
+                sourceID: quote.lineID.uuidString,
                 sourceLabel: Self.saidLabel(for: line)
             )
         }
@@ -276,17 +284,19 @@ struct TaktRootedMeetingInterpreter: TaktMeetingInterpreting {
             guard Self.isAction(line.text) else { return nil }
             // A decided line stays a decision unless it also assigns work.
             if decisionIDs.contains(line.id.uuidString), !Self.hasOwnershipCue(line.text) { return nil }
+            let quote = tools.quote(for: line)
             return TaktCitedNote(
-                text: line.text,
-                sourceID: line.id.uuidString,
+                text: quote.text,
+                sourceID: quote.lineID.uuidString,
                 sourceLabel: Self.saidLabel(for: line)
             )
         }
         let questions = finals.compactMap { line -> TaktCitedNote? in
             guard Self.isQuestion(line.text) else { return nil }
+            let quote = tools.quote(for: line)
             return TaktCitedNote(
-                text: line.text,
-                sourceID: line.id.uuidString,
+                text: quote.text,
+                sourceID: quote.lineID.uuidString,
                 sourceLabel: Self.askedLabel(for: line)
             )
         }
@@ -303,7 +313,7 @@ struct TaktRootedMeetingInterpreter: TaktMeetingInterpreting {
                 )
             )
         }
-        let transcript = finals.map(\.text).joined(separator: " ")
+        let transcript = tools.fullVerbatimTranscript()
         let hits = transcript.isEmpty
             ? TaktRAGResult(hits: [], candidateCount: 0)
             : rag.retrieve(TaktRAGQuery(text: transcript, topK: 4, minScore: 0.12, kinds: [.recap]))

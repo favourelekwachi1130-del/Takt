@@ -19,6 +19,11 @@ protocol TaktSpeechTranscribing: Sendable {
     /// On-device transcription of a finished meeting file. Empty means this engine
     /// cannot re-read the recording; callers then keep the live session transcript.
     func transcribeRecording(at url: URL) async throws -> String
+
+    /// Structured re-read of a finished meeting file. Default wraps the flat
+    /// transcript as one unknown-language chunk. Engines that detect language
+    /// should override this and keep the spoken words verbatim.
+    func transcribeRecordingLines(at url: URL) async throws -> [TaktTranscriptChunk]
 }
 
 extension TaktSpeechTranscribing {
@@ -33,6 +38,13 @@ extension TaktSpeechTranscribing {
     func requestStop() {}
 
     func transcribeRecording(at url: URL) async throws -> String { "" }
+
+    func transcribeRecordingLines(at url: URL) async throws -> [TaktTranscriptChunk] {
+        let text = try await transcribeRecording(at: url)
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !text.isEmpty else { return [] }
+        return [TaktTranscriptChunk(text: text, isFinal: true, language: nil)]
+    }
 }
 
 enum TaktTranscriberError: Error, Equatable {
@@ -181,7 +193,11 @@ final class TaktSpeechTranscriber: TaktSpeechTranscribing, @unchecked Sendable {
                                         box.didFinalize = true
                                     }
                                     continuation.yield(
-                                        TaktTranscriptChunk(text: text, isFinal: result.isFinal)
+                                        TaktTranscriptChunk(
+                                            text: text,
+                                            isFinal: result.isFinal,
+                                            language: nil
+                                        )
                                     )
                                 }
                                 if error != nil || (result?.isFinal ?? false) {
@@ -194,7 +210,9 @@ final class TaktSpeechTranscriber: TaktSpeechTranscribing, @unchecked Sendable {
                         if !box.didFinalize {
                             let leftover = box.lastPartial.trimmingCharacters(in: .whitespacesAndNewlines)
                             if !leftover.isEmpty {
-                                continuation.yield(TaktTranscriptChunk(text: leftover, isFinal: true))
+                                continuation.yield(
+                                    TaktTranscriptChunk(text: leftover, isFinal: true, language: nil)
+                                )
                             }
                         }
                         box.task = nil

@@ -112,13 +112,13 @@ final class TaktFluidAudioTranscriber: TaktSpeechTranscribing, @unchecked Sendab
                     lastConfirmed: &lastConfirmed
                 ) {
                     session.appendFinal(delta)
-                    continuation.yield(TaktTranscriptChunk(text: delta, isFinal: true))
+                    continuation.yield(TaktTranscriptChunk(text: delta, isFinal: true, language: nil))
                 }
 
                 let volatile = update.volatileTranscript.trimmingCharacters(in: .whitespacesAndNewlines)
                 if !volatile.isEmpty {
                     session.setPartial(volatile)
-                    continuation.yield(TaktTranscriptChunk(text: volatile, isFinal: false))
+                    continuation.yield(TaktTranscriptChunk(text: volatile, isFinal: false, language: nil))
                 }
             }
         }
@@ -146,7 +146,7 @@ final class TaktFluidAudioTranscriber: TaktSpeechTranscribing, @unchecked Sendab
             lastConfirmed: lastConfirmed,
             liveText: session.liveText
         ) {
-            continuation.yield(TaktTranscriptChunk(text: delta, isFinal: true))
+            continuation.yield(TaktTranscriptChunk(text: delta, isFinal: true, language: nil))
         }
         await manager.cleanup()
         #else

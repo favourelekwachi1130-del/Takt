@@ -104,7 +104,7 @@ struct TaktMeetingsView: View {
         } header: {
             Text("Listen")
         } footer: {
-            Text("Recording and audio stay on this iPhone. Start only after the room knows you are listening. The MagSafe listener is used when that accessory is the microphone; otherwise use the iPhone. Speakers are labeled Speaker 1, Speaker 2 until you type a name.")
+            Text("Recording and audio stay on this iPhone. Start only after the room knows you are listening. The transcript keeps the words and language that were spoken. Speakers are labeled Speaker 1, Speaker 2 until you type a name.")
         }
     }
 
@@ -240,9 +240,9 @@ struct TaktMeetingsView: View {
                 TaktMeetingChatTranscript(
                     lines: assistant.liveLines,
                     partialText: assistant.partialText,
+                    partialLanguage: assistant.partialLanguage,
                     speakerSense: assistant.speakerSense,
                     editableSpeakers: false,
-                    speakerName: { _ in "" },
                     onRename: { _, _ in }
                 )
             }
@@ -429,13 +429,12 @@ struct TaktMeetingRecapView: View {
                     partialText: "",
                     speakerSense: meeting.speakerSense ?? .pause,
                     editableSpeakers: true,
-                    speakerName: { turn in
-                        draft?.lines.first(where: { $0.turnIndex == turn })?.speakerLabel ?? ""
-                    },
-                    onRename: { turn, name in
-                        renameSpeaker(turn: turn, name: name)
+                    onRename: { speakerIndex, name in
+                        renameSpeaker(speakerIndex: speakerIndex, name: name)
                     }
                 )
+                .listRowBackground(Color.clear)
+                .listRowSeparator(.hidden)
             }
         } header: {
             Text("Transcript")
@@ -447,18 +446,15 @@ struct TaktMeetingRecapView: View {
     private func transcriptFooter(_ sense: TaktSpeakerSense) -> String {
         switch sense {
         case .diarization:
-            return "Turns follow voice changes. Labels stay anonymous until you type a name."
+            return "Turns follow voice changes. Tap a speaker to name them for the whole meeting. The transcript stays in the words that were spoken."
         case .pause:
-            return "Turns follow pauses. Labels stay anonymous until you type a name."
+            return "Turns follow pauses. Tap a speaker to name them for the whole meeting. The transcript stays in the words that were spoken."
         }
     }
 
-    private func renameSpeaker(turn: Int, name: String) {
+    private func renameSpeaker(speakerIndex: Int, name: String) {
         guard var meeting = draft else { return }
-        let label = name.trimmingCharacters(in: .whitespacesAndNewlines)
-        for index in meeting.lines.indices where meeting.lines[index].turnIndex == turn {
-            meeting.lines[index].speakerLabel = label.isEmpty ? nil : label
-        }
+        meeting.lines = TaktMeetingChat.rename(speakerIndex: speakerIndex, to: name, in: meeting.lines)
         draft = meeting
     }
 
@@ -522,117 +518,210 @@ struct TaktMeetingRecapView: View {
     }
 }
 
-/// Group-chat transcript: one bubble per turn, anonymous speaker label, optional time.
+/// Messages-style meeting transcript: one thread, stable speaker sides, copy and rename.
 struct TaktMeetingChatTranscript: View {
     let lines: [TaktTranscriptLine]
     var partialText: String = ""
+    var partialLanguage: String? = nil
     var speakerSense: TaktSpeakerSense = .pause
     var editableSpeakers: Bool = false
-    var speakerName: (Int) -> String
     var onRename: (Int, String) -> Void
 
     @Environment(\.colorScheme) private var colorScheme
+    @State private var revealedTimes: Set<UUID> = []
+    @State private var renamingSpeaker: Int?
+    @State private var renameDraft = ""
 
     var body: some View {
-        let turns = groupedTurns
-        VStack(alignment: .leading, spacing: 10) {
-            ForEach(turns, id: \.turn) { group in
-                bubble(group)
+        let clusters = TaktMeetingChat.clusters(
+            from: lines,
+            partialText: partialText,
+            partialLanguage: partialLanguage
+        )
+        let mixedLanguages = TaktTranscriptLanguage.isMixed(lines)
+        VStack(alignment: .leading, spacing: 12) {
+            if clusters.isEmpty {
+                Text("Waiting for speech…")
+                    .foregroundStyle(.secondary)
             }
-            if !partialText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                bubble(
-                    TurnGroup(
-                        turn: (turns.last?.turn ?? -1) + 1,
-                        lines: [
-                            TaktTranscriptLine(
-                                spokenAt: Date(),
-                                text: partialText,
-                                isFinal: false,
-                                speakerIndex: turns.last?.lines.last?.speakerIndex,
-                                turnIndex: (turns.last?.turn ?? -1) + 1
-                            )
-                        ]
-                    ),
-                    partial: true
-                )
+            ForEach(clusters) { cluster in
+                clusterView(cluster, mixedLanguages: mixedLanguages)
             }
-            if speakerSense == .pause {
+            if speakerSense == .pause, !lines.isEmpty {
                 Text("Turns follow pauses until voices can be separated on this iPhone.")
                     .font(.caption2)
                     .foregroundStyle(.secondary)
             }
         }
-    }
-
-    private var groupedTurns: [TurnGroup] {
-        let grouped = Dictionary(grouping: lines, by: \.turnIndex)
-        return grouped.keys.sorted().map { turn in
-            TurnGroup(turn: turn, lines: grouped[turn] ?? [])
+        .alert("Name Speaker", isPresented: Binding(
+            get: { renamingSpeaker != nil },
+            set: { if !$0 { renamingSpeaker = nil } }
+        )) {
+            TextField("Name", text: $renameDraft)
+            Button("Cancel", role: .cancel) {
+                renamingSpeaker = nil
+            }
+            Button("Save") {
+                if let speaker = renamingSpeaker {
+                    onRename(speaker, renameDraft)
+                }
+                renamingSpeaker = nil
+            }
+        } message: {
+            Text("This name applies to every turn from that speaker. Leave it blank to keep Speaker \(renamingSpeaker ?? 1).")
         }
     }
 
-    private func bubble(_ group: TurnGroup, partial: Bool = false) -> some View {
-        let first = group.lines.first
-        let speakerIndex = first?.speakerIndex ?? (group.turn + 1)
-        let anonymous = TaktSpeakerTurns.displayName(
-            speakerLabel: nil,
-            speakerIndex: first?.speakerIndex,
-            turnIndex: group.turn
-        )
-        let shown = first.map { TaktSpeakerTurns.displayName(for: $0) } ?? anonymous
-        let alignTrailing = speakerIndex % 2 == 0
-        return HStack {
-            if alignTrailing { Spacer(minLength: 36) }
-            VStack(alignment: .leading, spacing: 6) {
-                if editableSpeakers, !partial {
-                    TextField(
-                        anonymous,
-                        text: Binding(
-                            get: { speakerName(group.turn) },
-                            set: { onRename(group.turn, $0) }
-                        )
-                    )
+    private func clusterView(_ cluster: TaktChatCluster, mixedLanguages: Bool) -> some View {
+        VStack(alignment: cluster.alignTrailing ? .trailing : .leading, spacing: 4) {
+            if cluster.showsTimestamp, let spokenAt = cluster.bubbles.first?.spokenAt {
+                Text(spokenAt.formatted(date: .omitted, time: .shortened))
+                    .font(.caption2)
+                    .foregroundStyle(.secondary)
+                    .frame(maxWidth: .infinity)
+            }
+            speakerHeader(cluster)
+            ForEach(Array(cluster.bubbles.enumerated()), id: \.element.id) { index, bubble in
+                bubbleRow(
+                    bubble,
+                    cluster: cluster,
+                    isLast: index == cluster.bubbles.count - 1,
+                    mixedLanguages: mixedLanguages
+                )
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func speakerHeader(_ cluster: TaktChatCluster) -> some View {
+        let label = cluster.speakerLabel
+        if editableSpeakers {
+            Button {
+                renamingSpeaker = cluster.speakerIndex
+                renameDraft = cluster.bubbles.first?.lines.first?.speakerLabel ?? ""
+            } label: {
+                Text(label)
                     .font(.caption.weight(.semibold))
-                    .textFieldStyle(.plain)
-                } else {
-                    Text(shown)
-                        .font(.caption.weight(.semibold))
-                        .foregroundStyle(TaktTheme.secondaryLabel(for: colorScheme))
-                }
-                ForEach(group.lines) { line in
-                    Text(line.text)
-                        .font(.body)
-                        .foregroundStyle(partial ? .secondary : .primary)
-                    if line.isFinal {
-                        Text(line.spokenAt.formatted(date: .omitted, time: .standard))
-                            .font(.caption2)
-                            .foregroundStyle(.secondary)
+                    .foregroundStyle(speakerTint(cluster.speakerIndex))
+            }
+            .buttonStyle(.plain)
+            .accessibilityHint("Names this speaker for the whole meeting")
+        } else {
+            Text(label)
+                .font(.caption.weight(.semibold))
+                .foregroundStyle(TaktTheme.secondaryLabel(for: colorScheme))
+        }
+    }
+
+    private func bubbleRow(
+        _ bubble: TaktChatBubble,
+        cluster: TaktChatCluster,
+        isLast: Bool,
+        mixedLanguages: Bool
+    ) -> some View {
+        HStack(alignment: .bottom, spacing: 6) {
+            if cluster.alignTrailing { Spacer(minLength: 48) }
+            if !cluster.alignTrailing {
+                avatar(cluster: cluster, visible: isLast)
+            }
+            VStack(alignment: cluster.alignTrailing ? .trailing : .leading, spacing: 2) {
+                Text(bubble.text)
+                    .font(.body)
+                    .foregroundStyle(bubble.isPartial ? .secondary : .primary)
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 8)
+                    .background(
+                        RoundedRectangle(cornerRadius: 18, style: .continuous)
+                            .fill(bubbleFill(speakerIndex: cluster.speakerIndex, partial: bubble.isPartial))
+                    )
+                    .onTapGesture {
+                        if revealedTimes.contains(bubble.id) {
+                            revealedTimes.remove(bubble.id)
+                        } else {
+                            revealedTimes.insert(bubble.id)
+                        }
                     }
+                    .contextMenu {
+                        Button("Copy", systemImage: "doc.on.doc") {
+                            UIPasteboard.general.string = bubble.text
+                        }
+                        Button(
+                            revealedTimes.contains(bubble.id) ? "Hide Time" : "Show Time",
+                            systemImage: "clock"
+                        ) {
+                            if revealedTimes.contains(bubble.id) {
+                                revealedTimes.remove(bubble.id)
+                            } else {
+                                revealedTimes.insert(bubble.id)
+                            }
+                        }
+                        if editableSpeakers {
+                            Button("Name Speaker", systemImage: "person") {
+                                renamingSpeaker = cluster.speakerIndex
+                                renameDraft = bubble.lines.first?.speakerLabel ?? ""
+                            }
+                        }
+                    }
+                if revealedTimes.contains(bubble.id), let spokenAt = bubble.spokenAt {
+                    Text(spokenAt.formatted(date: .omitted, time: .standard))
+                        .font(.caption2)
+                        .foregroundStyle(.secondary)
+                }
+                if mixedLanguages, let language = bubble.language {
+                    Text(TaktTranscriptLanguage.displayName(for: language))
+                        .font(.caption2)
+                        .foregroundStyle(.tertiary)
                 }
             }
-            .padding(.horizontal, 12)
-            .padding(.vertical, 8)
-            .background(
-                RoundedRectangle(cornerRadius: 16, style: .continuous)
-                    .fill(bubbleFill(speakerIndex: speakerIndex, partial: partial))
-            )
-            if !alignTrailing { Spacer(minLength: 36) }
+            if cluster.alignTrailing {
+                avatar(cluster: cluster, visible: isLast)
+            }
+            if !cluster.alignTrailing { Spacer(minLength: 48) }
         }
         .accessibilityElement(children: .combine)
+        .accessibilityLabel("\(cluster.speakerLabel): \(bubble.text)")
+    }
+
+    private func avatar(cluster: TaktChatCluster, visible: Bool) -> some View {
+        Text(avatarInitials(cluster.speakerLabel))
+            .font(.caption2.weight(.semibold))
+            .foregroundStyle(.white)
+            .frame(width: 28, height: 28)
+            .background(Circle().fill(speakerTint(cluster.speakerIndex)))
+            .opacity(visible ? 1 : 0)
+            .accessibilityHidden(!visible)
+    }
+
+    private func avatarInitials(_ label: String) -> String {
+        let parts = label.split(separator: " ")
+        if label.hasPrefix("Speaker "), let number = parts.last {
+            return String(number.prefix(2))
+        }
+        let letters = parts.prefix(2).compactMap { $0.first }
+        return letters.isEmpty ? "?" : String(letters).uppercased()
+    }
+
+    private func speakerTint(_ speakerIndex: Int) -> Color {
+        let palette: [Color] = [
+            Color(.systemGray),
+            Color.blue,
+            Color.green,
+            Color.orange,
+            Color.purple,
+            Color.pink
+        ]
+        let index = max(speakerIndex, 1) - 1
+        return palette[index % palette.count]
     }
 
     private func bubbleFill(speakerIndex: Int, partial: Bool) -> Color {
         if partial {
             return Color(.tertiarySystemFill)
         }
-        return speakerIndex % 2 == 0
-            ? TaktTheme.accent.opacity(0.16)
-            : Color(.secondarySystemFill)
-    }
-
-    private struct TurnGroup {
-        var turn: Int
-        var lines: [TaktTranscriptLine]
+        if speakerIndex % 2 == 0 {
+            return Color.blue.opacity(colorScheme == .dark ? 0.35 : 0.18)
+        }
+        return Color(.secondarySystemFill)
     }
 }
 

@@ -23,6 +23,7 @@ the territory. When they disagree, fix one of them.
 │  TaktCoverageTracker  TaktCoachPolicy  TaktCoachPhrases          │
 │  TaktRAGStore  TaktRAGEmbedder  TaktTextTokens                   │
 │  TaktRootedMeetingInterpreter  TaktKnowledgeLearner              │
+│  TaktMeetingTools  TaktMeetingChat  TaktTranscriptLanguage       │
 │  Models/Preset  Services/TaktPresetURL  TaktPresetMermaid        │
 │  — fully unit-testable without a simulator                       │
 ├──────────────────────────────────────────────────────────────────┤
@@ -67,11 +68,14 @@ Dependencies point DOWN only. Domain never imports SwiftUI or talks to the syste
    transcribed on-device and the same buffers are kept as a CAF file until the meeting
    is deleted. Lines are written to the store as they finish so a crash can be recovered.
    The MagSafe source runs only when the Takt listener is the current audio input; a
-   missing accessory fails closed. Interpretation may quote captured lines and retrieved
-   knowledge cards; it does not invent decisions or speaker names. Speaker changes
-   are clustered on-device when a local diarization model loads; otherwise turns
-   follow pauses. Labels stay anonymous (`Speaker 1`, `Speaker 2`) until the user
-   types a name. Interjections stay their own short turns. The meeting listener
+   missing accessory fails closed. The transcript is verbatim speech in the language
+   that was spoken. Engines that can detect language tag each line; engines that
+   cannot leave language unknown rather than translating. Interpretation may quote
+   captured lines and retrieved knowledge cards; it does not invent decisions or
+   speaker names. Speaker changes are clustered on-device when a local diarization
+   model loads; otherwise turns follow pauses. Labels stay anonymous (`Speaker 1`,
+   `Speaker 2`) until the user types a name, and that name applies to the speaker
+   across the meeting. Interjections stay their own short turns. The meeting listener
    and the stage coach cannot hold the microphone at the same time.
 
 ## The pitch agent seam (neural engine ready)
@@ -161,7 +165,7 @@ TaktMagSafeListener (fail closed)  or  iPhone microphone
 TaktRoutedSpeechTranscriber (on-device local models, Apple fallback)
         │
         ▼
-TaktMeetingRecord.lines  ──►  TaktRootedMeetingInterpreter
+TaktMeetingRecord.lines  ──►  TaktMeetingTools  ──►  TaktRootedMeetingInterpreter
         ▲                              │
         │                              ▼
 TaktMeetingStore.knowledge  ◄──  TaktKnowledgeLearner
@@ -170,15 +174,25 @@ TaktMeetingStore.knowledge  ◄──  TaktKnowledgeLearner
 - **Hardware seam** (`TaktMagSafeListener`): the accessory is an audio input whose
   name contains `Takt` and a listener/MagSafe token. Status is read from the route;
   the app does not invent a connection.
-- **Speaker turns** (`TaktSpeakerTurns`): live and recap transcripts group lines into
-  chat turns. On-device diarization, when models load, assigns anonymous clusters.
-  Missing models fall back to pause-based turns. Interjections such as "wait" or
-  "hold on" stay their own turns. The interpreter may cite `Speaker N` or a name
-  the user typed; it never maps a voice to a person.
+- **Verbatim lines** (`TaktTranscriptLine`): each finished line keeps `id`, `spokenAt`,
+  the spoken words, optional language, anonymous `speakerIndex`, display label, and
+  `turnIndex`. CAF re-reads that replace a truncated live window keep the full
+  recording text, then re-apply speaker turns.
+- **Speaker turns** (`TaktSpeakerTurns`, `TaktMeetingChat`): live and recap transcripts
+  group consecutive bubbles from the same speaker into a Messages-style cluster.
+  On-device diarization, when models load, assigns anonymous clusters. Missing models
+  fall back to pause-based turns. Interjections such as "wait" or "hold on" stay their
+  own turns. The interpreter may cite `Speaker N` or a name the user typed; it never
+  maps a voice to a person.
+- **Meeting tools** (`TaktMeetingTools`): on-device APIs for the full verbatim
+  transcript, ordered turns, messages by speaker, phrase search, surrounding context,
+  speaker list, and languages present. The interpreter reads these records instead of
+  scraping UI strings.
 - **Interpreter** (`TaktRootedMeetingInterpreter`): decisions, actions, and questions
-  are transcript lines that match explicit, unnegated cues. Remembered notes come from
-  `TaktRAGStore` hits against this user's cards, and only when the card shares words
-  with the captured transcript. The summary quotes those lines and the meeting duration.
+  are transcript lines that match explicit, unnegated cues. Quotes stay verbatim and
+  cite the speaker label. Remembered notes come from `TaktRAGStore` hits against this
+  user's cards, and only when the card shares words with the captured transcript. The
+  summary quotes those lines and the meeting duration.
 - **Learner** (`TaktKnowledgeLearner`): the same topic and note raise `hitCount`
   instead of duplicating the card.
 - **Store** (`TaktMeetingStore`): meetings, profile knowledge, and audio persist under
@@ -306,7 +320,8 @@ bg    → scenePhase .background → flushSaves() + notification reschedule + sy
   slide filter, topK cap, deterministic embeddings, rooted meeting interpretation,
   knowledge merge, MagSafe name check, consented listen, crash recovery, delete,
   cue precision, unique blank titles, coach-deck construction from a preset,
-  anonymous speaker turns, interjection preservation, and no auto-naming).
+  anonymous speaker turns, interjection preservation, no auto-naming, verbatim
+  language tags, Messages grouping, speaker rename across turns, and meeting tools).
 - **Application:** exercised through domain tests + fingerprints; persistence coalescing
   is intentionally thin (logic is "cancel + reschedule + flush").
 - **Presentation:** previews per view; UI behavior verified on device.

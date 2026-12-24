@@ -50,10 +50,12 @@ struct TaktSessionTranscript: Equatable, Sendable {
     }
 
     /// Turns a full-recording transcript into meeting lines without dropping the opening.
+    /// Words stay verbatim. Language is copied when the engine provided it.
     static func lines(
         from transcript: String,
         startedAt: Date,
-        endedAt: Date
+        endedAt: Date,
+        language: String? = nil
     ) -> [TaktTranscriptLine] {
         let pieces = splitSentences(transcript)
         guard !pieces.isEmpty else { return [] }
@@ -63,8 +65,69 @@ struct TaktSessionTranscript: Equatable, Sendable {
             return TaktTranscriptLine(
                 spokenAt: startedAt.addingTimeInterval(duration * fraction),
                 text: text,
-                isFinal: true
+                isFinal: true,
+                language: language
             )
+        }
+    }
+
+    /// Language-tagged recording windows become verbatim lines. Empty windows are skipped.
+    static func lines(
+        from chunks: [TaktTranscriptChunk],
+        startedAt: Date,
+        endedAt: Date
+    ) -> [TaktTranscriptLine] {
+        let usable = chunks.filter {
+            $0.isFinal && !$0.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        }
+        guard !usable.isEmpty else { return [] }
+        if usable.count == 1, usable[0].text.contains(where: { ".!?".contains($0) }) {
+            return lines(
+                from: usable[0].text,
+                startedAt: startedAt,
+                endedAt: endedAt,
+                language: usable[0].language
+            )
+        }
+        let duration = max(endedAt.timeIntervalSince(startedAt), 0)
+        var result: [TaktTranscriptLine] = []
+        for (index, chunk) in usable.enumerated() {
+            let pieces = splitSentences(chunk.text)
+            let windowStart = duration * Double(index) / Double(usable.count)
+            let windowEnd = duration * Double(index + 1) / Double(usable.count)
+            let span = max(windowEnd - windowStart, 0)
+            for (pieceIndex, text) in pieces.enumerated() {
+                let fraction = pieces.count == 1 ? 1 : Double(pieceIndex + 1) / Double(pieces.count)
+                result.append(
+                    TaktTranscriptLine(
+                        spokenAt: startedAt.addingTimeInterval(windowStart + span * fraction),
+                        text: text,
+                        isFinal: true,
+                        language: chunk.language
+                    )
+                )
+            }
+        }
+        return result
+    }
+
+    /// When a CAF re-read replaces a truncated live transcript, keep recording words
+    /// and copy language from overlapping live lines when the file transcript had none.
+    static func preservingLanguage(
+        recordingLines: [TaktTranscriptLine],
+        liveLines: [TaktTranscriptLine]
+    ) -> [TaktTranscriptLine] {
+        recordingLines.map { line in
+            var next = line
+            if TaktTranscriptLanguage.normalized(next.language) == nil {
+                if let match = liveLines.first(where: { live in
+                    live.text.localizedCaseInsensitiveContains(line.text)
+                        || line.text.localizedCaseInsensitiveContains(live.text)
+                }) {
+                    next.language = TaktTranscriptLanguage.normalized(match.language)
+                }
+            }
+            return next
         }
     }
 
