@@ -41,18 +41,58 @@ struct SessionSummaryView: View {
 
     var body: some View {
         NavigationStack {
-            ScrollView {
-                VStack(alignment: .leading, spacing: 28) {
-                    hero
-                    facts
-                    if let rows = rehearsalRows, !rows.isEmpty {
-                        rehearsalList(rows)
+            List {
+                Section {
+                    VStack(alignment: .leading, spacing: 8) {
+                        Text("Talk complete")
+                            .font(.subheadline.weight(.semibold))
+                            .foregroundStyle(TaktTheme.accent)
+                        Text(sessionTimeLabel)
+                            .font(.system(size: 52, weight: .semibold))
+                            .monospacedDigit()
+                            .minimumScaleFactor(0.6)
+                            .lineLimit(1)
+                        Text(paceLine)
+                            .font(.body)
+                            .foregroundStyle(TaktTheme.secondaryLabel(for: colorScheme))
+                    }
+                    .padding(.vertical, 8)
+                    .accessibilityElement(children: .combine)
+                }
+
+                Section {
+                    LabeledContent("Planned", value: formatDuration(plannedTotalSeconds))
+                    LabeledContent("Segments", value: "\(segmentCount)")
+                    if let wallSeconds {
+                        LabeledContent("Difference", value: deltaLabel(wallSeconds - plannedTotalSeconds))
                     }
                 }
-                .padding(.horizontal, 24)
-                .padding(.top, 12)
-                .padding(.bottom, 24)
+
+                if let rows = rehearsalRows, !rows.isEmpty {
+                    Section("Segments") {
+                        ForEach(rows) { row in
+                            HStack(alignment: .firstTextBaseline) {
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text(row.title)
+                                    Text("Planned \(formatDuration(row.plannedSeconds))")
+                                        .font(.caption)
+                                        .foregroundStyle(.secondary)
+                                }
+                                Spacer()
+                                VStack(alignment: .trailing, spacing: 2) {
+                                    Text(formatDuration(row.actualSeconds))
+                                        .font(.body.weight(.semibold).monospacedDigit())
+                                    Text(deltaLabel(row.deltaSeconds))
+                                        .font(.caption)
+                                        .foregroundStyle(deltaColor(row.deltaSeconds))
+                                }
+                            }
+                        }
+                    }
+                }
             }
+            .listStyle(.insetGrouped)
+            .scrollContentBackground(.hidden)
             .taktScreenBackground()
             .navigationTitle(presetName)
             .navigationBarTitleDisplayMode(.inline)
@@ -60,113 +100,13 @@ struct SessionSummaryView: View {
                 ToolbarItem(placement: .topBarTrailing) {
                     shareButton
                 }
-            }
-            .safeAreaInset(edge: .bottom) {
-                Button {
-                    onDone()
-                } label: {
-                    Text("Done")
-                }
-                .buttonStyle(TaktPrimaryButtonStyle())
-                .padding(.horizontal, 24)
-                .padding(.top, 12)
-                .padding(.bottom, 8)
-                .background(TaktTheme.background(for: colorScheme).opacity(0.96))
-            }
-        }
-    }
-
-    private var hero: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Text("Talk complete")
-                .font(.subheadline.weight(.semibold))
-                .foregroundStyle(TaktTheme.accent)
-            Text(sessionTimeLabel)
-                .font(.system(size: 56, weight: .semibold))
-                .monospacedDigit()
-                .foregroundStyle(.primary)
-                .minimumScaleFactor(0.6)
-                .lineLimit(1)
-            Text(paceLine)
-                .font(.body)
-                .foregroundStyle(TaktTheme.secondaryLabel(for: colorScheme))
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .accessibilityElement(children: .combine)
-    }
-
-    private var facts: some View {
-        VStack(spacing: 0) {
-            factRow(title: "Planned", value: formatDuration(plannedTotalSeconds))
-            Divider().padding(.leading, 16)
-            factRow(title: "Segments", value: "\(segmentCount)")
-            if let wallSeconds {
-                Divider().padding(.leading, 16)
-                factRow(title: "Difference", value: deltaLabel(wallSeconds - plannedTotalSeconds))
-            }
-        }
-        .background(
-            RoundedRectangle(cornerRadius: TaktTheme.cardRadius, style: .continuous)
-                .fill(TaktTheme.cardBackground(for: colorScheme))
-        )
-        .overlay(
-            RoundedRectangle(cornerRadius: TaktTheme.cardRadius, style: .continuous)
-                .stroke(TaktTheme.cardBorder(for: colorScheme), lineWidth: 1)
-        )
-    }
-
-    private func factRow(title: String, value: String) -> some View {
-        HStack {
-            Text(title)
-                .foregroundStyle(TaktTheme.secondaryLabel(for: colorScheme))
-            Spacer()
-            Text(value)
-                .font(.body.weight(.semibold).monospacedDigit())
-                .foregroundStyle(.primary)
-        }
-        .padding(.horizontal, 16)
-        .frame(minHeight: 48)
-    }
-
-    private func rehearsalList(_ rows: [SessionRehearsalRow]) -> some View {
-        VStack(alignment: .leading, spacing: 12) {
-            Text("Segments")
-                .font(.subheadline.weight(.semibold))
-                .foregroundStyle(TaktTheme.secondaryLabel(for: colorScheme))
-            VStack(spacing: 0) {
-                ForEach(Array(rows.enumerated()), id: \.element.id) { index, row in
-                    HStack(alignment: .firstTextBaseline) {
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(row.title)
-                                .font(.body.weight(.semibold))
-                            Text("Planned \(formatDuration(row.plannedSeconds))")
-                                .font(.caption)
-                                .foregroundStyle(TaktTheme.secondaryLabel(for: colorScheme))
-                        }
-                        Spacer()
-                        VStack(alignment: .trailing, spacing: 2) {
-                            Text(formatDuration(row.actualSeconds))
-                                .font(.body.weight(.semibold).monospacedDigit())
-                            Text(deltaLabel(row.deltaSeconds))
-                                .font(.caption.weight(.medium))
-                                .foregroundStyle(deltaColor(row.deltaSeconds))
-                        }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Done") {
+                        onDone()
                     }
-                    .padding(.horizontal, 16)
-                    .padding(.vertical, 12)
-                    if index < rows.count - 1 {
-                        Divider().padding(.leading, 16)
-                    }
+                    .fontWeight(.semibold)
                 }
             }
-            .background(
-                RoundedRectangle(cornerRadius: TaktTheme.cardRadius, style: .continuous)
-                    .fill(TaktTheme.cardBackground(for: colorScheme))
-            )
-            .overlay(
-                RoundedRectangle(cornerRadius: TaktTheme.cardRadius, style: .continuous)
-                    .stroke(TaktTheme.cardBorder(for: colorScheme), lineWidth: 1)
-            )
         }
     }
 

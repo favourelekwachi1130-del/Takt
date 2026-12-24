@@ -43,7 +43,7 @@ struct PresetListView: View {
                                 .accessibilityLabel("Start \(preset.name)")
                             }
                             .contextMenu {
-                                Button("Start timer") {
+                                Button("Start") {
                                     beginRunIfAllowed(with: preset)
                                 }
                             }
@@ -119,7 +119,8 @@ struct PresetListView: View {
                 let p = Preset(name: "Untitled talk", segments: [Segment(title: "Slide 1", durationSeconds: 180)])
                 presetStore.upsert(p)
             }
-            .buttonStyle(TaktPrimaryButtonStyle())
+            .buttonStyle(.borderedProminent)
+            .tint(TaktTheme.accent)
             .padding(.horizontal, 40)
             Spacer()
         }

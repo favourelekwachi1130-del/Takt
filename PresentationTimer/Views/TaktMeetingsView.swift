@@ -25,7 +25,7 @@ struct TaktMeetingsView: View {
             .navigationTitle("Meetings")
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
-                    Button("Refresh hardware") {
+                    Button("Check listener") {
                         assistant.refreshHardware()
                     }
                 }

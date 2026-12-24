@@ -4,8 +4,6 @@ import SwiftUI
 struct TaktHeroBanner: View {
     var displayName: String
 
-    @Environment(\.colorScheme) private var colorScheme
-
     private var calendar: Calendar {
         var cal = Calendar.current
         cal.timeZone = .current
@@ -45,13 +43,10 @@ struct TaktHeroBanner: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             Text(greetingLine)
-                .font(.largeTitle.weight(.bold))
+                .font(.title2.weight(.semibold))
                 .foregroundStyle(.primary)
                 .lineLimit(2)
                 .minimumScaleFactor(0.8)
-            Text("Start a talk, or pick up where you left off.")
-                .font(.body)
-                .foregroundStyle(TaktTheme.secondaryLabel(for: colorScheme))
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .accessibilityElement(children: .combine)

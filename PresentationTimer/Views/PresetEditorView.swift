@@ -57,7 +57,7 @@ struct PresetEditorView: View {
             }
 
             Section {
-                Button("Start timer") {
+                Button("Start") {
                     presetStore.upsert(preset)
                     beginRun()
                 }

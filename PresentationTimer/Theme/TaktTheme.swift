@@ -23,20 +23,10 @@ enum TaktTheme {
             : Color(red: 0.97, green: 0.96, blue: 0.95)
     }
 
-    /// Root backdrop: a nearly flat field. Accent lives on controls, not the wallpaper.
+    /// Root backdrop: a flat field. Accent lives on controls, not the wallpaper.
     @ViewBuilder
     static func rootBackdrop(for colorScheme: ColorScheme) -> some View {
-        ZStack {
-            background(for: colorScheme)
-            LinearGradient(
-                colors: [
-                    accent.opacity(colorScheme == .dark ? 0.05 : 0.03),
-                    Color.clear
-                ],
-                startPoint: .top,
-                endPoint: UnitPoint(x: 0.5, y: 0.28)
-            )
-        }
+        background(for: colorScheme)
     }
 
     static func cardBackground(for colorScheme: ColorScheme) -> Color {

@@ -64,15 +64,15 @@ struct MiniTimerBar: View {
         .padding(.vertical, 12)
         .frame(minHeight: 56)
         .background(
-            RoundedRectangle(cornerRadius: 18, style: .continuous)
+            RoundedRectangle(cornerRadius: TaktTheme.cardRadius, style: .continuous)
                 .fill(TaktTheme.cardBackground(for: colorScheme))
                 .overlay(
-                    RoundedRectangle(cornerRadius: 18, style: .continuous)
+                    RoundedRectangle(cornerRadius: TaktTheme.cardRadius, style: .continuous)
                         .stroke(TaktTheme.cardBorder(for: colorScheme), lineWidth: 1)
                 )
                 .shadow(color: Color.black.opacity(colorScheme == .dark ? 0.28 : 0.08), radius: 10, y: 4)
         )
-        .contentShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+        .contentShape(RoundedRectangle(cornerRadius: TaktTheme.cardRadius, style: .continuous))
     }
 }
 
