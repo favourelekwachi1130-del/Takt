@@ -117,7 +117,10 @@ def main() -> None:
 
     copy_template(output)
     substitute(output / ".well-known" / "apple-app-site-association", TEAM_ID_PLACEHOLDER, team_id)
-    substitute(output / "import" / "index.html", APPSTORE_ID_PLACEHOLDER, appstore_id)
+    for html in output.rglob("*.html"):
+        text = html.read_text(encoding="utf-8")
+        if APPSTORE_ID_PLACEHOLDER in text:
+            substitute(html, APPSTORE_ID_PLACEHOLDER, appstore_id)
     verify(output, team_id)
 
     print(f"Wrote configured site to {output}")
@@ -129,7 +132,7 @@ def main() -> None:
         "  1. Deploy the folder (or zip) per WebHostingTemplate/CLOUDFLARE-PAGES.txt.\n"
         "  2. Verify: curl -sI https://takt-app.org/.well-known/apple-app-site-association\n"
         "     → expect HTTP 200 and content-type: application/json\n"
-        "  3. Open https://takt-app.org/import/ in a browser and check the App Store button."
+        "  3. Open https://takt-app.org/ and https://takt-app.org/import/ and check the App Store button."
     )
 
 

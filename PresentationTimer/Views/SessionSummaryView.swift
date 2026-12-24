@@ -56,6 +56,9 @@ struct SessionSummaryView: View {
                         Text(paceLine)
                             .font(.body)
                             .foregroundStyle(TaktTheme.secondaryLabel(for: colorScheme))
+                        Text("Planned versus actual. Nothing from this talk left the iPhone.")
+                            .font(.footnote)
+                            .foregroundStyle(.secondary)
                     }
                     .padding(.vertical, 8)
                     .accessibilityElement(children: .combine)

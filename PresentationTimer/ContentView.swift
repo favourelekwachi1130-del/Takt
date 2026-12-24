@@ -365,11 +365,11 @@ struct ContentView: View {
             meetingMicAlert = true
             return
         }
-        if AppSettings.skipDNDPrompt {
-            commitRun(with: preset)
-        } else {
+        if AppSettings.askAboutFocusBeforeTalk {
             pendingRunPreset = preset
             showDNDGate = true
+        } else {
+            commitRun(with: preset)
         }
     }
 

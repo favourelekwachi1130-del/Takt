@@ -98,13 +98,30 @@ struct Preset: Codable, Equatable, Hashable, Identifiable, Sendable {
 extension Preset {
     static let empty = Preset(name: "New preset", segments: [])
 
-    /// Example preset for previews and first launch.
+    /// Planned length of every segment.
+    var plannedDuration: TimeInterval {
+        segments.reduce(0) { $0 + $1.durationSeconds }
+    }
+
+    /// First-launch talk: one minute, three segments, startable immediately.
     static let sample = Preset(
-        name: "Sample talk",
+        name: "One minute",
         segments: [
-            Segment(title: "Intro", durationSeconds: 120),
-            Segment(title: "Main idea", durationSeconds: 180),
-            Segment(title: "Closing", durationSeconds: 90)
+            Segment(
+                title: "Opening",
+                durationSeconds: 20,
+                speakerNote: "Name the room. Say why you are here."
+            ),
+            Segment(
+                title: "The point",
+                durationSeconds: 25,
+                speakerNote: "One idea. Then stop talking about it."
+            ),
+            Segment(
+                title: "Close",
+                durationSeconds: 15,
+                speakerNote: "Land the line. Leave the silence."
+            )
         ],
         firstCueFraction: 0.75
     )

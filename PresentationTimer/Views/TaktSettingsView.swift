@@ -11,6 +11,7 @@ struct TaktSettingsView: View {
     @AppStorage(TaktUserSettings.rehearsalModeKey) private var rehearsalMode = false
     @AppStorage(TaktUserSettings.coachEnabledKey) private var coachEnabled = false
     @AppStorage(TaktUserSettings.startCountdownRitualKey) private var countdownBeforeStart = true
+    @AppStorage("askAboutFocusBeforeTalk") private var askAboutFocusBeforeTalk = false
     @AppStorage(TaktUserSettings.speechEngineKey) private var speechEngineRaw = TaktSpeechEngineKind.automatic.rawValue
 
     @AppStorage(TaktUserSettings.hapticIntensityKey) private var hapticRaw = TaktUserSettings.HapticIntensity.medium.rawValue
@@ -144,10 +145,12 @@ struct TaktSettingsView: View {
                         .tint(TaktTheme.accent)
                     Toggle("Vocal coach by default", isOn: $coachEnabled)
                         .tint(TaktTheme.accent)
+                    Toggle("Ask about Focus before a talk", isOn: $askAboutFocusBeforeTalk)
+                        .tint(TaktTheme.accent)
                 } header: {
                     Text("Timer session")
                 } footer: {
-                    Text("Countdown: 3-2-1 before the segment timer runs. Rehearsal: after a talk, the recap can show planned vs actual time per segment. Vocal coach listens on-device and nudges when time and coverage disagree.")
+                    Text("Countdown: 3-2-1 before the segment timer runs. Rehearsal: after a talk, the recap can show planned vs actual time per segment. Vocal coach listens on-device and nudges when time and coverage disagree. Focus reminder stays off so Start opens the talk.")
                 }
 
                 Section {

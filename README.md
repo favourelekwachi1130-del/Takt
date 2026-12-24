@@ -1,12 +1,14 @@
 # Takt — Presentation Timer for iOS
 
-Takt (bundle name **PresentationTimer**) is a local-first, segment-based timer for talks,
-pitches, and rehearsals. Build a preset of timed segments, run it, and get two pacing
-cues per segment so you always know whether you are on pace — without watching a clock.
+Takt (bundle name **PresentationTimer**) is a local-first iPhone timer for talks and a
+meeting listener. Build a preset of timed segments, run it, and get two pacing cues per
+segment so you always know whether you are on pace — without watching a clock. Meetings
+stay on the iPhone and read back as Messages.
 
 ## Features
 
 - **Segment presets** — ordered segments with titles, durations, and one-line speaker notes.
+  First launch opens a one-minute talk so Start is available immediately.
 - **One recorded clock** — every countdown, widget, notification, and recap reads the same
   timing sample. The screen stays awake while you are looking at a live talk.
 - **Live controls** — pause, resume, next segment (records the time actually spent), and a
@@ -101,6 +103,24 @@ they are accepted only when the note is in the transcript or matches a card alre
 stored on this iPhone. No child model ships in this build. Meeting audio never leaves
 the iPhone.
 
+## Public site
+
+The public face of Takt lives in `WebHostingTemplate/`: home, privacy, shared-plan
+fallback, and the Apple App Site Association file. Run it locally:
+
+```bash
+python3 scripts/serve_takt_web.py
+```
+
+Then open [http://127.0.0.1:8080/](http://127.0.0.1:8080/). Site checks:
+
+```bash
+python3 scripts/test_takt_web.py
+```
+
+The live domain `takt-app.org` is a separate hosting step. This repository does not
+claim the public host is serving until that deploy is verified.
+
 ## Build & test
 
 Open `PresentationTimer.xcodeproj` in Xcode and run the **PresentationTimer** scheme, or
@@ -121,7 +141,7 @@ xcodebuild \
 | `PresentationTimer/` | App source: `Engine/` timer core, `Views/`, `Services/`, `Models/`, `Theme/`, `AppIntents/` |
 | `PresentationTimerTests/` | XCTest unit tests (timer engine, preset share URLs) |
 | `TaktWidgetExtension/` | Widgets + Live Activity extension |
-| `WebHostingTemplate/` | Static site for `takt-app.org`: AASA file, `/import/` fallback page, Cloudflare Pages config |
+| `WebHostingTemplate/` | Public site for `takt-app.org`: home, privacy, AASA file, `/import/` fallback, Cloudflare Pages config |
 | `scripts/` | Helper scripts (see below) |
 | `docs/` | `ARCHITECTURE.md`, `MagSafeListener.md`, `DomainHosting.md`, `preset.schema.json`, `OptionalCloud.md` |
 
@@ -141,14 +161,15 @@ python3 scripts/configure_web_template.py \
    attach the domain — full click-path in `WebHostingTemplate/CLOUDFLARE-PAGES.txt`.
 
 The app's Associated Domains (`applinks:takt-app.org`, `applinks:www.takt-app.org`) are
-already configured in `PresentationTimer/PresentationTimer.entitlements`. The domain is
-registered and currently on client hold, so the public site does not resolve until that
-hold is lifted. See [`docs/DomainHosting.md`](docs/DomainHosting.md).
+already configured in `PresentationTimer/PresentationTimer.entitlements`. See
+[`docs/DomainHosting.md`](docs/DomainHosting.md) for the live-domain checklist.
 
 ## Scripts
 
 | Script | Purpose |
 | --- | --- |
+| `scripts/serve_takt_web.py` | Serve `WebHostingTemplate/` locally on port 8080 |
+| `scripts/test_takt_web.py` | Check the public site pages, AASA content type, and import redirect |
 | `scripts/configure_web_template.py` | Fill `TEAM_ID` / `APPSTORE_NUMERIC_ID` placeholders and package the web template for upload |
 | `scripts/build_alternate_app_icons.py` | Regenerate alternate app icon PNGs from the master `AppIcon.png` |
 | `scripts/generate_app_icon.py` | Thin wrapper that runs the alternate-icon builder |

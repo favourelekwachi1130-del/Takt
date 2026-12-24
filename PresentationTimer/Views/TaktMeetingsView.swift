@@ -21,7 +21,9 @@ struct TaktMeetingsView: View {
             List {
                 recoverySection
                 listenSection
-                knowledgeSection
+                if !store.knowledge.isEmpty {
+                    knowledgeSection
+                }
                 meetingsSection
             }
             .navigationTitle("Meetings")
@@ -122,7 +124,7 @@ struct TaktMeetingsView: View {
         } header: {
             Text("Listen")
         } footer: {
-            Text("Recording and audio stay on this iPhone. Start only after the room knows you are listening. The transcript keeps the words and language that were spoken. Speakers are labeled Speaker 1, Speaker 2 until you type a name.")
+            Text("Audio stays on this iPhone. Start after the room knows you are listening. Stop and Interpret opens the recap.")
         }
     }
 
@@ -163,7 +165,7 @@ struct TaktMeetingsView: View {
     private var meetingsSection: some View {
         Section("Meetings") {
             if store.meetings.filter({ !$0.isUnfinished }).isEmpty {
-                ContentUnavailableView("No Meetings Yet", systemImage: "waveform", description: Text("Start listening when the room knows you are recording."))
+                ContentUnavailableView("No Meetings Yet", systemImage: "waveform", description: Text("Listen when the room knows. Stop and Interpret opens the recap."))
                     .listRowBackground(Color.clear)
                     .listRowSeparator(.hidden)
             } else {
@@ -193,7 +195,7 @@ struct TaktMeetingsView: View {
 
     private var startCard: some View {
         VStack(alignment: .leading, spacing: 12) {
-            TextField("Meeting title", text: $title)
+            TextField("Meeting", text: $title)
             Picker("Listen with", selection: $source) {
                 ForEach(TaktListenSource.allCases, id: \.self) { item in
                     Text(item.displayName).tag(item)
@@ -347,10 +349,6 @@ struct TaktMeetingsView: View {
                 .foregroundStyle(.secondary)
         } else if source == .magSafeListener {
             Text("MagSafe listener is not connected. Attach the Takt listener, or switch to the iPhone microphone.")
-                .font(.caption)
-                .foregroundStyle(.secondary)
-        } else {
-            Text("MagSafe listener is not connected.")
                 .font(.caption)
                 .foregroundStyle(.secondary)
         }

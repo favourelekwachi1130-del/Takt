@@ -1,7 +1,14 @@
 Takt (PresentationTimer) — web hosting for takt-app.org
 ======================================================
 
-Fast path: from the repo root, run
+This folder is the public face of Takt: home, privacy, shared-plan fallback,
+and the Apple App Site Association file.
+
+Run it locally from the repo root:
+  python3 scripts/serve_takt_web.py
+Then open http://127.0.0.1:8080/
+
+Fast path for deploy: from the repo root, run
   python3 scripts/configure_web_template.py --team-id ABCDE12345 --appstore-id 1234567890 --zip
 It validates your IDs, fills every placeholder below into a copy of this folder, and
 produces a zip ready for Cloudflare upload. The steps below describe the manual route.
@@ -18,11 +25,13 @@ Cloudflare: see CLOUDFLARE-PAGES.txt for a full click-path (Pages + custom domai
    - Serve with Content-Type: application/json (many hosts do this by default for extensionless JSON).
    - No file extension on apple-app-site-association.
 
-2) Fallback page (Safari / reviewers without the app)
-   - Upload the "import" folder so this URL works:
-     https://takt-app.org/import/
-   - Open import/index.html and replace APPSTORE_NUMERIC_ID with your App Store app id from App Store Connect.
-   - When someone opens a shared link in the browser, they see install instructions and an App Store button.
+2) Public pages
+   - Home: https://takt-app.org/
+   - Privacy: https://takt-app.org/privacy/
+   - Shared-plan fallback: https://takt-app.org/import/
+   - Replace APPSTORE_NUMERIC_ID in import/index.html with the App Store app id
+     from App Store Connect. Until that id is real, the fallback page does not
+     show a download button.
 
 3) DNS
    - Point takt-app.org (and optionally www.takt-app.org) at your static host or CDN.

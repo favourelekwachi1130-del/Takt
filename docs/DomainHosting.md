@@ -4,7 +4,9 @@ Share links use `https://takt-app.org/import?p=…`. Associated Domains already 
 
 ## Current public status
 
-As of 23 December 2026 the domain is registered at Dynadot and points its nameservers at Cloudflare, and the registry status includes **client hold**. Public DNS does not resolve the host while that hold is in place, so the site and Universal Links are not live.
+The repository now contains a runnable public site in `WebHostingTemplate/`: home, privacy, shared-plan fallback, and the AASA file. Serve it locally with `python3 scripts/serve_takt_web.py`.
+
+As of 23 December 2026 the domain was registered at Dynadot with Cloudflare nameservers and a **client hold**. This environment could not complete a TLS handshake to `takt-app.org` on 24 December 2026, so the live host is not treated as verified. Universal Links stay unverified until the public site and AASA file actually respond.
 
 This repository does not contain registrar or Cloudflare credentials and does not invent an Apple Team ID.
 
@@ -20,7 +22,9 @@ python3 scripts/configure_web_template.py \
 ```
 
 4. Publish `build/takt-web/` so these URLs respond:
+   - `https://takt-app.org/`
+   - `https://takt-app.org/privacy/`
    - `https://takt-app.org/.well-known/apple-app-site-association`
    - `https://takt-app.org/import/`
 
-The template in `WebHostingTemplate/` is ready for that upload. `apple-app-site-association` still contains the placeholder `TEAM_ID` until the script is run with a real id.
+The site in `WebHostingTemplate/` is ready for that upload. `apple-app-site-association` still contains the placeholder `TEAM_ID` until the script is run with a real id.

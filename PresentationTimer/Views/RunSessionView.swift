@@ -80,6 +80,7 @@ struct RunSessionView: View {
                     }
                     .tint(TaktTheme.accent)
                     .disabled(prelaunch != .live)
+                    .accessibilityHint("Keeps the talk running. The clock stays on the Island.")
                 }
                 ToolbarItem(placement: .topBarTrailing) {
                     Button("End Talk", role: .destructive) {
@@ -503,7 +504,7 @@ struct RunSessionView: View {
             Text("Talk complete")
                 .font(.title.weight(.semibold))
 
-            Text("Save the recap, then the timer and Dynamic Island clear.")
+            Text("Save the recap. The Island clears with the talk.")
                 .font(.subheadline)
                 .multilineTextAlignment(.center)
                 .foregroundStyle(TaktTheme.secondaryLabel(for: colorScheme))

@@ -15,7 +15,7 @@ struct TaktHomeView: View {
     @State private var statSheet: StatInfoSheet?
     @State private var showPitchBrief = false
     @State private var secondBeat = 0
-    @ScaledMetric(relativeTo: .largeTitle) private var liveFigureSize: CGFloat = 48
+    @ScaledMetric(relativeTo: .largeTitle) private var liveFigureSize: CGFloat = 56
 
     private var nextPreset: Preset? {
         presetStore.presets.first
@@ -135,6 +135,8 @@ struct TaktHomeView: View {
             .buttonStyle(.borderedProminent)
             .controlSize(.large)
             .tint(TaktTheme.accent)
+        } footer: {
+            Text("The same clock stays on the Island while this talk is live.")
         }
     }
 
@@ -167,14 +169,30 @@ struct TaktHomeView: View {
     private var nextTalkSection: some View {
         if let preset = nextPreset {
             Section {
-                VStack(alignment: .leading, spacing: 6) {
+                VStack(alignment: .leading, spacing: 10) {
                     Text(preset.name)
                         .font(.title2.weight(.semibold))
+                    Text(TaktTimeDisplay.elapsedClock(preset.plannedDuration))
+                        .font(.system(size: liveFigureSize, weight: .semibold))
+                        .monospacedDigit()
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.6)
                     Text(planCaption(preset))
                         .font(.subheadline)
                         .foregroundStyle(.secondary)
+                    ForEach(preset.segments.prefix(4)) { segment in
+                        HStack(alignment: .firstTextBaseline) {
+                            Text(segment.title)
+                            Spacer()
+                            Text(TaktTimeDisplay.elapsedClock(segment.durationSeconds))
+                                .font(.subheadline.monospacedDigit())
+                                .foregroundStyle(.secondary)
+                        }
+                        .font(.subheadline)
+                    }
                 }
-                .padding(.vertical, 4)
+                .padding(.vertical, 6)
+                .accessibilityElement(children: .combine)
 
                 Button {
                     launchPresentation?(preset)
@@ -186,25 +204,31 @@ struct TaktHomeView: View {
                 .controlSize(.large)
                 .tint(TaktTheme.accent)
                 .disabled(preset.segments.isEmpty)
+                .accessibilityHint("Starts this talk. Minimize to keep the clock on the Island.")
 
                 Button("Edit Plan") {
                     path.append(preset.id)
                 }
             } header: {
                 Text("Next Talk")
+            } footer: {
+                Text("Minimize after Start and the clock stays on the Island.")
             }
         } else {
             Section {
                 ContentUnavailableView {
                     Label("No Talks Yet", systemImage: "timer")
                 } description: {
-                    Text("Create a plan with timed segments, then start when you are ready.")
+                    Text("Start a one-minute talk, or make a plan with timed segments.")
                 } actions: {
-                    Button("New Plan") {
-                        createNewPresentation()
+                    Button("Start One Minute") {
+                        startFirstTalk()
                     }
                     .buttonStyle(.borderedProminent)
                     .tint(TaktTheme.accent)
+                    Button("New Plan") {
+                        createNewPresentation()
+                    }
                 }
                 .listRowBackground(Color.clear)
                 .listRowSeparator(.hidden)
@@ -266,8 +290,13 @@ struct TaktHomeView: View {
     private func planCaption(_ preset: Preset) -> String {
         let count = preset.segments.count
         let word = count == 1 ? "segment" : "segments"
-        let total = TaktTimeDisplay.elapsedClock(preset.segments.reduce(0) { $0 + $1.durationSeconds })
-        return "\(count) \(word) · \(total)"
+        return "\(count) \(word)"
+    }
+
+    private func startFirstTalk() {
+        let talk = Preset.sample
+        presetStore.upsert(talk)
+        launchPresentation?(talk)
     }
 
     private func createNewPresentation() {

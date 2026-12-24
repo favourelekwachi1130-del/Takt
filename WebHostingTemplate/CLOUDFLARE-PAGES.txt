@@ -77,6 +77,8 @@ You should see:
 Should print JSON starting with { "applinks"
 
 Open in a browser:
+  https://takt-app.org/
+  https://takt-app.org/privacy/
   https://takt-app.org/import/
   https://takt-app.org/import?p=test
   (After _redirects: /import should 308 to /import/ and preserve query string on the landing page.)

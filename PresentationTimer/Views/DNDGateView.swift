@@ -6,7 +6,7 @@ struct DNDGateView: View {
     @Binding var isPresented: Bool
     var onContinue: () -> Void
 
-    @State private var skipNextTime = AppSettings.skipDNDPrompt
+    @State private var skipNextTime = !AppSettings.askAboutFocusBeforeTalk
 
     var body: some View {
         NavigationStack {
@@ -32,6 +32,7 @@ struct DNDGateView: View {
 
                 Toggle("Do not show this again", isOn: $skipNextTime)
                     .onChange(of: skipNextTime) { _, v in
+                        AppSettings.askAboutFocusBeforeTalk = !v
                         AppSettings.skipDNDPrompt = v
                     }
 
@@ -48,6 +49,7 @@ struct DNDGateView: View {
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Continue") {
+                        AppSettings.askAboutFocusBeforeTalk = !skipNextTime
                         AppSettings.skipDNDPrompt = skipNextTime
                         isPresented = false
                         onContinue()
