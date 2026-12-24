@@ -26,6 +26,8 @@ struct TaktTranscriptLine: Equatable, Codable, Sendable, Identifiable {
     var isFinal: Bool
     /// User-assigned name. The app never invents a speaker.
     var speakerLabel: String?
+    /// Anonymous cluster or pause-turn index (1-based). Never a person's name.
+    var speakerIndex: Int?
     var turnIndex: Int
 
     init(
@@ -34,6 +36,7 @@ struct TaktTranscriptLine: Equatable, Codable, Sendable, Identifiable {
         text: String,
         isFinal: Bool,
         speakerLabel: String? = nil,
+        speakerIndex: Int? = nil,
         turnIndex: Int = 0
     ) {
         self.id = id
@@ -41,11 +44,12 @@ struct TaktTranscriptLine: Equatable, Codable, Sendable, Identifiable {
         self.text = text
         self.isFinal = isFinal
         self.speakerLabel = speakerLabel
+        self.speakerIndex = speakerIndex
         self.turnIndex = turnIndex
     }
 
     enum CodingKeys: String, CodingKey {
-        case id, spokenAt, text, isFinal, speakerLabel, turnIndex
+        case id, spokenAt, text, isFinal, speakerLabel, speakerIndex, turnIndex
     }
 
     init(from decoder: Decoder) throws {
@@ -55,6 +59,7 @@ struct TaktTranscriptLine: Equatable, Codable, Sendable, Identifiable {
         text = try c.decode(String.self, forKey: .text)
         isFinal = try c.decode(Bool.self, forKey: .isFinal)
         speakerLabel = try c.decodeIfPresent(String.self, forKey: .speakerLabel)
+        speakerIndex = try c.decodeIfPresent(Int.self, forKey: .speakerIndex)
         turnIndex = try c.decodeIfPresent(Int.self, forKey: .turnIndex) ?? 0
     }
 }
@@ -69,6 +74,8 @@ struct TaktMeetingRecord: Equatable, Codable, Sendable, Identifiable {
     var interpretation: TaktMeetingInterpretation?
     var consentGrantedAt: Date?
     var audioFileName: String?
+    /// How speaker turns were sensed. Labels stay anonymous either way.
+    var speakerSense: TaktSpeakerSense?
 
     var transcriptText: String {
         lines.filter(\.isFinal).map(\.text).joined(separator: " ")
@@ -77,7 +84,7 @@ struct TaktMeetingRecord: Equatable, Codable, Sendable, Identifiable {
     var isUnfinished: Bool { endedAt == nil }
 
     enum CodingKeys: String, CodingKey {
-        case id, title, startedAt, endedAt, source, lines, interpretation, consentGrantedAt, audioFileName
+        case id, title, startedAt, endedAt, source, lines, interpretation, consentGrantedAt, audioFileName, speakerSense
     }
 
     init(
@@ -89,7 +96,8 @@ struct TaktMeetingRecord: Equatable, Codable, Sendable, Identifiable {
         lines: [TaktTranscriptLine],
         interpretation: TaktMeetingInterpretation?,
         consentGrantedAt: Date? = nil,
-        audioFileName: String? = nil
+        audioFileName: String? = nil,
+        speakerSense: TaktSpeakerSense? = nil
     ) {
         self.id = id
         self.title = title
@@ -100,6 +108,7 @@ struct TaktMeetingRecord: Equatable, Codable, Sendable, Identifiable {
         self.interpretation = interpretation
         self.consentGrantedAt = consentGrantedAt
         self.audioFileName = audioFileName
+        self.speakerSense = speakerSense
     }
 
     init(from decoder: Decoder) throws {
@@ -113,6 +122,7 @@ struct TaktMeetingRecord: Equatable, Codable, Sendable, Identifiable {
         interpretation = try c.decodeIfPresent(TaktMeetingInterpretation.self, forKey: .interpretation)
         consentGrantedAt = try c.decodeIfPresent(Date.self, forKey: .consentGrantedAt)
         audioFileName = try c.decodeIfPresent(String.self, forKey: .audioFileName)
+        speakerSense = try c.decodeIfPresent(TaktSpeakerSense.self, forKey: .speakerSense)
     }
 }
 
@@ -225,22 +235,22 @@ enum TaktMeetingTitle {
 }
 
 enum TaktTranscriptTurns {
-    static let pauseThreshold: TimeInterval = 2.5
+    static let pauseThreshold: TimeInterval = TaktSpeakerTurns.pauseThreshold
 
     /// Groups consecutive lines into turns when the pause between them is short.
-    static func assign(_ lines: [TaktTranscriptLine], pause: TimeInterval = pauseThreshold) -> [TaktTranscriptLine] {
-        var result: [TaktTranscriptLine] = []
-        var turn = 0
-        var previous: Date?
-        for var line in lines {
-            if let previous, line.spokenAt.timeIntervalSince(previous) > pause {
-                turn += 1
-            }
-            line.turnIndex = turn
-            result.append(line)
-            previous = line.spokenAt
-        }
-        return result
+    /// Interjections stay their own turns. Speaker labels stay user-assigned.
+    static func assign(
+        _ lines: [TaktTranscriptLine],
+        pause: TimeInterval = pauseThreshold,
+        meetingStartedAt: Date? = nil,
+        segments: [TaktTimedSpeaker] = []
+    ) -> [TaktTranscriptLine] {
+        TaktSpeakerTurns.assign(
+            lines,
+            pause: pause,
+            meetingStartedAt: meetingStartedAt,
+            segments: segments
+        )
     }
 }
 
@@ -255,18 +265,30 @@ struct TaktRootedMeetingInterpreter: TaktMeetingInterpreting {
         let finals = meeting.lines.filter { $0.isFinal && !$0.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
         let decisions = finals.compactMap { line -> TaktCitedNote? in
             guard Self.isDecision(line.text) else { return nil }
-            return TaktCitedNote(text: line.text, sourceID: line.id.uuidString, sourceLabel: "Said in this meeting")
+            return TaktCitedNote(
+                text: line.text,
+                sourceID: line.id.uuidString,
+                sourceLabel: Self.saidLabel(for: line)
+            )
         }
         let decisionIDs = Set(decisions.map(\.sourceID))
         let actions = finals.compactMap { line -> TaktCitedNote? in
             guard Self.isAction(line.text) else { return nil }
             // A decided line stays a decision unless it also assigns work.
             if decisionIDs.contains(line.id.uuidString), !Self.hasOwnershipCue(line.text) { return nil }
-            return TaktCitedNote(text: line.text, sourceID: line.id.uuidString, sourceLabel: "Said in this meeting")
+            return TaktCitedNote(
+                text: line.text,
+                sourceID: line.id.uuidString,
+                sourceLabel: Self.saidLabel(for: line)
+            )
         }
         let questions = finals.compactMap { line -> TaktCitedNote? in
             guard Self.isQuestion(line.text) else { return nil }
-            return TaktCitedNote(text: line.text, sourceID: line.id.uuidString, sourceLabel: "Asked in this meeting")
+            return TaktCitedNote(
+                text: line.text,
+                sourceID: line.id.uuidString,
+                sourceLabel: Self.askedLabel(for: line)
+            )
         }
 
         let prior = knowledge.filter { $0.meetingID != meeting.id }
@@ -310,6 +332,15 @@ struct TaktRootedMeetingInterpreter: TaktMeetingInterpreting {
             remembered: remembered,
             generatedAt: meeting.endedAt ?? meeting.startedAt
         )
+    }
+
+    /// Attribution uses the anonymous cluster or a name the user typed. Never a guessed person.
+    static func saidLabel(for line: TaktTranscriptLine) -> String {
+        "Said by \(TaktSpeakerTurns.displayName(for: line)) in this meeting"
+    }
+
+    static func askedLabel(for line: TaktTranscriptLine) -> String {
+        "Asked by \(TaktSpeakerTurns.displayName(for: line)) in this meeting"
     }
 
     static func isDecision(_ text: String) -> Bool {

@@ -44,6 +44,7 @@ final class TaktLiveAudioCapture: @unchecked Sendable {
             guard let self, !self.isStopped else { return }
             self.writer?.append(buffer)
             if let copy = TaktPCMBufferCopy.copy(buffer) {
+                TaktMeetingSampleStore.shared.append(copy)
                 onBuffer(copy)
             }
         }

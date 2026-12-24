@@ -231,6 +231,7 @@ final class TaktSpeechEngineTests: XCTestCase {
         let grouped = TaktTranscriptTurns.assign(lines)
         XCTAssertEqual(grouped.map(\.turnIndex), [0, 1])
         XCTAssertTrue(grouped.allSatisfy { $0.speakerLabel == nil })
+        XCTAssertEqual(grouped.map { TaktSpeakerTurns.displayName(for: $0) }, ["Speaker 1", "Speaker 2"])
     }
 }
 

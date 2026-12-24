@@ -7,7 +7,7 @@ import FluidAudio
 
 /// On-device FluidAudio Parakeet Ultra streaming. Meeting audio is fed from
 /// Takt's own tap so MagSafe routing and the CAF writer stay under Takt's
-/// control. Diarization is not used: speaker names stay user-assigned.
+/// control. Meeting speaker turns are clustered separately and stay anonymous.
 final class TaktFluidAudioTranscriber: TaktSpeechTranscribing, @unchecked Sendable {
     func prepareModels() async throws {
         #if canImport(FluidAudio)

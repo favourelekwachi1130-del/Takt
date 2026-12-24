@@ -12,30 +12,36 @@ final class TaktMeetingAssistant: ObservableObject {
     @Published private(set) var lastError: String?
     @Published private(set) var activeMeeting: TaktMeetingRecord?
     @Published private(set) var hardware = TaktMagSafeListener.status()
+    @Published private(set) var speakerSense: TaktSpeakerSense = .pause
 
     private let store: TaktMeetingStore
     private let transcriber: any TaktSpeechTranscribing
     private let interpreter: any TaktMeetingInterpreting
     private let microphoneGate: TaktMicrophoneGate
+    private let diarizer: any TaktMeetingDiarizing
     private let now: () -> Date
 
     private var listenTask: Task<Void, Never>?
     private var clockTask: Task<Void, Never>?
+    private var diarizeTask: Task<Void, Never>?
     private var routeObserver: NSObjectProtocol?
     private var startedAt: Date?
     private var activeSource: TaktListenSource?
+    private var liveSegments: [TaktTimedSpeaker] = []
 
     init(
         store: TaktMeetingStore,
         transcriber: any TaktSpeechTranscribing = TaktSpeechEngines.makeDefault(),
         interpreter: any TaktMeetingInterpreting = TaktRootedMeetingInterpreter(),
         microphoneGate: TaktMicrophoneGate? = nil,
+        diarizer: any TaktMeetingDiarizing = TaktOnDeviceMeetingDiarizer(),
         now: @escaping () -> Date = Date.init
     ) {
         self.store = store
         self.transcriber = transcriber
         self.interpreter = interpreter
         self.microphoneGate = microphoneGate ?? TaktMicrophoneGate()
+        self.diarizer = diarizer
         self.now = now
     }
 
@@ -75,7 +81,8 @@ final class TaktMeetingAssistant: ObservableObject {
             lines: [],
             interpretation: nil,
             consentGrantedAt: started,
-            audioFileName: audioName
+            audioFileName: audioName,
+            speakerSense: .pause
         )
         activeMeeting = meeting
         activeSource = source
@@ -83,9 +90,13 @@ final class TaktMeetingAssistant: ObservableObject {
         partialText = ""
         elapsed = 0
         lastError = nil
+        speakerSense = .pause
+        liveSegments = []
         isListening = true
         store.upsert(meeting)
         watchMagSafeRouteIfNeeded(source: source)
+        TaktMeetingSampleStore.shared.start()
+        startLiveDiarization()
 
         let recordingURL = store.audioFileURL(named: audioName)
         listenTask = Task { [weak self, transcriber] in
@@ -102,7 +113,7 @@ final class TaktMeetingAssistant: ObservableObject {
             } catch {
                 if self?.liveLines.isEmpty == false || self?.partialText.isEmpty == false {
                     self?.lastError = Self.describe(error)
-                    _ = self?.stopAndInterpret()
+                    _ = await self?.stopAndInterpret()
                 } else {
                     self?.failListening(error)
                 }
@@ -120,17 +131,24 @@ final class TaktMeetingAssistant: ObservableObject {
 
     /// Stops capture, interprets the recording, and stores what was learned.
     @discardableResult
-    func stopAndInterpret() -> TaktMeetingRecord? {
+    func stopAndInterpret() async -> TaktMeetingRecord? {
+        let finishing = listenTask
         listenTask?.cancel()
         clockTask?.cancel()
+        diarizeTask?.cancel()
         listenTask = nil
         clockTask = nil
+        diarizeTask = nil
         stopWatchingRoute()
         isListening = false
         activeSource = nil
         microphoneGate.release(.meeting)
+        await finishing?.value
 
-        guard var meeting = activeMeeting else { return nil }
+        guard var meeting = activeMeeting else {
+            TaktMeetingSampleStore.shared.stop()
+            return nil
+        }
         if !partialText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
             let line = TaktTranscriptLine(spokenAt: now(), text: partialText, isFinal: true)
             meeting.lines.append(line)
@@ -138,21 +156,29 @@ final class TaktMeetingAssistant: ObservableObject {
             partialText = ""
         }
         meeting.endedAt = now()
-        meeting.lines = TaktTranscriptTurns.assign(liveLines)
+        let sensed = await sensedTurns(for: meeting, liveLines: liveLines)
+        meeting.lines = sensed.lines
+        meeting.speakerSense = sensed.sense
+        liveLines = sensed.lines
+        speakerSense = sensed.sense
         let interpretation = interpreter.interpret(meeting: meeting, knowledge: store.knowledge)
         meeting.interpretation = interpretation
         store.upsert(meeting)
         store.learn(from: meeting, interpretation: interpretation)
         activeMeeting = meeting
         startedAt = nil
+        liveSegments = []
+        TaktMeetingSampleStore.shared.stop()
         return meeting
     }
 
     @discardableResult
-    func interpretRecovered(_ meeting: TaktMeetingRecord) -> TaktMeetingRecord {
+    func interpretRecovered(_ meeting: TaktMeetingRecord) async -> TaktMeetingRecord {
         var recovered = meeting
         recovered.endedAt = recovered.endedAt ?? now()
-        recovered.lines = TaktTranscriptTurns.assign(recovered.lines)
+        let sensed = await sensedTurns(for: recovered, liveLines: recovered.lines)
+        recovered.lines = sensed.lines
+        recovered.speakerSense = sensed.sense
         let interpretation = interpreter.interpret(meeting: recovered, knowledge: store.knowledge)
         recovered.interpretation = interpretation
         store.upsert(recovered)
@@ -164,15 +190,87 @@ final class TaktMeetingAssistant: ObservableObject {
         store.deleteMeeting(id: meeting.id)
     }
 
+    private func startLiveDiarization() {
+        diarizeTask = Task { [weak self, diarizer] in
+            let ready = await diarizer.prepare()
+            guard let self else { return }
+            if ready {
+                self.speakerSense = .diarization
+                self.activeMeeting?.speakerSense = .diarization
+            }
+            guard ready else { return }
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .seconds(2))
+                guard !Task.isCancelled, self.isListening else { return }
+                let window = TaktMeetingSampleStore.shared.snapshotSuffix(seconds: 20)
+                guard window.samples.count >= Int(TaktAudioResampler.whisperSampleRate * 1.2) else { continue }
+                let spans = await diarizer.diarize(samples: window.samples)
+                let shifted = spans.map {
+                    TaktTimedSpeaker(
+                        clusterID: $0.clusterID,
+                        start: $0.start + window.startOffset,
+                        end: $0.end + window.startOffset
+                    )
+                }
+                self.applyLiveSegments(shifted, windowStart: window.startOffset)
+            }
+        }
+    }
+
+    private func applyLiveSegments(_ spans: [TaktTimedSpeaker], windowStart: TimeInterval) {
+        liveSegments.removeAll { $0.end >= windowStart }
+        liveSegments.append(contentsOf: spans)
+        guard let startedAt else { return }
+        liveLines = TaktTranscriptTurns.assign(
+            liveLines,
+            meetingStartedAt: startedAt,
+            segments: liveSegments
+        )
+        activeMeeting?.lines = liveLines
+        if speakerSense == .diarization, let meeting = activeMeeting {
+            store.upsert(meeting)
+        }
+    }
+
+    private func sensedTurns(
+        for meeting: TaktMeetingRecord,
+        liveLines: [TaktTranscriptLine]
+    ) async -> (lines: [TaktTranscriptLine], sense: TaktSpeakerSense) {
+        var samples = TaktMeetingSampleStore.shared.snapshot()
+        if samples.isEmpty, let name = meeting.audioFileName {
+            samples = TaktMeetingAudioLoader.mono16kSamples(from: store.audioFileURL(named: name))
+        }
+        var segments = liveSegments
+        var sense: TaktSpeakerSense = liveSegments.isEmpty ? .pause : .diarization
+        let ready = await diarizer.prepare()
+        if ready {
+            let full = await diarizer.diarize(samples: samples)
+            if !full.isEmpty {
+                segments = full
+                sense = .diarization
+            }
+        }
+        let lines = TaktTranscriptTurns.assign(
+            liveLines,
+            meetingStartedAt: meeting.startedAt,
+            segments: sense == .diarization ? segments : []
+        )
+        return (lines, sense)
+    }
+
     private func failListening(_ error: Error) {
         listenTask?.cancel()
         clockTask?.cancel()
+        diarizeTask?.cancel()
         listenTask = nil
         clockTask = nil
+        diarizeTask = nil
         stopWatchingRoute()
         isListening = false
         activeSource = nil
         startedAt = nil
+        liveSegments = []
+        TaktMeetingSampleStore.shared.stop()
         microphoneGate.release(.meeting)
         if let id = activeMeeting?.id {
             store.deleteMeeting(id: id)
@@ -199,7 +297,7 @@ final class TaktMeetingAssistant: ObservableObject {
         refreshHardware()
         guard isListening, activeSource == .magSafeListener, !hardware.connected else { return }
         lastError = "The MagSafe listener disconnected. Listening stopped so the phone mic is not treated as the hardware."
-        _ = stopAndInterpret()
+        Task { await stopAndInterpret() }
     }
 
     private func stopWatchingRoute() {
@@ -216,10 +314,15 @@ final class TaktMeetingAssistant: ObservableObject {
             var line = TaktTranscriptLine(spokenAt: now(), text: text, isFinal: true)
             var lines = liveLines
             lines.append(line)
-            lines = TaktTranscriptTurns.assign(lines)
+            lines = TaktTranscriptTurns.assign(
+                lines,
+                meetingStartedAt: startedAt,
+                segments: liveSegments
+            )
             line = lines.last ?? line
             liveLines = lines
             activeMeeting?.lines = lines
+            activeMeeting?.speakerSense = speakerSense
             partialText = ""
             if let meeting = activeMeeting {
                 store.upsert(meeting)

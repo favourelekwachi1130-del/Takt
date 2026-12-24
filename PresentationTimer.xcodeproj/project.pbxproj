@@ -101,6 +101,11 @@ objects = {
 		A1000000000000000000009A /* Whisper-MIT.txt in Resources */ = {isa = PBXBuildFile; fileRef = B1000000000000000000009A /* Whisper-MIT.txt */; };
 		A1000000000000000000009B /* FluidAudio-Apache-2.0.txt in Resources */ = {isa = PBXBuildFile; fileRef = B1000000000000000000009B /* FluidAudio-Apache-2.0.txt */; };
 		A1000000000000000000009C /* CC-BY-4.0.txt in Resources */ = {isa = PBXBuildFile; fileRef = B1000000000000000000009C /* CC-BY-4.0.txt */; };
+		A1000000000000000000009D /* TaktSpeakerTurns.swift in Sources */ = {isa = PBXBuildFile; fileRef = B1000000000000000000009D /* TaktSpeakerTurns.swift */; };
+		A1000000000000000000009E /* TaktMeetingDiarizer.swift in Sources */ = {isa = PBXBuildFile; fileRef = B1000000000000000000009E /* TaktMeetingDiarizer.swift */; };
+		A1000000000000000000009F /* TaktMeetingSampleStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = B1000000000000000000009F /* TaktMeetingSampleStore.swift */; };
+		A100000000000000000000A0 /* TaktSpeakerTurnsTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B100000000000000000000A0 /* TaktSpeakerTurnsTests.swift */; };
+		A100000000000000000000A1 /* SpeakerKit in Frameworks */ = {isa = PBXBuildFile; productRef = P20000000000000000000003 /* SpeakerKit */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -198,6 +203,10 @@ objects = {
 		B1000000000000000000009A /* Whisper-MIT.txt */ = {isa = PBXFileReference; lastKnownFileType = text; path = Whisper-MIT.txt; sourceTree = "<group>"; };
 		B1000000000000000000009B /* FluidAudio-Apache-2.0.txt */ = {isa = PBXFileReference; lastKnownFileType = text; path = FluidAudio-Apache-2.0.txt; sourceTree = "<group>"; };
 		B1000000000000000000009C /* CC-BY-4.0.txt */ = {isa = PBXFileReference; lastKnownFileType = text; path = CC-BY-4.0.txt; sourceTree = "<group>"; };
+		B1000000000000000000009D /* TaktSpeakerTurns.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TaktSpeakerTurns.swift; sourceTree = "<group>"; };
+		B1000000000000000000009E /* TaktMeetingDiarizer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TaktMeetingDiarizer.swift; sourceTree = "<group>"; };
+		B1000000000000000000009F /* TaktMeetingSampleStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TaktMeetingSampleStore.swift; sourceTree = "<group>"; };
+		B100000000000000000000A0 /* TaktSpeakerTurnsTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TaktSpeakerTurnsTests.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -207,6 +216,7 @@ objects = {
 			files = (
 				A10000000000000000000097 /* WhisperKit in Frameworks */,
 				A10000000000000000000098 /* FluidAudio in Frameworks */,
+				A100000000000000000000A1 /* SpeakerKit in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -304,6 +314,7 @@ objects = {
 				B10000000000000000000064 /* TaktRAG.swift */,
 				B10000000000000000000073 /* TaktTimingRecord.swift */,
 				B10000000000000000000075 /* TaktMeetingMind.swift */,
+				B1000000000000000000009D /* TaktSpeakerTurns.swift */,
 				B10000000000000000000085 /* TaktCoachDeck.swift */,
 			);
 			path = Engine;
@@ -339,6 +350,8 @@ objects = {
 				B10000000000000000000077 /* TaktMagSafeListener.swift */,
 				B10000000000000000000079 /* TaktMeetingStore.swift */,
 				B1000000000000000000007B /* TaktMeetingAssistant.swift */,
+				B1000000000000000000009E /* TaktMeetingDiarizer.swift */,
+				B1000000000000000000009F /* TaktMeetingSampleStore.swift */,
 				B10000000000000000000081 /* TaktMicrophoneGate.swift */,
 				B10000000000000000000083 /* TaktMeetingAudio.swift */,
 			);
@@ -401,6 +414,7 @@ objects = {
 				B10000000000000000000070 /* TaktTimeDisplayTests.swift */,
 				B1000000000000000000007F /* TaktMeetingMindTests.swift */,
 				B10000000000000000000095 /* TaktSpeechEngineTests.swift */,
+				B100000000000000000000A0 /* TaktSpeakerTurnsTests.swift */,
 			);
 			path = PresentationTimerTests;
 			sourceTree = "<group>";
@@ -436,6 +450,7 @@ objects = {
 			packageProductDependencies = (
 				P20000000000000000000001 /* WhisperKit */,
 				P20000000000000000000002 /* FluidAudio */,
+				P20000000000000000000003 /* SpeakerKit */,
 			);
 			productName = PresentationTimer;
 			productReference = C10000000000000000000001 /* PresentationTimer.app */;
@@ -618,6 +633,9 @@ objects = {
 				A10000000000000000000078 /* TaktMeetingStore.swift in Sources */,
 				A1000000000000000000007A /* TaktMeetingAssistant.swift in Sources */,
 				A1000000000000000000007C /* TaktMeetingsView.swift in Sources */,
+				A1000000000000000000009D /* TaktSpeakerTurns.swift in Sources */,
+				A1000000000000000000009E /* TaktMeetingDiarizer.swift in Sources */,
+				A1000000000000000000009F /* TaktMeetingSampleStore.swift in Sources */,
 				A10000000000000000000080 /* TaktMicrophoneGate.swift in Sources */,
 				A10000000000000000000082 /* TaktMeetingAudio.swift in Sources */,
 				A10000000000000000000084 /* TaktCoachDeck.swift in Sources */,
@@ -640,6 +658,7 @@ objects = {
 				A10000000000000000000069 /* TaktTimeDisplayTests.swift in Sources */,
 				A1000000000000000000007E /* TaktMeetingMindTests.swift in Sources */,
 				A10000000000000000000095 /* TaktSpeechEngineTests.swift in Sources */,
+				A100000000000000000000A0 /* TaktSpeakerTurnsTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -813,7 +832,7 @@ objects = {
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_ENTITLEMENTS = PresentationTimer/PresentationTimer.personal.entitlements;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 10;
+				CURRENT_PROJECT_VERSION = 11;
 				DEVELOPMENT_TEAM = "";
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
@@ -849,7 +868,7 @@ objects = {
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_ENTITLEMENTS = PresentationTimer/PresentationTimer.entitlements;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 10;
+				CURRENT_PROJECT_VERSION = 11;
 				DEVELOPMENT_TEAM = "";
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
@@ -882,7 +901,7 @@ objects = {
 			buildSettings = {
 				BUNDLE_LOADER = "$(TEST_HOST)";
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 10;
+				CURRENT_PROJECT_VERSION = 11;
 				DEVELOPMENT_TEAM = "";
 				GENERATE_INFOPLIST_FILE = YES;
 				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
@@ -901,7 +920,7 @@ objects = {
 			buildSettings = {
 				BUNDLE_LOADER = "$(TEST_HOST)";
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 10;
+				CURRENT_PROJECT_VERSION = 11;
 				DEVELOPMENT_TEAM = "";
 				GENERATE_INFOPLIST_FILE = YES;
 				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
@@ -920,7 +939,7 @@ objects = {
 			buildSettings = {
 				CODE_SIGN_ENTITLEMENTS = TaktWidgetExtension/TaktWidgetExtension.personal.entitlements;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 10;
+				CURRENT_PROJECT_VERSION = 11;
 				DEVELOPMENT_TEAM = "";
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = TaktWidgetExtension/Info.plist;
@@ -945,7 +964,7 @@ objects = {
 			buildSettings = {
 				CODE_SIGN_ENTITLEMENTS = TaktWidgetExtension/TaktWidgetExtension.entitlements;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 10;
+				CURRENT_PROJECT_VERSION = 11;
 				DEVELOPMENT_TEAM = "";
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = TaktWidgetExtension/Info.plist;
@@ -1035,6 +1054,11 @@ objects = {
 			isa = XCSwiftPackageProductDependency;
 			package = P10000000000000000000002 /* XCRemoteSwiftPackageReference "FluidAudio" */;
 			productName = FluidAudio;
+		};
+		P20000000000000000000003 /* SpeakerKit */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = P10000000000000000000001 /* XCRemoteSwiftPackageReference "argmax-oss-swift" */;
+			productName = SpeakerKit;
 		};
 /* End XCSwiftPackageProductDependency section */
 

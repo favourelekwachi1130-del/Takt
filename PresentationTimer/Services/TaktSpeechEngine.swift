@@ -46,7 +46,10 @@ enum TaktUserFacingSpeechCopy {
         "OpenAI",
         "Whisper",
         "FluidInference",
-        "moondream"
+        "moondream",
+        "SpeakerKit",
+        "Pyannote",
+        "pyannote"
     ]
 
     static func containsBrandName(_ text: String) -> Bool {

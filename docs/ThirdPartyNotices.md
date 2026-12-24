@@ -3,7 +3,9 @@
 Takt uses on-device speech packages. Meeting and rehearsal audio is transcribed
 on this iPhone and is not uploaded. First use may download model weights.
 
-Speaker diarization is not enabled. Takt does not invent speaker names.
+On-device speaker clustering may run during meetings. Cluster ids are shown only
+as anonymous labels such as Speaker 1. Takt does not invent speaker names or
+match a voice to a contact.
 
 ## WhisperKit (Argmax OSS)
 
@@ -16,6 +18,9 @@ The MIT license text is in [`licenses/argmax-oss-swift-MIT.txt`](licenses/argmax
 Argmax OSS also vendors Apache-2.0 portions of swift-transformers; see the
 upstream [NOTICES](https://github.com/argmaxinc/argmax-oss-swift/blob/v1.2.0/NOTICES) file.
 
+SpeakerKit, from the same package, can cluster voices on-device when its models
+load. Takt uses those clusters only as anonymous turn labels.
+
 WhisperKit downloads Core ML Whisper weights from
 [argmaxinc/whisperkit-coreml](https://huggingface.co/argmaxinc/whisperkit-coreml).
 OpenAI Whisper weights are MIT-licensed. See [`licenses/Whisper-MIT.txt`](licenses/Whisper-MIT.txt).
@@ -27,6 +32,9 @@ OpenAI Whisper weights are MIT-licensed. See [`licenses/Whisper-MIT.txt`](licens
 - Copyright FluidInference
 
 The Apache 2.0 license text is in [`licenses/FluidAudio-Apache-2.0.txt`](licenses/FluidAudio-Apache-2.0.txt).
+
+FluidAudio can also run on-device speaker clustering. Takt never loads known
+speaker profiles and never maps a cluster to a person's name.
 
 Takt loads Parakeet Ultra (`AsrModelVersion.ultra`, iOS 17+). Those Core ML
 weights are CC-BY-4.0, matching the upstream NVIDIA / moondream checkpoints:

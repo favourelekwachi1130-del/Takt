@@ -6,8 +6,8 @@ import WhisperKit
 #endif
 
 /// On-device WhisperKit transcription. Capture stays on Takt's tap so meeting
-/// audio can be written locally and MagSafe input can be preferred. SpeakerKit
-/// diarization is not used.
+/// audio can be written locally and MagSafe input can be preferred. Meeting
+/// speaker clustering, when available, stays anonymous.
 final class TaktWhisperKitTranscriber: TaktSpeechTranscribing, @unchecked Sendable {
     /// `small` is the accuracy/size tradeoff that still fits an iPhone.
     static let modelName = "small"

@@ -1,0 +1,168 @@
+import XCTest
+@testable import PresentationTimer
+
+final class TaktSpeakerTurnsTests: XCTestCase {
+
+    func testPauseTurnsSplitOnALongGapAndStayAnonymous() {
+        let start = Date(timeIntervalSince1970: 100)
+        let lines = [
+            TaktTranscriptLine(spokenAt: start, text: "Hello", isFinal: true),
+            TaktTranscriptLine(spokenAt: start.addingTimeInterval(1), text: "Still going", isFinal: true),
+            TaktTranscriptLine(spokenAt: start.addingTimeInterval(8), text: "Next turn", isFinal: true)
+        ]
+
+        let grouped = TaktSpeakerTurns.assign(lines)
+
+        XCTAssertEqual(grouped.map(\.turnIndex), [0, 0, 1])
+        XCTAssertEqual(grouped.map(\.speakerIndex), [1, 1, 2])
+        XCTAssertEqual(grouped.map { TaktSpeakerTurns.displayName(for: $0) }, [
+            "Speaker 1", "Speaker 1", "Speaker 2"
+        ])
+        XCTAssertTrue(grouped.allSatisfy { $0.speakerLabel == nil })
+    }
+
+    func testInterjectionsStayAsTheirOwnTurnsAndAreNotDropped() {
+        let start = Date(timeIntervalSince1970: 200)
+        let lines = [
+            TaktTranscriptLine(spokenAt: start, text: "We should ship in March.", isFinal: true),
+            TaktTranscriptLine(spokenAt: start.addingTimeInterval(0.6), text: "Wait.", isFinal: true),
+            TaktTranscriptLine(spokenAt: start.addingTimeInterval(1.1), text: "Hold on", isFinal: true),
+            TaktTranscriptLine(spokenAt: start.addingTimeInterval(1.6), text: "Yes", isFinal: true),
+            TaktTranscriptLine(spokenAt: start.addingTimeInterval(2.2), text: "March still works.", isFinal: true)
+        ]
+
+        let grouped = TaktSpeakerTurns.assign(lines)
+
+        XCTAssertEqual(grouped.map(\.text), [
+            "We should ship in March.",
+            "Wait.",
+            "Hold on",
+            "Yes",
+            "March still works."
+        ])
+        XCTAssertEqual(grouped.map(\.turnIndex), [0, 1, 2, 3, 4])
+        XCTAssertTrue(TaktSpeakerTurns.isInterjection("Wait."))
+        XCTAssertTrue(TaktSpeakerTurns.isInterjection("hold on"))
+        XCTAssertTrue(TaktSpeakerTurns.isInterjection("Yes"))
+        XCTAssertFalse(TaktSpeakerTurns.isInterjection("We should ship in March."))
+    }
+
+    func testDiarizationClustersBecomeAnonymousSpeakerLabels() {
+        let start = Date(timeIntervalSince1970: 300)
+        let lines = [
+            TaktTranscriptLine(spokenAt: start.addingTimeInterval(1), text: "Kickoff is Monday.", isFinal: true),
+            TaktTranscriptLine(spokenAt: start.addingTimeInterval(2), text: "Wait.", isFinal: true),
+            TaktTranscriptLine(spokenAt: start.addingTimeInterval(4), text: "Monday works.", isFinal: true)
+        ]
+        let segments = [
+            TaktTimedSpeaker(clusterID: "cluster-a", start: 0.5, end: 1.4),
+            TaktTimedSpeaker(clusterID: "cluster-b", start: 1.8, end: 2.3),
+            TaktTimedSpeaker(clusterID: "cluster-a", start: 3.5, end: 4.5)
+        ]
+
+        let grouped = TaktSpeakerTurns.assign(lines, meetingStartedAt: start, segments: segments)
+
+        XCTAssertEqual(grouped.map(\.speakerIndex), [1, 2, 1])
+        XCTAssertEqual(grouped.map { TaktSpeakerTurns.displayName(for: $0) }, [
+            "Speaker 1", "Speaker 2", "Speaker 1"
+        ])
+        XCTAssertEqual(grouped.map(\.turnIndex), [0, 1, 2])
+        XCTAssertTrue(grouped.allSatisfy { $0.speakerLabel == nil })
+    }
+
+    func testClusterIdsThatLookLikeNamesAreNeverAutoAssigned() {
+        let start = Date(timeIntervalSince1970: 400)
+        let lines = [
+            TaktTranscriptLine(spokenAt: start.addingTimeInterval(1), text: "I will send the recap.", isFinal: true)
+        ]
+        let segments = [
+            TaktTimedSpeaker(clusterID: "Alice Chen", start: 0.2, end: 1.5)
+        ]
+
+        let grouped = TaktSpeakerTurns.assign(lines, meetingStartedAt: start, segments: segments)
+
+        XCTAssertNil(grouped[0].speakerLabel)
+        XCTAssertEqual(grouped[0].speakerIndex, 1)
+        XCTAssertEqual(TaktSpeakerTurns.displayName(for: grouped[0]), "Speaker 1")
+        XCTAssertFalse(TaktSpeakerTurns.displayName(for: grouped[0]).localizedCaseInsensitiveContains("Alice"))
+    }
+
+    func testUserTypedNameWinsOverAnonymousLabel() {
+        var line = TaktTranscriptLine(
+            spokenAt: Date(timeIntervalSince1970: 10),
+            text: "Agreed.",
+            isFinal: true,
+            speakerLabel: "Riley",
+            speakerIndex: 2,
+            turnIndex: 1
+        )
+        XCTAssertEqual(TaktSpeakerTurns.displayName(for: line), "Riley")
+
+        line.speakerLabel = nil
+        XCTAssertEqual(TaktSpeakerTurns.displayName(for: line), "Speaker 2")
+    }
+
+    func testInterpreterCitesAnonymousSpeakersAndKeepsInterjectionsInTheTranscript() {
+        let start = Date(timeIntervalSince1970: 1_800_000_000)
+        var meeting = TaktMeetingRecord(
+            id: UUID(),
+            title: "Launch review",
+            startedAt: start,
+            endedAt: start.addingTimeInterval(90),
+            source: .iPhoneMicrophone,
+            lines: [
+                TaktTranscriptLine(
+                    spokenAt: start.addingTimeInterval(1),
+                    text: "We decided to ship the listener in March.",
+                    isFinal: true
+                ),
+                TaktTranscriptLine(
+                    spokenAt: start.addingTimeInterval(2),
+                    text: "Wait.",
+                    isFinal: true
+                ),
+                TaktTranscriptLine(
+                    spokenAt: start.addingTimeInterval(4),
+                    text: "Who will own packaging?",
+                    isFinal: true
+                )
+            ],
+            interpretation: nil
+        )
+        meeting.lines = TaktSpeakerTurns.assign(
+            meeting.lines,
+            meetingStartedAt: start,
+            segments: [
+                TaktTimedSpeaker(clusterID: "s0", start: 0.5, end: 1.4),
+                TaktTimedSpeaker(clusterID: "s1", start: 1.7, end: 2.3),
+                TaktTimedSpeaker(clusterID: "s0", start: 3.4, end: 4.6)
+            ]
+        )
+
+        let interpretation = TaktRootedMeetingInterpreter().interpret(meeting: meeting, knowledge: [])
+
+        XCTAssertEqual(meeting.lines.map(\.text), [
+            "We decided to ship the listener in March.",
+            "Wait.",
+            "Who will own packaging?"
+        ])
+        XCTAssertEqual(interpretation.decisions.first?.sourceLabel, "Said by Speaker 1 in this meeting")
+        XCTAssertEqual(interpretation.openQuestions.first?.sourceLabel, "Asked by Speaker 1 in this meeting")
+        XCTAssertTrue(interpretation.summary.contains("We decided to ship the listener in March."))
+        XCTAssertFalse(interpretation.summary.localizedCaseInsensitiveContains("Alice"))
+        XCTAssertFalse(interpretation.decisions.contains { $0.text == "Wait." })
+        XCTAssertTrue(meeting.lines.contains { $0.text == "Wait." })
+        XCTAssertTrue(meeting.lines.allSatisfy { $0.speakerLabel == nil })
+    }
+
+    func testAnonymousMapNeverKeepsAPersonNameAsTheLabel() {
+        var map: [String: Int] = [:]
+        XCTAssertEqual(TaktSpeakerTurns.anonymousIndex(for: "Jordan", map: &map), 1)
+        XCTAssertEqual(TaktSpeakerTurns.anonymousIndex(for: "Jordan", map: &map), 1)
+        XCTAssertEqual(TaktSpeakerTurns.anonymousIndex(for: "Sam", map: &map), 2)
+        XCTAssertEqual(
+            TaktSpeakerTurns.displayName(speakerLabel: nil, speakerIndex: map["Jordan"], turnIndex: 0),
+            "Speaker 1"
+        )
+    }
+}

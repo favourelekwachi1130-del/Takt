@@ -90,6 +90,9 @@ final class TaktSpeechTranscriber: TaktSpeechTranscribing, @unchecked Sendable {
                     inputNode.installTap(onBus: 0, bufferSize: 1024, format: format) { buffer, _ in
                         box.request?.append(buffer)
                         box.writer?.append(buffer)
+                        if recordingURL != nil, let copy = TaktPCMBufferCopy.copy(buffer) {
+                            TaktMeetingSampleStore.shared.append(copy)
+                        }
                     }
                     audioEngine.prepare()
                     try audioEngine.start()

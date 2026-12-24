@@ -325,7 +325,7 @@ struct TaktSettingsView: View {
                 } header: {
                     Text("Legal")
                 } footer: {
-                    Text("Acknowledgements. Speaker names stay blank until you type them. Takt does not identify people from voice.")
+                    Text("Acknowledgements. Meeting turns use anonymous labels such as Speaker 1 until you type a name. Takt does not identify people from voice.")
                 }
 
                 Section {

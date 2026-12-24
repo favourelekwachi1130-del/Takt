@@ -23,7 +23,7 @@ final class TaktMeetingMindTests: XCTestCase {
         XCTAssertTrue(interpretation.summary.contains("We decided to ship the MagSafe listener in March."))
         XCTAssertTrue(interpretation.summary.contains("1:30"))
         XCTAssertTrue(interpretation.summary.contains("Open question: Who will own the packaging?"))
-        XCTAssertTrue(interpretation.decisions.allSatisfy { $0.sourceLabel == "Said in this meeting" })
+        XCTAssertTrue(interpretation.decisions.allSatisfy { $0.sourceLabel.hasPrefix("Said by Speaker") })
         XCTAssertEqual(interpretation.generatedAt, meeting.endedAt)
     }
 
@@ -109,7 +109,11 @@ final class TaktMeetingMindTests: XCTestCase {
 
     func testAssistantRefusesToListenWithoutConsent() {
         let store = TaktMeetingStore(directory: FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true))
-        let assistant = TaktMeetingAssistant(store: store, transcriber: ScriptedMeetingTranscriber(chunks: []))
+        let assistant = TaktMeetingAssistant(
+            store: store,
+            transcriber: ScriptedMeetingTranscriber(chunks: []),
+            diarizer: TaktNoOpMeetingDiarizer()
+        )
 
         assistant.startListening(title: "Standup", source: .iPhoneMicrophone, consentGranted: false)
 
@@ -123,7 +127,11 @@ final class TaktMeetingMindTests: XCTestCase {
 
     func testAssistantRefusesMagSafeWhenTheAccessoryIsMissing() {
         let store = TaktMeetingStore(directory: FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true))
-        let assistant = TaktMeetingAssistant(store: store, transcriber: ScriptedMeetingTranscriber(chunks: []))
+        let assistant = TaktMeetingAssistant(
+            store: store,
+            transcriber: ScriptedMeetingTranscriber(chunks: []),
+            diarizer: TaktNoOpMeetingDiarizer()
+        )
 
         assistant.startListening(title: "Standup", source: .magSafeListener, consentGranted: true)
 
@@ -143,6 +151,7 @@ final class TaktMeetingMindTests: XCTestCase {
         let assistant = TaktMeetingAssistant(
             store: store,
             transcriber: transcriber,
+            diarizer: TaktNoOpMeetingDiarizer(),
             now: { Date(timeIntervalSince1970: 1_800_000_000) }
         )
 
@@ -150,13 +159,16 @@ final class TaktMeetingMindTests: XCTestCase {
         for _ in 0..<40 where assistant.liveLines.count < 2 {
             try? await Task.sleep(for: .milliseconds(25))
         }
-        let finished = assistant.stopAndInterpret()
+        let finished = await assistant.stopAndInterpret()
 
         XCTAssertEqual(finished?.lines.map(\.text), [
             "We decided to keep notes on device.",
             "I will send the recap tomorrow."
         ])
         XCTAssertEqual(finished?.interpretation?.decisions.first?.text, "We decided to keep notes on device.")
+        XCTAssertEqual(finished?.lines.map { TaktSpeakerTurns.displayName(for: $0) }.allSatisfy { $0.hasPrefix("Speaker ") }, true)
+        XCTAssertTrue(finished?.lines.allSatisfy { $0.speakerLabel == nil } == true)
+        XCTAssertEqual(finished?.speakerSense, .pause)
         XCTAssertEqual(store.knowledge.map(\.note).sorted(), [
             "I will send the recap tomorrow.",
             "We decided to keep notes on device."
@@ -168,6 +180,47 @@ final class TaktMeetingMindTests: XCTestCase {
         XCTAssertNotNil(finished?.audioFileName)
         let reloaded = TaktMeetingStore(directory: store.directory)
         XCTAssertEqual(reloaded.meetings.first?.title, "Privacy review")
+    }
+
+    func testAssistantKeepsInterjectionsAndAnonymousLabels() async {
+        let store = TaktMeetingStore(directory: FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true))
+        let transcriber = ScriptedMeetingTranscriber(chunks: [
+            TaktTranscriptChunk(text: "We decided to keep notes on device.", isFinal: true),
+            TaktTranscriptChunk(text: "Wait.", isFinal: true),
+            TaktTranscriptChunk(text: "Hold on", isFinal: true),
+            TaktTranscriptChunk(text: "Yes", isFinal: true)
+        ])
+        let assistant = TaktMeetingAssistant(
+            store: store,
+            transcriber: transcriber,
+            diarizer: ScriptedMeetingDiarizer(segments: [
+                TaktTimedSpeaker(clusterID: "Alex", start: 0, end: 30)
+            ]),
+            now: { Date(timeIntervalSince1970: 1_800_000_300) }
+        )
+
+        assistant.startListening(title: "Interjections", source: .iPhoneMicrophone, consentGranted: true)
+        for _ in 0..<40 where assistant.liveLines.count < 4 {
+            try? await Task.sleep(for: .milliseconds(25))
+        }
+        let finished = await assistant.stopAndInterpret()
+
+        XCTAssertNotNil(finished)
+        XCTAssertEqual(finished?.lines.map(\.text), [
+            "We decided to keep notes on device.",
+            "Wait.",
+            "Hold on",
+            "Yes"
+        ])
+        XCTAssertTrue(finished?.lines.allSatisfy { $0.speakerLabel == nil } == true)
+        XCTAssertEqual(finished?.lines.map { TaktSpeakerTurns.displayName(for: $0) }, [
+            "Speaker 1", "Speaker 1", "Speaker 1", "Speaker 1"
+        ])
+        XCTAssertFalse(finished?.lines.contains { TaktSpeakerTurns.displayName(for: $0).localizedCaseInsensitiveContains("Alex") } == true)
+        XCTAssertEqual(Set(finished?.lines.map(\.turnIndex) ?? []), Set([0, 1, 2, 3]))
+        XCTAssertEqual(finished?.speakerSense, .diarization)
+        XCTAssertTrue(finished?.interpretation?.summary.contains("We decided to keep notes on device.") == true)
+        XCTAssertEqual(finished?.interpretation?.decisions.first?.sourceLabel, "Said by Speaker 1 in this meeting")
     }
 
     func testCasualWillIsNotADecision() {
@@ -246,6 +299,7 @@ final class TaktMeetingMindTests: XCTestCase {
         ]
         let grouped = TaktTranscriptTurns.assign(lines)
         XCTAssertEqual(grouped.map(\.turnIndex), [0, 0, 1])
+        XCTAssertTrue(grouped.allSatisfy { $0.speakerLabel == nil })
     }
 
     func testDeleteRemovesMeetingKnowledgeAndAudio() throws {
@@ -277,7 +331,7 @@ final class TaktMeetingMindTests: XCTestCase {
         XCTAssertFalse(FileManager.default.fileExists(atPath: audioURL.path))
     }
 
-    func testInProgressMeetingSurvivesReload() {
+    func testInProgressMeetingSurvivesReload() async {
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
         let store = TaktMeetingStore(directory: directory)
         let assistant = TaktMeetingAssistant(
@@ -285,6 +339,7 @@ final class TaktMeetingMindTests: XCTestCase {
             transcriber: ScriptedMeetingTranscriber(chunks: [
                 TaktTranscriptChunk(text: "We decided to keep the tape.", isFinal: true)
             ]),
+            diarizer: TaktNoOpMeetingDiarizer(),
             now: { Date(timeIntervalSince1970: 1_800_000_100) }
         )
         assistant.startListening(title: "", source: .iPhoneMicrophone, consentGranted: true)
@@ -295,7 +350,10 @@ final class TaktMeetingMindTests: XCTestCase {
 
         let reloaded = TaktMeetingStore(directory: directory)
         XCTAssertEqual(reloaded.unfinishedMeetings.count, 1)
-        let recovered = TaktMeetingAssistant(store: reloaded).interpretRecovered(reloaded.unfinishedMeetings[0])
+        let recovered = await TaktMeetingAssistant(
+            store: reloaded,
+            diarizer: TaktNoOpMeetingDiarizer()
+        ).interpretRecovered(reloaded.unfinishedMeetings[0])
         XCTAssertNotNil(recovered.endedAt)
         XCTAssertFalse(reloaded.unfinishedMeetings.contains(where: { $0.id == recovered.id }))
     }
@@ -355,6 +413,7 @@ final class TaktMeetingMindTests: XCTestCase {
         let assistant = TaktMeetingAssistant(
             store: store,
             transcriber: ScriptedMeetingTranscriber(chunks: []),
+            diarizer: TaktNoOpMeetingDiarizer(),
             now: { Date(timeIntervalSince1970: 1_800_000_200) }
         )
         assistant.startListening(title: "Standup", source: .iPhoneMicrophone, consentGranted: true)
@@ -422,4 +481,12 @@ private final class ScriptedMeetingTranscriber: TaktSpeechTranscribing, @uncheck
             }
         }
     }
+}
+
+private struct ScriptedMeetingDiarizer: TaktMeetingDiarizing {
+    let segments: [TaktTimedSpeaker]
+
+    func prepare() async -> Bool { true }
+
+    func diarize(samples: [Float]) async -> [TaktTimedSpeaker] { segments }
 }

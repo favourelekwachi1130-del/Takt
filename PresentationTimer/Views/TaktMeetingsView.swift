@@ -80,7 +80,9 @@ struct TaktMeetingsView: View {
                             .foregroundStyle(.secondary)
                         HStack {
                             Button("Interpret") {
-                                selected = assistant.interpretRecovered(meeting)
+                                Task {
+                                    selected = await assistant.interpretRecovered(meeting)
+                                }
                             }
                             Button("Discard", role: .destructive) {
                                 assistant.discardRecovered(meeting)
@@ -102,7 +104,7 @@ struct TaktMeetingsView: View {
         } header: {
             Text("Listen")
         } footer: {
-            Text("Recording and audio stay on this iPhone. Start only after the room knows you are listening. The MagSafe listener is used when that accessory is the microphone; otherwise use the iPhone.")
+            Text("Recording and audio stay on this iPhone. Start only after the room knows you are listening. The MagSafe listener is used when that accessory is the microphone; otherwise use the iPhone. Speakers are labeled Speaker 1, Speaker 2 until you type a name.")
         }
     }
 
@@ -225,20 +227,21 @@ struct TaktMeetingsView: View {
                 Text("Waiting for speech…")
                     .foregroundStyle(.secondary)
             } else {
-                ForEach(assistant.liveLines) { line in
-                    Text(line.text)
-                        .font(.body)
-                }
-                if !assistant.partialText.isEmpty {
-                    Text(assistant.partialText)
-                        .font(.body)
-                        .foregroundStyle(.secondary)
-                }
+                TaktMeetingChatTranscript(
+                    lines: assistant.liveLines,
+                    partialText: assistant.partialText,
+                    speakerSense: assistant.speakerSense,
+                    editableSpeakers: false,
+                    speakerName: { _ in "" },
+                    onRename: { _, _ in }
+                )
             }
             Button("Stop and Interpret", role: .destructive) {
-                if let finished = assistant.stopAndInterpret() {
-                    selected = finished
-                    consent = false
+                Task {
+                    if let finished = await assistant.stopAndInterpret() {
+                        selected = finished
+                        consent = false
+                    }
                 }
             }
         }
@@ -305,7 +308,7 @@ struct TaktMeetingRecapView: View {
                     editableNotes("Actions", meeting.interpretation?.actions ?? [], bucket: .action)
                     editableNotes("Open questions", meeting.interpretation?.openQuestions ?? [], bucket: .question)
                     noteSection("Remembered from earlier meetings", meeting.interpretation?.remembered ?? [])
-                    turnsSection(meeting)
+                    transcriptSection(meeting)
                 }
             }
             .navigationTitle(draft?.title ?? "Meeting")
@@ -405,48 +408,48 @@ struct TaktMeetingRecapView: View {
         }
     }
 
-    private func turnsSection(_ meeting: TaktMeetingRecord) -> some View {
-        let turns = Dictionary(grouping: meeting.lines, by: \.turnIndex)
-        let keys = turns.keys.sorted()
-        return Section("Transcript") {
+    private func transcriptSection(_ meeting: TaktMeetingRecord) -> some View {
+        Section {
             if meeting.lines.isEmpty {
                 Text("Nothing was captured.")
                     .foregroundStyle(.secondary)
             } else {
-                ForEach(keys, id: \.self) { turn in
-                    let lines = turns[turn] ?? []
-                    VStack(alignment: .leading, spacing: 6) {
-                        TextField(
-                            "Speaker name",
-                            text: speakerBinding(turn: turn)
-                        )
-                        .font(.caption.weight(.semibold))
-                        ForEach(lines) { line in
-                            Text(line.text)
-                            Text(line.spokenAt.formatted(date: .omitted, time: .standard))
-                                .font(.caption2)
-                                .foregroundStyle(.secondary)
-                        }
+                TaktMeetingChatTranscript(
+                    lines: meeting.lines,
+                    partialText: "",
+                    speakerSense: meeting.speakerSense ?? .pause,
+                    editableSpeakers: true,
+                    speakerName: { turn in
+                        draft?.lines.first(where: { $0.turnIndex == turn })?.speakerLabel ?? ""
+                    },
+                    onRename: { turn, name in
+                        renameSpeaker(turn: turn, name: name)
                     }
-                }
+                )
             }
+        } header: {
+            Text("Transcript")
+        } footer: {
+            Text(transcriptFooter(meeting.speakerSense ?? .pause))
         }
     }
 
-    private func speakerBinding(turn: Int) -> Binding<String> {
-        Binding(
-            get: {
-                draft?.lines.first(where: { $0.turnIndex == turn })?.speakerLabel ?? ""
-            },
-            set: { newValue in
-                guard var meeting = draft else { return }
-                let label = newValue.trimmingCharacters(in: .whitespacesAndNewlines)
-                for index in meeting.lines.indices where meeting.lines[index].turnIndex == turn {
-                    meeting.lines[index].speakerLabel = label.isEmpty ? nil : label
-                }
-                draft = meeting
-            }
-        )
+    private func transcriptFooter(_ sense: TaktSpeakerSense) -> String {
+        switch sense {
+        case .diarization:
+            return "Turns follow voice changes. Labels stay anonymous until you type a name."
+        case .pause:
+            return "Turns follow pauses. Labels stay anonymous until you type a name."
+        }
+    }
+
+    private func renameSpeaker(turn: Int, name: String) {
+        guard var meeting = draft else { return }
+        let label = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        for index in meeting.lines.indices where meeting.lines[index].turnIndex == turn {
+            meeting.lines[index].speakerLabel = label.isEmpty ? nil : label
+        }
+        draft = meeting
     }
 
     private func drop(_ id: UUID, bucket: NoteEdit.Bucket) {
@@ -506,6 +509,120 @@ struct TaktMeetingRecapView: View {
     private func persist() {
         guard let draft else { return }
         store.updateInterpretation(draft)
+    }
+}
+
+/// Group-chat transcript: one bubble per turn, anonymous speaker label, optional time.
+struct TaktMeetingChatTranscript: View {
+    let lines: [TaktTranscriptLine]
+    var partialText: String = ""
+    var speakerSense: TaktSpeakerSense = .pause
+    var editableSpeakers: Bool = false
+    var speakerName: (Int) -> String
+    var onRename: (Int, String) -> Void
+
+    @Environment(\.colorScheme) private var colorScheme
+
+    var body: some View {
+        let turns = groupedTurns
+        VStack(alignment: .leading, spacing: 10) {
+            ForEach(turns, id: \.turn) { group in
+                bubble(group)
+            }
+            if !partialText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                bubble(
+                    TurnGroup(
+                        turn: (turns.last?.turn ?? -1) + 1,
+                        lines: [
+                            TaktTranscriptLine(
+                                spokenAt: Date(),
+                                text: partialText,
+                                isFinal: false,
+                                speakerIndex: turns.last?.lines.last?.speakerIndex,
+                                turnIndex: (turns.last?.turn ?? -1) + 1
+                            )
+                        ]
+                    ),
+                    partial: true
+                )
+            }
+            if speakerSense == .pause {
+                Text("Turns follow pauses until voices can be separated on this iPhone.")
+                    .font(.caption2)
+                    .foregroundStyle(.secondary)
+            }
+        }
+    }
+
+    private var groupedTurns: [TurnGroup] {
+        let grouped = Dictionary(grouping: lines, by: \.turnIndex)
+        return grouped.keys.sorted().map { turn in
+            TurnGroup(turn: turn, lines: grouped[turn] ?? [])
+        }
+    }
+
+    private func bubble(_ group: TurnGroup, partial: Bool = false) -> some View {
+        let first = group.lines.first
+        let speakerIndex = first?.speakerIndex ?? (group.turn + 1)
+        let anonymous = TaktSpeakerTurns.displayName(
+            speakerLabel: nil,
+            speakerIndex: first?.speakerIndex,
+            turnIndex: group.turn
+        )
+        let shown = first.map { TaktSpeakerTurns.displayName(for: $0) } ?? anonymous
+        let alignTrailing = speakerIndex % 2 == 0
+        return HStack {
+            if alignTrailing { Spacer(minLength: 36) }
+            VStack(alignment: .leading, spacing: 6) {
+                if editableSpeakers, !partial {
+                    TextField(
+                        anonymous,
+                        text: Binding(
+                            get: { speakerName(group.turn) },
+                            set: { onRename(group.turn, $0) }
+                        )
+                    )
+                    .font(.caption.weight(.semibold))
+                    .textFieldStyle(.plain)
+                } else {
+                    Text(shown)
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(TaktTheme.secondaryLabel(for: colorScheme))
+                }
+                ForEach(group.lines) { line in
+                    Text(line.text)
+                        .font(.body)
+                        .foregroundStyle(partial ? .secondary : .primary)
+                    if line.isFinal {
+                        Text(line.spokenAt.formatted(date: .omitted, time: .standard))
+                            .font(.caption2)
+                            .foregroundStyle(.secondary)
+                    }
+                }
+            }
+            .padding(.horizontal, 12)
+            .padding(.vertical, 8)
+            .background(
+                RoundedRectangle(cornerRadius: 16, style: .continuous)
+                    .fill(bubbleFill(speakerIndex: speakerIndex, partial: partial))
+            )
+            if !alignTrailing { Spacer(minLength: 36) }
+        }
+        .accessibilityElement(children: .combine)
+    }
+
+    private func bubbleFill(speakerIndex: Int, partial: Bool) -> Color {
+        if partial {
+            return Color(.tertiarySystemFill)
+        }
+        return speakerIndex % 2 == 0
+            ? TaktTheme.accent.opacity(0.16)
+            : Color(.secondarySystemFill)
+    }
+
+    private struct TurnGroup {
+        var turn: Int
+        var lines: [TaktTranscriptLine]
     }
 }
 
