@@ -95,6 +95,25 @@ struct TaktSettingsView: View {
         "\(Int(round(fraction * 100)))% through each segment"
     }
 
+    /// Quiet installed-build identity: marketing version and CFBundleVersion.
+    private var appBuildLabel: String {
+        let info = Bundle.main.infoDictionary
+        let version = (info?["CFBundleShortVersionString"] as? String)?
+            .trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        let build = (info?["CFBundleVersion"] as? String)?
+            .trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        if version.isEmpty, build.isEmpty {
+            return "Takt"
+        }
+        if version.isEmpty {
+            return "Takt (\(build))"
+        }
+        if build.isEmpty {
+            return "Takt \(version)"
+        }
+        return "Takt \(version) (\(build))"
+    }
+
     var body: some View {
         NavigationStack {
             Form {
@@ -263,6 +282,14 @@ struct TaktSettingsView: View {
                         Text("The timer uses a Live Activity. Dynamic Island appears on iPhone 14 Pro and newer; use an iPhone Pro simulator to preview it. Non‑Pro simulators have no Island.")
                             .font(.footnote)
                     }
+                }
+
+                Section {
+                } footer: {
+                    Text(appBuildLabel)
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                        .frame(maxWidth: .infinity)
                 }
             }
             .navigationTitle("Settings")
