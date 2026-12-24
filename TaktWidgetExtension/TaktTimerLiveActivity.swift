@@ -13,43 +13,40 @@ struct TaktTimerLiveActivityWidget: Widget {
         } dynamicIsland: { context in
             DynamicIsland {
                 DynamicIslandExpandedRegion(.leading) {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text("TAKT")
-                            .font(.caption2.weight(.heavy))
-                            .foregroundStyle(taktIslandAccent)
-                            .tracking(0.8)
-                        Text(context.attributes.presetName)
-                            .font(.caption.weight(.semibold))
-                            .foregroundStyle(.white)
-                            .lineLimit(1)
-                            .minimumScaleFactor(0.75)
-                    }
+                    Text("TAKT")
+                        .font(.caption2.weight(.heavy))
+                        .foregroundStyle(taktIslandAccent)
+                        .tracking(0.8)
                 }
                 DynamicIslandExpandedRegion(.trailing) {
-                    VStack(alignment: .trailing, spacing: 2) {
-                        Text(segmentBadge(context.state))
-                            .font(.caption2.weight(.semibold))
-                            .foregroundStyle(context.state.isPaused ? Color.orange : taktIslandAccent)
-                        talkTimerText(context.state)
-                            .font(.caption2.weight(.medium).monospacedDigit())
-                            .foregroundStyle(.white.opacity(0.7))
-                    }
+                    Text(segmentBadge(context.state))
+                        .font(.caption2.weight(.semibold))
+                        .foregroundStyle(context.state.isPaused ? Color.orange : taktIslandAccent)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.8)
                 }
                 DynamicIslandExpandedRegion(.center) {
                     islandTimerText(context.state)
-                        .font(.system(size: 28, weight: .bold, design: .rounded))
+                        .font(.system(size: 32, weight: .bold, design: .rounded))
                         .monospacedDigit()
                         .foregroundStyle(context.state.isPaused ? Color.orange : .white)
-                        .minimumScaleFactor(0.7)
                         .lineLimit(1)
+                        .minimumScaleFactor(0.6)
+                        .frame(maxWidth: .infinity)
                 }
                 DynamicIslandExpandedRegion(.bottom) {
-                    VStack(alignment: .leading, spacing: 8) {
-                        HStack(alignment: .center, spacing: 8) {
-                            Text(context.state.segmentTitle)
-                                .font(.subheadline.weight(.semibold))
-                                .foregroundStyle(.white)
-                                .lineLimit(1)
+                    VStack(alignment: .leading, spacing: 10) {
+                        HStack(alignment: .center, spacing: 10) {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(context.state.segmentTitle)
+                                    .font(.subheadline.weight(.semibold))
+                                    .foregroundStyle(.white)
+                                    .lineLimit(1)
+                                Text(context.attributes.presetName)
+                                    .font(.caption2)
+                                    .foregroundStyle(.white.opacity(0.55))
+                                    .lineLimit(1)
+                            }
                             Spacer(minLength: 8)
                             TaktIslandPauseButton(isPaused: context.state.isPaused)
                         }
@@ -65,11 +62,13 @@ struct TaktTimerLiveActivityWidget: Widget {
                 islandTimerText(context.state)
                     .font(.caption.weight(.bold).monospacedDigit())
                     .foregroundStyle(.white)
+                    .lineLimit(1)
                     .minimumScaleFactor(0.7)
             } minimal: {
                 islandTimerText(context.state)
                     .font(.caption2.weight(.bold).monospacedDigit())
                     .foregroundStyle(taktIslandAccent)
+                    .lineLimit(1)
                     .minimumScaleFactor(0.7)
             }
             .keylineTint(taktIslandAccent)
@@ -90,15 +89,6 @@ private func islandTimerText(_ state: TaktTimerAttributes.ContentState) -> some 
         Text(taktFormatTime(state.remainingSeconds))
     } else {
         Text(state.segmentEndDate, style: .timer)
-    }
-}
-
-@ViewBuilder
-private func talkTimerText(_ state: TaktTimerAttributes.ContentState) -> some View {
-    if state.isPaused {
-        Text(taktFormatTime(state.talkRemainingSeconds))
-    } else {
-        Text(state.talkEndDate, style: .timer)
     }
 }
 
@@ -151,12 +141,15 @@ private struct TaktIslandProgressBar: View {
                 } else {
                     ProgressView(
                         timerInterval: segmentInterval,
-                        countsDown: false
+                        countsDown: false,
+                        label: { EmptyView() },
+                        currentValueLabel: { EmptyView() }
                     )
                     .tint(taktIslandAccent)
                 }
             }
         }
+        .labelsHidden()
         .progressViewStyle(.linear)
     }
 
@@ -170,7 +163,7 @@ private struct TaktIslandProgressBar: View {
     private var segmentInterval: ClosedRange<Date> {
         let duration = TimeInterval(max(state.segmentDurationSeconds, 1))
         let start = state.segmentEndDate.addingTimeInterval(-duration)
-        return start...state.segmentEndDate
+        return start...max(state.segmentEndDate, start.addingTimeInterval(1))
     }
 }
 
@@ -201,21 +194,14 @@ private struct TaktLiveActivityLockView: View {
                         .font(.system(size: 34, weight: .bold, design: .rounded))
                         .monospacedDigit()
                         .foregroundStyle(state.isPaused ? Color.orange : .white)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.7)
                     Text(state.isPaused ? "Paused" : segmentBadge(state))
                         .font(.caption.weight(.semibold))
                         .foregroundStyle(state.isPaused ? Color.orange : taktIslandAccent)
                 }
             }
             TaktIslandProgressBar(state: state)
-            HStack {
-                Text("Talk remaining")
-                    .font(.caption2)
-                    .foregroundStyle(.white.opacity(0.55))
-                Spacer()
-                talkTimerText(state)
-                    .font(.caption.weight(.semibold).monospacedDigit())
-                    .foregroundStyle(.white.opacity(0.8))
-            }
             TaktIslandPauseButton(isPaused: state.isPaused, fillsWidth: true)
         }
         .padding(.horizontal, 16)
