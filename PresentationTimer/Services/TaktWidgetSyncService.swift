@@ -5,10 +5,9 @@ import WidgetKit
 
 /// Pushes timer state to the App Group, Live Activities, and WidgetKit timelines.
 ///
-/// **Event-driven:** the Dynamic Island, lock screen, and widgets count down natively from
-/// `segmentEndDate` (`Text(timerInterval:countsDown:)`), so per-second pushes are pure cost — each
-/// `Activity.update` is a cross-process, system-budgeted operation. We only push when the
-/// semantic state changes (segment, pause, run state) plus a low-frequency safety re-push.
+/// The Dynamic Island shows the last remaining time Takt pushed. It does not run its own
+/// clock, so closing the app stops the countdown. Pushes happen when the displayed second
+/// changes, plus a short heartbeat while a talk is running.
 @MainActor
 enum TaktWidgetSyncService {
     private static let logger = Logger(subsystem: "com.presentationtimer.PresentationTimer", category: "TaktWidgetSync")
@@ -16,17 +15,18 @@ enum TaktWidgetSyncService {
     /// `StaticConfiguration(kind:)` of `TaktTimerLockWidget` — keep in sync with the widget extension.
     private static let widgetKind = "com.presentationtimer.timer"
 
-    /// While nothing changed, re-push at this interval so a missed transition can never
-    /// leave the Live Activity stale for long.
-    static let safetyRepushInterval: TimeInterval = 20
+    /// Heartbeat while a talk is running. If these pushes stop, the Island goes stale
+    /// and freezes instead of counting on its own after Takt is closed.
+    static let safetyRepushInterval: TimeInterval = 5
 
-    /// Semantic session state that widgets/Live Activities render. Excludes per-second values
-    /// (`remainingSeconds`, `segmentEndDate`) which the system counts down on its own.
+    /// Session state that widgets/Live Activities render, including the displayed second
+    /// so the Island can move without running an independent timer.
     struct PushFingerprint: Equatable, Sendable {
         var presetName: String
         var segmentIndex: Int
         var segmentCount: Int
         var segmentTitle: String
+        var remainingSeconds: Int
         var isPaused: Bool
         var runState: TimerRunState
     }
@@ -41,7 +41,7 @@ enum TaktWidgetSyncService {
         lastFingerprint: PushFingerprint?,
         lastPushAt: Date,
         now: Date,
-        safetyInterval: TimeInterval = 20
+        safetyInterval: TimeInterval = 5
     ) -> Bool {
         guard let lastFingerprint else { return true }
         if fingerprint != lastFingerprint { return true }
@@ -62,6 +62,7 @@ enum TaktWidgetSyncService {
             segmentIndex: record.segmentIndex,
             segmentCount: max(record.segmentCount, 1),
             segmentTitle: segTitle,
+            remainingSeconds: record.displaySegmentSeconds,
             isPaused: record.runState == .paused,
             runState: record.runState
         )
@@ -109,18 +110,20 @@ enum TaktWidgetSyncService {
         }
     }
 
-    /// How long a Live Activity stays fresh after the talk would have ended if the app
-    /// cannot push another update (force-quit, suspended).
-    static let liveActivityStaleGrace: TimeInterval = 45
+    /// Seconds after the last app heartbeat before the Island freezes.
+    static let liveActivityStaleGrace: TimeInterval = 8
 
-    /// Pure helper: keep the Island fresh through the talk, then mark it stale soon after.
+    /// Pure helper: stay fresh only while Takt is still pushing. A closed app stops
+    /// the heartbeat, the activity goes stale, and the clock freezes.
     static func liveActivityStaleDate(
         talkEndDate: Date,
         segmentEndDate: Date,
         updatedAt: Date,
         grace: TimeInterval = liveActivityStaleGrace
     ) -> Date {
-        max(talkEndDate, segmentEndDate, updatedAt).addingTimeInterval(grace)
+        _ = talkEndDate
+        _ = segmentEndDate
+        return updatedAt.addingTimeInterval(grace)
     }
 
     static func endSessionVisuals() {
@@ -201,8 +204,8 @@ private final class TaktLiveActivityController {
             cached = existing.first
         }
 
-        // Stay fresh through the talk. If the app is killed, the Island goes stale soon
-        // after the talk would have ended instead of counting for hours.
+        // Fresh only while Takt keeps sending heartbeats. After the app is closed,
+        // the Island goes stale and the clock freezes.
         let stale = TaktWidgetSyncService.liveActivityStaleDate(
             talkEndDate: snapshot.talkEndDate,
             segmentEndDate: snapshot.segmentEndDate,

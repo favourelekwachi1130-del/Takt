@@ -1,12 +1,13 @@
 import XCTest
 @testable import PresentationTimer
 
-/// Event-driven widget/Live Activity sync: pushes only on semantic change or after the
-/// safety interval — never once per second (see `TaktWidgetSyncService`).
+/// Live Activity sync: push when the displayed second or semantic state changes,
+/// and heartbeat if a push was missed (see `TaktWidgetSyncService`).
 @MainActor
 final class TaktWidgetSyncTests: XCTestCase {
     private func fingerprint(
         segmentIndex: Int = 0,
+        remainingSeconds: Int = 90,
         isPaused: Bool = false,
         runState: TimerRunState = .running
     ) -> TaktWidgetSyncService.PushFingerprint {
@@ -15,6 +16,7 @@ final class TaktWidgetSyncTests: XCTestCase {
             segmentIndex: segmentIndex,
             segmentCount: 3,
             segmentTitle: "Intro",
+            remainingSeconds: remainingSeconds,
             isPaused: isPaused,
             runState: runState
         )
@@ -38,7 +40,7 @@ final class TaktWidgetSyncTests: XCTestCase {
             TaktWidgetSyncService.shouldPush(
                 fingerprint: f,
                 lastFingerprint: f,
-                lastPushAt: now.addingTimeInterval(-5),
+                lastPushAt: now.addingTimeInterval(-2),
                 now: now
             )
         )
@@ -52,6 +54,18 @@ final class TaktWidgetSyncTests: XCTestCase {
                 fingerprint: f,
                 lastFingerprint: f,
                 lastPushAt: now.addingTimeInterval(-TaktWidgetSyncService.safetyRepushInterval - 1),
+                now: now
+            )
+        )
+    }
+
+    func testDisplayedSecondChangePushesImmediately() {
+        let now = Date()
+        XCTAssertTrue(
+            TaktWidgetSyncService.shouldPush(
+                fingerprint: fingerprint(remainingSeconds: 89),
+                lastFingerprint: fingerprint(remainingSeconds: 90),
+                lastPushAt: now.addingTimeInterval(-1),
                 now: now
             )
         )
@@ -93,7 +107,7 @@ final class TaktWidgetSyncTests: XCTestCase {
         )
     }
 
-    func testLiveActivityGoesStaleSoonAfterTheTalkWouldEnd() {
+    func testLiveActivityGoesStaleSoonAfterTheAppStopsPushing() {
         let updated = Date(timeIntervalSince1970: 1_000)
         let segmentEnd = updated.addingTimeInterval(90)
         let talkEnd = updated.addingTimeInterval(390)
@@ -102,8 +116,8 @@ final class TaktWidgetSyncTests: XCTestCase {
             segmentEndDate: segmentEnd,
             updatedAt: updated
         )
-        XCTAssertEqual(stale, talkEnd.addingTimeInterval(TaktWidgetSyncService.liveActivityStaleGrace))
-        XCTAssertLessThan(stale.timeIntervalSince(updated), 8 * 3600)
+        XCTAssertEqual(stale, updated.addingTimeInterval(TaktWidgetSyncService.liveActivityStaleGrace))
+        XCTAssertLessThan(stale.timeIntervalSince(updated), 20)
     }
 
     func testLiveActivityStateDecodesLegacyPayloadWithoutTalkFields() throws {

@@ -42,11 +42,10 @@ Dependencies point DOWN only. Domain never imports SwiftUI or talks to the syste
    beat. Everything else re-renders on semantic transitions alone.
 2. **One ticking clock per presentation surface.** Exactly one `Timer.publish` exists per
    visible timer surface (full-screen XOR minimized). No timers in background tabs.
-3. **Event-driven sync.** `TaktWidgetSyncService` pushes to the App Group / Live Activity
-   / WidgetKit only when a semantic fingerprint changes, plus a 20 s safety re-push.
-   The Island, lock screen, and widgets count down natively from `segmentEndDate`
-   (`Text(timerInterval:countsDown:)`) and hold at 0:00 — the app never pushes per-second.
-   Launching with no active talk ends leftover Live Activities from a killed process.
+3. **App-driven Island clock.** `TaktWidgetSyncService` pushes the displayed second to the
+   Live Activity while Takt is running. The Island shows that pushed time and does not run
+   its own countdown, so closing the app stops the clock. Launching with no active talk
+   ends leftover Live Activities from a killed process.
 4. **Coalesced persistence.** `PresetStore` collapses edit bursts into one encode + atomic
    write + index publish per 250 ms of quiet; `flushSaves()` runs on backgrounding so the
    debounce window never loses data.
@@ -265,7 +264,7 @@ Why this grows the app and stays in niche:
 | Cost center | Before | After | Reduction |
 | --- | --- | --- | --- |
 | View tree re-renders during a run | Whole TabView shell + Home + overlay @ 1 Hz | 2 small views @ 1 Hz; rest on transitions | ~10× |
-| Live Activity updates | 60 / min (per-second `Activity.update`) | ~3 / min (20 s safety) + transitions | ~18× |
+| Live Activity updates | 60 / min (per-second `Activity.update`) | 60 / min while Takt is open; frozen when closed | Island stops with the app |
 | Widget timeline reloads | Every 15 s (`reloadAllTimelines`) | Semantic changes only, one kind | ~100× for typical talks |
 | App Group snapshot writes | 60 / min | ~3 / min | ~20× |
 | Editor disk writes | Full encode + 2 writes per keystroke | One per 250 ms quiet window | 10–50× while typing |
@@ -283,7 +282,7 @@ start → TimerEngine.start()                       (domain, clock-stamped)
       → cues (haptics/sound) + local label refresh
       → TaktWidgetSyncService.syncSession
           fingerprint unchanged → return (no I/O)
-          changed / 20 s       → snapshot → App Group → Live Activity → widget reload
+          displayed second / 5 s → snapshot → App Group → Live Activity → widget reload
 edit  → PresetStore.upsert → scheduleSave → (250 ms quiet) → encode+write+index+cloud
 bg    → scenePhase .background → flushSaves() + notification reschedule + sync
 ```

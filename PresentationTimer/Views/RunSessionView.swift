@@ -140,6 +140,7 @@ struct RunSessionView: View {
         }
         .onReceive(Timer.publish(every: 1, on: .main, in: .common).autoconnect()) { now in
             refreshClock(now: now)
+            syncWidgets()
         }
         // Audio route changes are rare — observe instead of polling AVAudioSession every second.
         .onReceive(NotificationCenter.default.publisher(for: AVAudioSession.routeChangeNotification)) { _ in
