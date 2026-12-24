@@ -19,7 +19,7 @@ struct TaktTimerLiveActivityWidget: Widget {
             DynamicIsland {
                 DynamicIslandExpandedRegion(.leading) {
                     HStack(alignment: .center, spacing: 8) {
-                        TaktIslandLogo(paletteRaw: context.state.accentPaletteRaw, size: 22, forceDarkBars: true)
+                        TaktIslandExpandedMark(paletteRaw: context.state.accentPaletteRaw, size: 22)
                         VStack(alignment: .leading, spacing: 2) {
                             Text(context.state.segmentTitle)
                                 .font(.caption.weight(.semibold))
@@ -94,7 +94,7 @@ struct TaktMeetingLiveActivityWidget: Widget {
             DynamicIsland {
                 DynamicIslandExpandedRegion(.leading) {
                     HStack(alignment: .center, spacing: 8) {
-                        TaktIslandLogo(paletteRaw: context.state.accentPaletteRaw, size: 22, forceDarkBars: true)
+                        TaktIslandExpandedMark(paletteRaw: context.state.accentPaletteRaw, size: 22)
                         VStack(alignment: .leading, spacing: 2) {
                             Text("Listening")
                                 .font(.caption.weight(.semibold))
@@ -187,6 +187,61 @@ private struct TaktIslandLogo: View {
         .frame(width: size, height: size)
         .environment(\.colorScheme, forceDarkBars ? .dark : colorScheme)
         .accessibilityLabel("Takt")
+    }
+}
+
+/// Expanded Island identity: start as the Takt mark, then convert to a microphone.
+/// Live Activities can animate opacity/scale transitions for up to two seconds.
+/// A true vector morph from the custom mark into `mic.fill` is not available, and
+/// repeating `symbolEffect` animations are ignored, so this is a native crossfade.
+private struct TaktIslandExpandedMark: View {
+    var paletteRaw: String
+    var size: CGFloat = 22
+
+    @Environment(\.isLuminanceReduced) private var isLuminanceReduced
+    @State private var convertedToMic = false
+    @State private var conversionID = 0
+
+    var body: some View {
+        ZStack {
+            if convertedToMic {
+                Image(systemName: "mic.fill")
+                    .font(.system(size: size * 0.72, weight: .semibold))
+                    .foregroundStyle(taktIslandAccent(paletteRaw))
+                    .widgetAccentable()
+                    .transition(.opacity.combined(with: .scale(scale: 0.72)))
+                    .accessibilityLabel("Recording")
+            } else {
+                TaktIslandLogo(paletteRaw: paletteRaw, size: size, forceDarkBars: true)
+                    .transition(.opacity.combined(with: .scale(scale: 0.72)))
+            }
+        }
+        .frame(width: size, height: size)
+        .animation(conversionAnimation, value: convertedToMic)
+        .onAppear(perform: startConversion)
+        .onDisappear {
+            conversionID += 1
+            convertedToMic = false
+        }
+    }
+
+    private var conversionAnimation: Animation? {
+        isLuminanceReduced ? nil : .easeInOut(duration: 0.45)
+    }
+
+    private func startConversion() {
+        conversionID += 1
+        let id = conversionID
+        if isLuminanceReduced {
+            convertedToMic = true
+            return
+        }
+        convertedToMic = false
+        Task { @MainActor in
+            try? await Task.sleep(for: .milliseconds(280))
+            guard id == conversionID else { return }
+            convertedToMic = true
+        }
     }
 }
 
