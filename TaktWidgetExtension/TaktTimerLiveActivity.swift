@@ -85,10 +85,11 @@ private func segmentBadge(_ state: TaktTimerAttributes.ContentState) -> String {
     return "\(index) of \(count)"
 }
 
-/// Live countdown while the talk is running. Paused or stale activities show a frozen clock.
+/// Live countdown while the talk is running. After the end date, `timerInterval`
+/// can jump back to the full duration, so finished clocks stay at 0:00.
 @ViewBuilder
 private func islandTimerText(_ state: TaktTimerAttributes.ContentState, isStale: Bool) -> some View {
-    if state.isPaused || isStale || state.remainingSeconds <= 0 {
+    if shouldFreezeTimer(state, isStale: isStale) {
         Text(taktFormatTime(frozenRemainingSeconds(state, isStale: isStale)))
     } else {
         Text(
@@ -103,9 +104,13 @@ private func islandTimerText(_ state: TaktTimerAttributes.ContentState, isStale:
     }
 }
 
+private func shouldFreezeTimer(_ state: TaktTimerAttributes.ContentState, isStale: Bool) -> Bool {
+    state.isPaused || isStale || state.remainingSeconds <= 0 || state.segmentEndDate <= .now
+}
+
 private func frozenRemainingSeconds(_ state: TaktTimerAttributes.ContentState, isStale: Bool) -> Int {
     if state.isPaused { return max(0, state.remainingSeconds) }
-    if state.remainingSeconds <= 0 { return 0 }
+    if state.remainingSeconds <= 0 || state.segmentEndDate <= .now { return 0 }
     if isStale {
         return TaktTimeDisplay.countdownSeconds(state.segmentEndDate.timeIntervalSinceNow)
     }
@@ -172,7 +177,7 @@ private struct TaktIslandProgressBar: View {
     var body: some View {
         Group {
             if state.segmentDurationSeconds > 0 {
-                if state.isPaused || isStale {
+                if shouldFreezeTimer(state, isStale: isStale) {
                     ProgressView(value: frozenProgress)
                         .tint(state.isPaused ? Color.orange : taktIslandAccent)
                 } else {

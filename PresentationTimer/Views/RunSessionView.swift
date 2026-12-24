@@ -230,6 +230,7 @@ struct RunSessionView: View {
     }
 
     private func beginRunningSession() {
+        guard timerEngine.runState == .idle else { return }
         timerEngine.start()
         refreshClock()
         if coachEnabled {

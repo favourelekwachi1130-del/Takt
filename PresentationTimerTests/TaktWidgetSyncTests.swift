@@ -107,7 +107,7 @@ final class TaktWidgetSyncTests: XCTestCase {
         )
     }
 
-    func testLiveActivityStaysFreshThroughTheTalkEnd() {
+    func testLiveActivityGoesStaleWhenTheSegmentEnds() {
         let updated = Date(timeIntervalSince1970: 1_000)
         let segmentEnd = updated.addingTimeInterval(90)
         let talkEnd = updated.addingTimeInterval(390)
@@ -116,7 +116,19 @@ final class TaktWidgetSyncTests: XCTestCase {
             segmentEndDate: segmentEnd,
             updatedAt: updated
         )
-        XCTAssertEqual(stale, talkEnd.addingTimeInterval(TaktWidgetSyncService.liveActivityStaleGrace))
+        XCTAssertEqual(stale, segmentEnd.addingTimeInterval(TaktWidgetSyncService.liveActivityStaleGrace))
+    }
+
+    func testPausedLiveActivityDoesNotGoStaleAtTheOldSegmentEnd() {
+        let updated = Date(timeIntervalSince1970: 1_000)
+        let segmentEnd = updated.addingTimeInterval(30)
+        let stale = TaktWidgetSyncService.liveActivityStaleDate(
+            talkEndDate: segmentEnd,
+            segmentEndDate: segmentEnd,
+            updatedAt: updated,
+            isPaused: true
+        )
+        XCTAssertGreaterThan(stale.timeIntervalSince(updated), 3600)
     }
 
     func testLiveActivityStateDecodesLegacyPayloadWithoutTalkFields() throws {

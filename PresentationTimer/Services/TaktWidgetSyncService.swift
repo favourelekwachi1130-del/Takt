@@ -114,17 +114,24 @@ enum TaktWidgetSyncService {
         }
     }
 
-    /// Keep a live talk fresh through the planned end, then mark it stale.
-    static let liveActivityStaleGrace: TimeInterval = 45
+    /// One second after the current segment ends, the Island re-renders and holds 0:00
+    /// instead of letting `timerInterval` jump back to the full duration.
+    static let liveActivityStaleGrace: TimeInterval = 1
 
-    /// Pure helper: a running talk stays live on the Island through the planned end.
+    /// Pure helper: a running segment stays live until it ends. A paused talk stays
+    /// fresh so a long pause does not freeze the Island at the old remaining time.
     static func liveActivityStaleDate(
         talkEndDate: Date,
         segmentEndDate: Date,
         updatedAt: Date,
+        isPaused: Bool = false,
         grace: TimeInterval = liveActivityStaleGrace
     ) -> Date {
-        max(talkEndDate, segmentEndDate, updatedAt).addingTimeInterval(grace)
+        _ = talkEndDate
+        if isPaused {
+            return updatedAt.addingTimeInterval(8 * 3600)
+        }
+        return max(segmentEndDate, updatedAt).addingTimeInterval(grace)
     }
 
     static func endSessionVisuals() {
@@ -205,12 +212,12 @@ private final class TaktLiveActivityController {
             cached = existing.first
         }
 
-        // Fresh only while Takt keeps sending heartbeats. After the app is closed,
-        // the Island goes stale and the clock freezes.
+        // Stay fresh until this segment ends, then re-render at 0:00.
         let stale = TaktWidgetSyncService.liveActivityStaleDate(
             talkEndDate: snapshot.talkEndDate,
             segmentEndDate: snapshot.segmentEndDate,
-            updatedAt: snapshot.updatedAt
+            updatedAt: snapshot.updatedAt,
+            isPaused: snapshot.isPaused
         )
         let content = ActivityContent(state: state, staleDate: stale)
 
