@@ -28,7 +28,7 @@ struct SessionRehearsalRow: Identifiable, Hashable {
     }
 }
 
-/// Post-session recap shown after a completed talk (fitness-style closure).
+/// Post-session recap shown after a completed talk.
 struct SessionSummaryView: View {
     let presetName: String
     let segmentCount: Int
@@ -42,75 +42,136 @@ struct SessionSummaryView: View {
     var body: some View {
         NavigationStack {
             ScrollView {
-                VStack(alignment: .leading, spacing: 20) {
-                    Text("Session recap")
-                        .font(.title2.weight(.bold))
-
-                    VStack(alignment: .leading, spacing: 8) {
-                        summaryRow(title: "Talk", value: presetName)
-                        summaryRow(title: "Segments", value: "\(segmentCount)")
-                        summaryRow(title: "Planned total", value: formatDuration(plannedTotalSeconds))
-                        if let w = wallSeconds {
-                            summaryRow(title: "Session time", value: formatDuration(w))
-                        }
-                    }
-                    .taktCardStyle(elevation: .high)
-
+                VStack(alignment: .leading, spacing: 28) {
+                    hero
+                    facts
                     if let rows = rehearsalRows, !rows.isEmpty {
-                        VStack(alignment: .leading, spacing: 10) {
-                            Text("Rehearsal timing")
-                                .font(.headline)
-                            Text("Actual time spent in each segment (includes any overrun before the next cue).")
-                                .font(.caption)
-                                .foregroundStyle(TaktTheme.secondaryLabel(for: colorScheme))
-
-                            ForEach(rows) { row in
-                                HStack(alignment: .firstTextBaseline) {
-                                    VStack(alignment: .leading, spacing: 2) {
-                                        Text(row.title)
-                                            .font(.subheadline.weight(.semibold))
-                                        Text("Planned \(formatDuration(row.plannedSeconds))")
-                                            .font(.caption)
-                                            .foregroundStyle(TaktTheme.secondaryLabel(for: colorScheme))
-                                    }
-                                    Spacer()
-                                    VStack(alignment: .trailing, spacing: 2) {
-                                        Text(formatDuration(row.actualSeconds))
-                                            .font(.subheadline.weight(.semibold))
-                                        Text(deltaLabel(row.deltaSeconds))
-                                            .font(.caption.weight(.medium))
-                                            .foregroundStyle(deltaColor(row.deltaSeconds))
-                                    }
-                                }
-                                .padding(.vertical, 4)
-                            }
-                        }
-                        .taktCardStyle(elevation: .mid)
+                        rehearsalList(rows)
                     }
-
-                    shareSection
-
-                    Text("Takt cannot bypass Focus or Do Not Disturb. For alerts when the app is in the background, allow Takt in Settings → Focus → Apps, and keep notifications on.")
-                        .font(.footnote)
-                        .foregroundStyle(TaktTheme.secondaryLabel(for: colorScheme))
-
-                    Button {
-                        onDone()
-                    } label: {
-                        Text("Done")
-                    }
-                    .buttonStyle(TaktPrimaryButtonStyle())
                 }
-                .padding(20)
+                .padding(.horizontal, 24)
+                .padding(.top, 12)
+                .padding(.bottom, 24)
             }
             .taktScreenBackground()
-            .navigationTitle("Nice work")
+            .navigationTitle(presetName)
             .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .topBarTrailing) {
+                    shareButton
+                }
+            }
+            .safeAreaInset(edge: .bottom) {
+                Button {
+                    onDone()
+                } label: {
+                    Text("Done")
+                }
+                .buttonStyle(TaktPrimaryButtonStyle())
+                .padding(.horizontal, 24)
+                .padding(.top, 12)
+                .padding(.bottom, 8)
+                .background(TaktTheme.background(for: colorScheme).opacity(0.96))
+            }
+        }
+    }
+
+    private var hero: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text("Talk complete")
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(TaktTheme.accent)
+            Text(sessionTimeLabel)
+                .font(.system(size: 56, weight: .semibold))
+                .monospacedDigit()
+                .foregroundStyle(.primary)
+                .minimumScaleFactor(0.6)
+                .lineLimit(1)
+            Text(paceLine)
+                .font(.body)
+                .foregroundStyle(TaktTheme.secondaryLabel(for: colorScheme))
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .accessibilityElement(children: .combine)
+    }
+
+    private var facts: some View {
+        VStack(spacing: 0) {
+            factRow(title: "Planned", value: formatDuration(plannedTotalSeconds))
+            Divider().padding(.leading, 16)
+            factRow(title: "Segments", value: "\(segmentCount)")
+            if let wallSeconds {
+                Divider().padding(.leading, 16)
+                factRow(title: "Difference", value: deltaLabel(wallSeconds - plannedTotalSeconds))
+            }
+        }
+        .background(
+            RoundedRectangle(cornerRadius: TaktTheme.cardRadius, style: .continuous)
+                .fill(TaktTheme.cardBackground(for: colorScheme))
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: TaktTheme.cardRadius, style: .continuous)
+                .stroke(TaktTheme.cardBorder(for: colorScheme), lineWidth: 1)
+        )
+    }
+
+    private func factRow(title: String, value: String) -> some View {
+        HStack {
+            Text(title)
+                .foregroundStyle(TaktTheme.secondaryLabel(for: colorScheme))
+            Spacer()
+            Text(value)
+                .font(.body.weight(.semibold).monospacedDigit())
+                .foregroundStyle(.primary)
+        }
+        .padding(.horizontal, 16)
+        .frame(minHeight: 48)
+    }
+
+    private func rehearsalList(_ rows: [SessionRehearsalRow]) -> some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text("Segments")
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(TaktTheme.secondaryLabel(for: colorScheme))
+            VStack(spacing: 0) {
+                ForEach(Array(rows.enumerated()), id: \.element.id) { index, row in
+                    HStack(alignment: .firstTextBaseline) {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(row.title)
+                                .font(.body.weight(.semibold))
+                            Text("Planned \(formatDuration(row.plannedSeconds))")
+                                .font(.caption)
+                                .foregroundStyle(TaktTheme.secondaryLabel(for: colorScheme))
+                        }
+                        Spacer()
+                        VStack(alignment: .trailing, spacing: 2) {
+                            Text(formatDuration(row.actualSeconds))
+                                .font(.body.weight(.semibold).monospacedDigit())
+                            Text(deltaLabel(row.deltaSeconds))
+                                .font(.caption.weight(.medium))
+                                .foregroundStyle(deltaColor(row.deltaSeconds))
+                        }
+                    }
+                    .padding(.horizontal, 16)
+                    .padding(.vertical, 12)
+                    if index < rows.count - 1 {
+                        Divider().padding(.leading, 16)
+                    }
+                }
+            }
+            .background(
+                RoundedRectangle(cornerRadius: TaktTheme.cardRadius, style: .continuous)
+                    .fill(TaktTheme.cardBackground(for: colorScheme))
+            )
+            .overlay(
+                RoundedRectangle(cornerRadius: TaktTheme.cardRadius, style: .continuous)
+                    .stroke(TaktTheme.cardBorder(for: colorScheme), lineWidth: 1)
+            )
         }
     }
 
     @ViewBuilder
-    private var shareSection: some View {
+    private var shareButton: some View {
         if let url = recapImageURL() {
             ShareLink(
                 item: url,
@@ -118,14 +179,22 @@ struct SessionSummaryView: View {
                 message: Text("Session recap from Takt."),
                 preview: SharePreview("Takt recap", image: Image(systemName: "photo.on.rectangle.angled"))
             ) {
-                Label("Share recap image", systemImage: "square.and.arrow.up")
-                    .font(.headline)
-                    .frame(maxWidth: .infinity)
-                    .padding(.vertical, 14)
+                Image(systemName: "square.and.arrow.up")
             }
-            .buttonStyle(.borderedProminent)
-            .tint(TaktTheme.accent)
+            .accessibilityLabel("Share recap image")
         }
+    }
+
+    private var sessionTimeLabel: String {
+        wallSeconds.map { formatDuration($0) } ?? "—"
+    }
+
+    private var paceLine: String {
+        let planned = formatDuration(plannedTotalSeconds)
+        guard let wallSeconds else {
+            return "Planned \(planned)"
+        }
+        return "\(deltaLabel(wallSeconds - plannedTotalSeconds)) · planned \(planned)"
     }
 
     private func recapImageURL() -> URL? {
@@ -148,34 +217,24 @@ struct SessionSummaryView: View {
         }
     }
 
-    private func summaryRow(title: String, value: String) -> some View {
-        HStack {
-            Text(title)
-                .foregroundStyle(TaktTheme.secondaryLabel(for: colorScheme))
-            Spacer()
-            Text(value)
-                .font(.body.weight(.semibold))
-        }
-    }
-
     private func formatDuration(_ s: TimeInterval) -> String {
         TaktTimeDisplay.elapsedClock(s)
     }
 
     private func deltaLabel(_ d: TimeInterval) -> String {
-        let sign = d >= 0 ? "+" : "-"
         let absSec = TaktTimeDisplay.elapsedSeconds(abs(d))
-        let m = absSec / 60
-        let sec = absSec % 60
-        if m > 0 {
-            return "\(sign)\(m)m \(sec)s vs plan"
+        if absSec < 2 {
+            return "On plan"
         }
-        return "\(sign)\(sec)s vs plan"
+        let clock = TaktTimeDisplay.clock(seconds: absSec)
+        if d > 0 {
+            return "\(clock) over"
+        }
+        return "\(clock) under"
     }
 
     private func deltaColor(_ d: TimeInterval) -> Color {
         if abs(d) < 2 { return TaktTheme.secondaryLabel(for: colorScheme) }
-        // Overrun vs planned: secondary accent; underrun stays neutral (no extra accent hue).
         if d > 0 { return TaktTheme.accentSecondary }
         return TaktTheme.secondaryLabel(for: colorScheme)
     }
@@ -192,29 +251,30 @@ private struct RecapShareCard: View {
         VStack(alignment: .leading, spacing: 16) {
             HStack {
                 Image(systemName: "timer")
-                    .font(.title2.weight(.bold))
+                    .font(.title2.weight(.semibold))
                     .foregroundStyle(TaktTheme.primaryFill)
                 Spacer()
                 Text("Takt")
-                    .font(.caption.weight(.heavy))
+                    .font(.caption.weight(.semibold))
                     .foregroundStyle(.secondary)
             }
 
             Text(presetName)
-                .font(.title2.weight(.bold))
+                .font(.title2.weight(.semibold))
                 .foregroundStyle(.primary)
+
+            Text(sessionTime)
+                .font(.system(size: 44, weight: .semibold))
+                .monospacedDigit()
 
             VStack(alignment: .leading, spacing: 6) {
                 row("Planned total", plannedTotal)
-                row("Session time", sessionTime)
                 row("Segments", "\(segmentCount)")
             }
             .font(.subheadline)
 
             if !rehearsalRows.isEmpty {
                 Divider()
-                Text("Rehearsal timing")
-                    .font(.headline)
                 ForEach(Array(rehearsalRows.prefix(6))) { r in
                     HStack {
                         Text(r.title)
@@ -226,7 +286,7 @@ private struct RecapShareCard: View {
                     .font(.caption)
                 }
                 if rehearsalRows.count > 6 {
-                    Text("+\(rehearsalRows.count - 6) more…")
+                    Text("+\(rehearsalRows.count - 6) more")
                         .font(.caption2)
                         .foregroundStyle(.secondary)
                 }
@@ -264,4 +324,3 @@ private struct RecapShareCard: View {
         onDone: {}
     )
 }
-

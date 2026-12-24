@@ -106,7 +106,7 @@ struct RunSessionView: View {
                     onEnd()
                 }
             )
-            .presentationDetents([.medium, .large])
+            .presentationDetents([.large])
         }
         .onAppear {
             CrashReporting.breadcrumb("run_session_appear")
