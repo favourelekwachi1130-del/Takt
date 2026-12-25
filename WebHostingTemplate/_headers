@@ -43,6 +43,10 @@
   Content-Type: image/png
   Cache-Control: public, max-age=3600
 
+/mark/*
+  Content-Type: image/png
+  Cache-Control: public, max-age=3600
+
 /robots.txt
   Content-Type: text/plain; charset=utf-8
 

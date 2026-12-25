@@ -97,18 +97,20 @@ img { max-width: 100%; }
   letter-spacing: -0.03em;
 }
 .mark {
-  display: grid;
-  gap: 3px;
+  display: inline-grid;
+  width: 28px;
+  height: 28px;
+  flex: 0 0 28px;
 }
-.mark span {
+.mark img {
+  grid-area: 1 / 1;
+  width: 28px;
+  height: 28px;
   display: block;
-  height: 5px;
-  border-radius: 99px;
-  background: var(--ink);
 }
-.mark span:first-child { width: 18px; background: var(--accent); }
-.mark span:nth-child(2) { width: 29px; }
-.mark span:nth-child(3) { width: 22px; }
+.mark .mark-dark { display: none; }
+html[data-appearance="dark"] .mark .mark-light { display: none; }
+html[data-appearance="dark"] .mark .mark-dark { display: block; }
 
 .nav-end {
   display: flex;
@@ -176,6 +178,12 @@ h1 {
   color: var(--muted);
   max-width: 34rem;
   margin: 0 0 1.6rem;
+}
+.built-for {
+  margin: 1rem 0 0;
+  color: var(--muted);
+  font-size: 0.92rem;
+  letter-spacing: 0.01em;
 }
 .actions { display: flex; flex-wrap: wrap; gap: 0.75rem; }
 .btn {
@@ -343,8 +351,14 @@ html[data-appearance="dark"] .phone img.shot-dark { display: block; }
   padding: 0.55rem 0.9rem 0.55rem 0.7rem;
   min-width: min(280px, 100%);
 }
-.island-pill .mark span { background: #fff; }
-.island-pill .mark span:first-child { background: var(--accent); }
+.island-pill .mark,
+.island-pill .mark img {
+  width: 22px;
+  height: 22px;
+}
+.island-pill .mark { flex-basis: 22px; }
+.island-pill .mark .mark-light { display: none; }
+.island-pill .mark .mark-dark { display: block; }
 .island-pill .time {
   margin-left: auto;
   font-variant-numeric: tabular-nums;

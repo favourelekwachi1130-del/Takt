@@ -69,6 +69,9 @@ class TaktWebTests(unittest.TestCase):
         self.assertIn('data-appearance="light"', text)
         self.assertIn('class="appearance"', text)
         self.assertIn("Start the minute", text)
+        self.assertIn("Built for iPhone", text)
+        self.assertIn('src="/mark/takt-mark-light.png"', text)
+        self.assertIn('src="/mark/takt-mark-dark.png"', text)
         self.assertIn('src="/screens/talks-light.png"', text)
         self.assertIn('src="/screens/timer-light.png"', text)
         self.assertIn('src="/screens/meetings-light.png"', text)
@@ -97,6 +100,7 @@ class TaktWebTests(unittest.TestCase):
         self.assertIn("does not claim that model is installed", privacy_text)
         self.assertIn('class="group"', privacy_text)
         self.assertIn('data-appearance="light"', privacy_text)
+        self.assertIn('src="/mark/takt-mark-light.png"', privacy_text)
         self.assertIn('src="/site.js"', privacy_text)
         self.assertNotIn("<script>", privacy_text)
         imported_text = imported.decode("utf-8")
@@ -106,6 +110,7 @@ class TaktWebTests(unittest.TestCase):
         self.assertIn("The App Store listing is not published yet.", imported_text)
         self.assertIn('class="group"', imported_text)
         self.assertIn('data-appearance="light"', imported_text)
+        self.assertIn('src="/mark/takt-mark-light.png"', imported_text)
         self.assertNotIn("takt-app.org", imported_text)
         self.assertNotIn("apple-itunes-app", imported_text)
         self.assertNotIn('content="app-id=APPSTORE_NUMERIC_ID"', imported_text)
@@ -155,6 +160,8 @@ class TaktWebTests(unittest.TestCase):
             "screens/timer-dark.png",
             "screens/meetings-light.png",
             "screens/meetings-dark.png",
+            "mark/takt-mark-light.png",
+            "mark/takt-mark-dark.png",
             "_headers",
             "_redirects",
         ]
@@ -206,6 +213,10 @@ class TaktWebTests(unittest.TestCase):
         self.assertEqual(shot_status, 200)
         self.assertIn("image/png", shot_headers.get("content-type", ""))
         self.assertGreater(len(shot), 1000)
+        mark_status, mark_headers, mark = self.fetch("/mark/takt-mark-light.png")
+        self.assertEqual(mark_status, 200)
+        self.assertIn("image/png", mark_headers.get("content-type", ""))
+        self.assertGreater(len(mark), 100)
         self.assertEqual(headers.get("x-content-type-options"), "nosniff")
         self.assertEqual(headers.get("x-frame-options"), "DENY")
         self.assertEqual(headers.get("referrer-policy"), "no-referrer")
