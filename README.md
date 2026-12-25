@@ -41,11 +41,16 @@ stay on the iPhone and read back as Messages.
   The meeting transcript is verbatim in the language that was spoken. Live and recap
   transcripts read like Messages: one thread, anonymous labels such as Speaker 1 and
   Speaker 2, and a name you type applies to that speaker for the whole meeting.
-  Interjections stay in the transcript. Stop and Interpret finishes the
-  recording, shows progress while the transcript and interpretation complete,
-  then opens a recap: interpretation, Messages transcript, then cited notes.
-  If interpretation is missing, Interpret Again re-runs it from the stored
-  verbatim transcript.
+  Compact controls hide timestamps, speaker labels, or language tags, switch
+  typed names and Speaker N, and collapse a speaker’s turns. Tap a bubble for
+  its time, long-press to copy, and tap a speaker to name them. Interjections
+  stay in the transcript. Stop and Interpret finishes the recording, shows
+  progress while the transcript and interpretation complete, then opens a recap:
+  interpretation, Messages transcript, then cited notes. The recap says what
+  happened, what was decided, and what is still open, quoting who said each
+  captured line. If nothing was decided, it says so and still walks the opening,
+  turn, and close. If interpretation is missing, Interpret Again re-runs it from
+  the stored verbatim transcript.
 - **Vocal coach** — optional on the live talk. It listens on-device and nudges when time
   and coverage disagree. It will not start while a meeting is recording.
 - **Pitch draft** — from Talks or Plans, compose a timed plan with hooks and talking points.
@@ -84,8 +89,10 @@ spoken words and, when the engine can tell, the spoken language. It is not trans
 or rewritten into polished prose. Speaker changes are sensed on-device when a local
 voice-clustering model is available; otherwise turns follow pauses. Labels stay
 anonymous until you type a name. Interpretation quotes captured lines and retrieved
-cards through on-device meeting tools. You can copy a bubble, tap for the time,
-correct or drop notes, name a speaker, and delete a meeting. The MagSafe path stays
+cards through on-device meeting tools, then explains the opening, turn, close,
+decisions, and open questions without adding a line that was not spoken. You can
+copy a bubble, tap for the time, hide timestamps or speaker labels, correct or
+drop notes, name a speaker, and delete a meeting. The MagSafe path stays
 fail-closed. See [`docs/MagSafeListener.md`](docs/MagSafeListener.md).
 Settings can pick the listening engine. First use may download model weights; meeting
 audio is never uploaded. Open-source notices are in [`docs/ThirdPartyNotices.md`](docs/ThirdPartyNotices.md).

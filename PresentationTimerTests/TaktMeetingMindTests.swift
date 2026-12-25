@@ -23,8 +23,61 @@ final class TaktMeetingMindTests: XCTestCase {
         XCTAssertTrue(interpretation.summary.contains("We decided to ship the MagSafe listener in March."))
         XCTAssertTrue(interpretation.summary.contains("1:30"))
         XCTAssertTrue(interpretation.summary.contains("Open question: Who will own the packaging?"))
+        XCTAssertTrue(interpretation.summary.contains("What happened:"))
+        XCTAssertTrue(interpretation.summary.contains("What was decided:"))
+        XCTAssertTrue(interpretation.summary.contains("What is still open:"))
+        XCTAssertTrue(interpretation.summary.contains("Speaker 1 said \"We decided to ship the MagSafe listener in March.\""))
+        XCTAssertTrue(interpretation.summary.contains("Speaker 1 asked \"Who will own the packaging?\""))
         XCTAssertTrue(interpretation.decisions.allSatisfy { $0.sourceLabel.hasPrefix("Said by Speaker") })
         XCTAssertEqual(interpretation.generatedAt, meeting.endedAt)
+    }
+
+    func testExplanatoryInterpretationStaysRootedInCapturedLines() {
+        let start = Date(timeIntervalSince1970: 1_800_000_000)
+        var meeting = TaktMeetingRecord(
+            id: UUID(),
+            title: "Blade Runner",
+            startedAt: start,
+            endedAt: start.addingTimeInterval(80),
+            source: .iPhoneMicrophone,
+            lines: [
+                "I've seen things you people wouldn't believe.",
+                "Attack ships on fire off the shoulder of Orion.",
+                "All those moments will be lost in time, like tears in rain.",
+                "Time to die."
+            ].enumerated().map { index, text in
+                TaktTranscriptLine(
+                    spokenAt: start.addingTimeInterval(TimeInterval((index + 1) * 15)),
+                    text: text,
+                    isFinal: true,
+                    speakerIndex: 1,
+                    turnIndex: index
+                )
+            },
+            interpretation: nil
+        )
+        meeting.lines = TaktMeetingChat.rename(speakerIndex: 1, to: "Riley", in: meeting.lines)
+
+        let interpretation = TaktRootedMeetingInterpreter().interpret(meeting: meeting, knowledge: [])
+
+        XCTAssertTrue(interpretation.decisions.isEmpty)
+        XCTAssertTrue(interpretation.actions.isEmpty)
+        XCTAssertTrue(interpretation.openQuestions.isEmpty)
+        XCTAssertTrue(interpretation.summary.contains("No explicit decision, action, or question was captured."))
+        XCTAssertTrue(interpretation.summary.contains("Riley opened with \"I've seen things you people wouldn't believe.\""))
+        XCTAssertTrue(interpretation.summary.contains("The captured thread turns at Riley: \"All those moments will be lost in time, like tears in rain.\""))
+        XCTAssertTrue(interpretation.summary.contains("Riley closed with \"Time to die.\""))
+        XCTAssertTrue(interpretation.summary.contains("I've seen things you people wouldn't believe."))
+        XCTAssertTrue(interpretation.summary.contains("Attack ships on fire off the shoulder of Orion."))
+        XCTAssertTrue(interpretation.summary.contains("All those moments will be lost in time, like tears in rain."))
+        XCTAssertTrue(interpretation.summary.contains("Time to die."))
+        XCTAssertFalse(interpretation.summary.localizedCaseInsensitiveContains("Deckard"))
+        XCTAssertFalse(interpretation.summary.localizedCaseInsensitiveContains("replicant"))
+        XCTAssertFalse(interpretation.summary.localizedCaseInsensitiveContains("Roy Batty"))
+        XCTAssertFalse(interpretation.summary.contains("They decided"))
+        for line in meeting.lines {
+            XCTAssertTrue(interpretation.summary.contains(line.text))
+        }
     }
 
     func testInterpreterDoesNotInventNotesWhenNothingWasSaid() {
@@ -267,6 +320,40 @@ final class TaktMeetingMindTests: XCTestCase {
         XCTAssertTrue(finished?.transcriptText.contains("We decided to keep the opening.") == true)
         XCTAssertTrue(finished?.transcriptText.contains("Time to die.") == true)
         XCTAssertEqual(finished?.interpretation?.decisions.first?.text, "We decided to keep the opening.")
+    }
+
+    func testLiveSpeakerRenameAppliesAcrossTurnsAndStaysOnDevice() async {
+        let store = TaktMeetingStore(directory: FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true))
+        let assistant = TaktMeetingAssistant(
+            store: store,
+            transcriber: ScriptedMeetingTranscriber(chunks: [
+                TaktTranscriptChunk(text: "Kickoff is Monday.", isFinal: true),
+                TaktTranscriptChunk(text: "Wait.", isFinal: true),
+                TaktTranscriptChunk(text: "Monday works.", isFinal: true)
+            ]),
+            diarizer: TaktNoOpMeetingDiarizer(),
+            now: { Date(timeIntervalSince1970: 1_800_000_800) }
+        )
+        assistant.startListening(title: "Rename live", source: .iPhoneMicrophone, consentGranted: true)
+        for _ in 0..<40 where assistant.liveLines.count < 3 {
+            try? await Task.sleep(for: .milliseconds(25))
+        }
+        XCTAssertEqual(assistant.liveLines.count, 3)
+        let firstSpeaker = assistant.liveLines[0].speakerIndex ?? 1
+        assistant.renameLiveSpeaker(speakerIndex: firstSpeaker, to: "Riley")
+
+        XCTAssertEqual(
+            assistant.liveLines.filter { $0.speakerIndex == firstSpeaker }.map(\.speakerLabel),
+            Array(repeating: "Riley", count: assistant.liveLines.filter { $0.speakerIndex == firstSpeaker }.count)
+        )
+        XCTAssertEqual(store.meetings.first?.lines.filter { $0.speakerIndex == firstSpeaker }.allSatisfy { $0.speakerLabel == "Riley" }, true)
+        XCTAssertEqual(assistant.liveLines.map(\.text), ["Kickoff is Monday.", "Wait.", "Monday works."])
+        let finished = await assistant.stopAndInterpret()
+        XCTAssertEqual(
+            finished?.lines.filter { $0.speakerIndex == firstSpeaker }.allSatisfy { $0.speakerLabel == "Riley" },
+            true
+        )
+        XCTAssertTrue(finished?.interpretation?.summary.contains("Riley") == true)
     }
 
     func testAssistantKeepsInterjectionsAndAnonymousLabels() async {

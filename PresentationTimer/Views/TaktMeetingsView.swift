@@ -302,8 +302,10 @@ struct TaktMeetingsView: View {
                     partialText: assistant.isFinishing ? "" : assistant.partialText,
                     partialLanguage: assistant.partialLanguage,
                     speakerSense: assistant.speakerSense,
-                    editableSpeakers: false,
-                    onRename: { _, _ in }
+                    editableSpeakers: true,
+                    onRename: { speakerIndex, name in
+                        assistant.renameLiveSpeaker(speakerIndex: speakerIndex, to: name)
+                    }
                 )
             }
             if assistant.isFinishing {
@@ -477,8 +479,14 @@ struct TaktMeetingRecapView: View {
                 .accessibilityElement(children: .combine)
             } else if let summary = meeting.interpretation?.summary.trimmingCharacters(in: .whitespacesAndNewlines),
                       !summary.isEmpty {
-                Text(summary)
-                    .font(.body)
+                VStack(alignment: .leading, spacing: 8) {
+                    ForEach(Array(summaryParagraphs(summary).enumerated()), id: \.offset) { _, paragraph in
+                        Text(paragraph)
+                            .font(.body)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                }
+                .textSelection(.enabled)
             } else {
                 Text("Interpretation is missing. Interpret again from the stored transcript.")
                     .foregroundStyle(.secondary)
@@ -510,8 +518,15 @@ struct TaktMeetingRecapView: View {
         } header: {
             Text("Interpretation")
         } footer: {
-            Text("On-device interpretation from the words that were spoken. Audio stays on this iPhone.")
+            Text("On-device interpretation from the words that were spoken. Cited lines stay verbatim. Audio stays on this iPhone.")
         }
+    }
+
+    private func summaryParagraphs(_ summary: String) -> [String] {
+        summary
+            .components(separatedBy: .newlines)
+            .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+            .filter { !$0.isEmpty }
     }
 
     private func needsRetry(_ meeting: TaktMeetingRecord) -> Bool {
@@ -658,9 +673,9 @@ struct TaktMeetingRecapView: View {
     private func transcriptFooter(_ sense: TaktSpeakerSense) -> String {
         switch sense {
         case .diarization:
-            return "Turns follow voice changes. Tap a speaker to name them for the whole meeting. The transcript stays in the words that were spoken."
+            return "Turns follow voice changes. The transcript stays in the words that were spoken."
         case .pause:
-            return "Turns follow pauses. Tap a speaker to name them for the whole meeting. The transcript stays in the words that were spoken."
+            return "Turns follow pauses. The transcript stays in the words that were spoken."
         }
     }
 
@@ -744,6 +759,11 @@ struct TaktMeetingChatTranscript: View {
     @State private var revealedTimes: Set<UUID> = []
     @State private var renamingSpeaker: Int?
     @State private var renameDraft = ""
+    @State private var display = TaktTranscriptDisplaySession.current
+    @State private var expandedClusterIDs: Set<Int> = []
+    @State private var tapTimeUsed = TaktTranscriptDisplaySession.tapTimeUsed
+    @State private var copyUsed = TaktTranscriptDisplaySession.copyUsed
+    @State private var nameSpeakerUsed = TaktTranscriptDisplaySession.nameSpeakerUsed
 
     var body: some View {
         let clusters = TaktMeetingChat.clusters(
@@ -752,7 +772,11 @@ struct TaktMeetingChatTranscript: View {
             partialLanguage: partialLanguage
         )
         let mixedLanguages = TaktTranscriptLanguage.isMixed(lines)
+        let typedNames = TaktMeetingChat.hasTypedNames(in: lines)
         VStack(alignment: .leading, spacing: 12) {
+            if !clusters.isEmpty {
+                transcriptToolbar(mixedLanguages: mixedLanguages, typedNames: typedNames)
+            }
             if clusters.isEmpty {
                 Text("Waiting for speech…")
                     .foregroundStyle(.secondary)
@@ -760,11 +784,22 @@ struct TaktMeetingChatTranscript: View {
             ForEach(clusters) { cluster in
                 clusterView(cluster, mixedLanguages: mixedLanguages)
             }
+            if let tip = quietTip {
+                Text(tip)
+                    .font(.caption2)
+                    .foregroundStyle(.secondary)
+            }
             if speakerSense == .pause, !lines.isEmpty {
                 Text("Turns follow pauses until voices can be separated on this iPhone.")
                     .font(.caption2)
                     .foregroundStyle(.secondary)
             }
+        }
+        .onAppear {
+            display = TaktTranscriptDisplaySession.current
+            tapTimeUsed = TaktTranscriptDisplaySession.tapTimeUsed
+            copyUsed = TaktTranscriptDisplaySession.copyUsed
+            nameSpeakerUsed = TaktTranscriptDisplaySession.nameSpeakerUsed
         }
         .alert("Name Speaker", isPresented: Binding(
             get: { renamingSpeaker != nil },
@@ -777,6 +812,7 @@ struct TaktMeetingChatTranscript: View {
             Button("Save") {
                 if let speaker = renamingSpeaker {
                     onRename(speaker, renameDraft)
+                    markNameSpeakerUsed()
                 }
                 renamingSpeaker = nil
             }
@@ -785,20 +821,141 @@ struct TaktMeetingChatTranscript: View {
         }
     }
 
+    private var quietTip: String? {
+        var parts: [String] = []
+        if !tapTimeUsed { parts.append("Tap a bubble to show its time.") }
+        if !copyUsed { parts.append("Long-press to copy.") }
+        if editableSpeakers, !nameSpeakerUsed { parts.append("Tap a speaker to name them for the whole meeting.") }
+        guard !parts.isEmpty else { return nil }
+        return parts.joined(separator: " ")
+    }
+
+    private func transcriptToolbar(mixedLanguages: Bool, typedNames: Bool) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 4) {
+                toolbarToggle(
+                    title: "Time",
+                    systemImage: "clock",
+                    isOn: display.showsTimestamps,
+                    hint: display.showsTimestamps ? "Hides timestamps" : "Shows timestamps"
+                ) {
+                    display.toggleTimestamps()
+                    persistDisplay()
+                }
+                toolbarToggle(
+                    title: "Speakers",
+                    systemImage: "person.2",
+                    isOn: display.showsSpeakerLabels,
+                    hint: display.showsSpeakerLabels ? "Hides speaker labels" : "Shows speaker labels"
+                ) {
+                    display.toggleSpeakerLabels()
+                    persistDisplay()
+                }
+                if mixedLanguages {
+                    toolbarToggle(
+                        title: "Language",
+                        systemImage: "globe",
+                        isOn: display.showsLanguageTags,
+                        hint: display.showsLanguageTags ? "Hides language tags" : "Shows language tags"
+                    ) {
+                        display.toggleLanguageTags()
+                        persistDisplay()
+                    }
+                }
+                toolbarToggle(
+                    title: display.collapsesClusters ? "Expand" : "Collapse",
+                    systemImage: display.collapsesClusters ? "rectangle.expand.vertical" : "rectangle.compress.vertical",
+                    isOn: display.collapsesClusters,
+                    hint: display.collapsesClusters ? "Expands speaker turns" : "Collapses speaker turns"
+                ) {
+                    display.toggleCollapsedClusters()
+                    expandedClusterIDs.removeAll()
+                    persistDisplay()
+                }
+                Spacer(minLength: 0)
+            }
+            if typedNames {
+                Picker("Speaker names", selection: Binding(
+                    get: { display.prefersTypedNames },
+                    set: { prefersTyped in
+                        display.prefersTypedNames = prefersTyped
+                        persistDisplay()
+                    }
+                )) {
+                    Text("Names").tag(true)
+                    Text("Speaker N").tag(false)
+                }
+                .pickerStyle(.segmented)
+                .accessibilityLabel("Speaker names")
+            }
+        }
+        .accessibilityElement(children: .contain)
+    }
+
+    private func toolbarToggle(
+        title: String,
+        systemImage: String,
+        isOn: Bool,
+        hint: String,
+        action: @escaping () -> Void
+    ) -> some View {
+        Button(action: action) {
+            Image(systemName: systemImage)
+                .font(.body)
+                .frame(minWidth: 44, minHeight: 44)
+                .foregroundStyle(isOn ? TaktTheme.accent : Color.secondary)
+                .background(
+                    RoundedRectangle(cornerRadius: 10, style: .continuous)
+                        .fill(isOn ? TaktTheme.accent.opacity(0.14) : Color(.tertiarySystemFill))
+                )
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(title)
+        .accessibilityAddTraits(isOn ? .isSelected : [])
+        .accessibilityHint(hint)
+    }
+
+    private func persistDisplay() {
+        TaktTranscriptDisplaySession.current = display
+    }
+
+    private func markTapTimeUsed() {
+        tapTimeUsed = true
+        TaktTranscriptDisplaySession.tapTimeUsed = true
+    }
+
+    private func markCopyUsed() {
+        copyUsed = true
+        TaktTranscriptDisplaySession.copyUsed = true
+    }
+
+    private func markNameSpeakerUsed() {
+        nameSpeakerUsed = true
+        TaktTranscriptDisplaySession.nameSpeakerUsed = true
+    }
+
+    private func isCollapsed(_ cluster: TaktChatCluster) -> Bool {
+        if expandedClusterIDs.contains(cluster.id) { return false }
+        return display.collapsesClusters
+    }
+
     private func clusterView(_ cluster: TaktChatCluster, mixedLanguages: Bool) -> some View {
-        VStack(alignment: cluster.alignTrailing ? .trailing : .leading, spacing: 4) {
-            if cluster.showsTimestamp, let spokenAt = cluster.bubbles.first?.spokenAt {
+        let collapsed = isCollapsed(cluster)
+        let bubbles = display.visibleBubbles(cluster.bubbles, collapsed: collapsed)
+        let hidden = display.hiddenBubbleCount(cluster.bubbles, collapsed: collapsed)
+        return VStack(alignment: cluster.alignTrailing ? .trailing : .leading, spacing: 4) {
+            if display.showsTimestamps, cluster.showsTimestamp, let spokenAt = cluster.bubbles.first?.spokenAt {
                 Text(spokenAt.formatted(date: .omitted, time: .shortened))
                     .font(.caption2)
                     .foregroundStyle(.secondary)
                     .frame(maxWidth: .infinity)
             }
-            speakerHeader(cluster)
-            ForEach(Array(cluster.bubbles.enumerated()), id: \.element.id) { index, bubble in
+            speakerHeader(cluster, collapsed: collapsed, hiddenCount: hidden)
+            ForEach(Array(bubbles.enumerated()), id: \.element.id) { index, bubble in
                 bubbleRow(
                     bubble,
                     cluster: cluster,
-                    isLast: index == cluster.bubbles.count - 1,
+                    isLast: index == bubbles.count - 1,
                     mixedLanguages: mixedLanguages
                 )
             }
@@ -806,23 +963,53 @@ struct TaktMeetingChatTranscript: View {
     }
 
     @ViewBuilder
-    private func speakerHeader(_ cluster: TaktChatCluster) -> some View {
-        let label = cluster.speakerLabel
-        if editableSpeakers {
-            Button {
-                renamingSpeaker = cluster.speakerIndex
-                renameDraft = cluster.bubbles.first?.lines.first?.speakerLabel ?? ""
-            } label: {
-                Text(label)
-                    .font(.caption.weight(.semibold))
-                    .foregroundStyle(speakerTint(cluster.speakerIndex))
+    private func speakerHeader(_ cluster: TaktChatCluster, collapsed: Bool, hiddenCount: Int) -> some View {
+        let label = display.speakerLabel(displayName: cluster.speakerLabel, speakerIndex: cluster.speakerIndex)
+        HStack(spacing: 6) {
+            if cluster.alignTrailing { Spacer(minLength: 0) }
+            if display.showsSpeakerLabels {
+                if editableSpeakers {
+                    Button {
+                        renamingSpeaker = cluster.speakerIndex
+                        renameDraft = cluster.bubbles.first?.lines.first?.speakerLabel ?? ""
+                    } label: {
+                        Text(label)
+                            .font(.caption.weight(.semibold))
+                            .foregroundStyle(speakerTint(cluster.speakerIndex))
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityHint("Names this speaker for the whole meeting")
+                } else {
+                    Text(label)
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(TaktTheme.secondaryLabel(for: colorScheme))
+                }
             }
-            .buttonStyle(.plain)
-            .accessibilityHint("Names this speaker for the whole meeting")
-        } else {
-            Text(label)
-                .font(.caption.weight(.semibold))
-                .foregroundStyle(TaktTheme.secondaryLabel(for: colorScheme))
+            if cluster.bubbles.count > 1 {
+                Button {
+                    if collapsed {
+                        expandedClusterIDs.insert(cluster.id)
+                    } else if display.collapsesClusters {
+                        expandedClusterIDs.remove(cluster.id)
+                    } else {
+                        display.collapsesClusters = true
+                        persistDisplay()
+                    }
+                } label: {
+                    Image(systemName: collapsed ? "chevron.down" : "chevron.up")
+                        .font(.caption2.weight(.semibold))
+                        .foregroundStyle(.secondary)
+                        .frame(minWidth: 28, minHeight: 28)
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(collapsed ? "Expand \(label)" : "Collapse \(label)")
+            }
+            if !cluster.alignTrailing { Spacer(minLength: 0) }
+        }
+        if collapsed, hiddenCount > 0 {
+            Text(hiddenCount == 1 ? "1 earlier line" : "\(hiddenCount) earlier lines")
+                .font(.caption2)
+                .foregroundStyle(.secondary)
         }
     }
 
@@ -832,7 +1019,8 @@ struct TaktMeetingChatTranscript: View {
         isLast: Bool,
         mixedLanguages: Bool
     ) -> some View {
-        HStack(alignment: .bottom, spacing: 6) {
+        let label = display.speakerLabel(displayName: cluster.speakerLabel, speakerIndex: cluster.speakerIndex)
+        return HStack(alignment: .bottom, spacing: 6) {
             if cluster.alignTrailing { Spacer(minLength: 48) }
             if !cluster.alignTrailing {
                 avatar(cluster: cluster, visible: isLast)
@@ -848,25 +1036,18 @@ struct TaktMeetingChatTranscript: View {
                             .fill(bubbleFill(speakerIndex: cluster.speakerIndex, partial: bubble.isPartial))
                     )
                     .onTapGesture {
-                        if revealedTimes.contains(bubble.id) {
-                            revealedTimes.remove(bubble.id)
-                        } else {
-                            revealedTimes.insert(bubble.id)
-                        }
+                        toggleRevealedTime(bubble.id)
                     }
                     .contextMenu {
                         Button("Copy", systemImage: "doc.on.doc") {
                             UIPasteboard.general.string = bubble.text
+                            markCopyUsed()
                         }
                         Button(
                             revealedTimes.contains(bubble.id) ? "Hide Time" : "Show Time",
                             systemImage: "clock"
                         ) {
-                            if revealedTimes.contains(bubble.id) {
-                                revealedTimes.remove(bubble.id)
-                            } else {
-                                revealedTimes.insert(bubble.id)
-                            }
+                            toggleRevealedTime(bubble.id)
                         }
                         if editableSpeakers {
                             Button("Name Speaker", systemImage: "person") {
@@ -875,12 +1056,12 @@ struct TaktMeetingChatTranscript: View {
                             }
                         }
                     }
-                if revealedTimes.contains(bubble.id), let spokenAt = bubble.spokenAt {
+                if display.showsTimestamps, revealedTimes.contains(bubble.id), let spokenAt = bubble.spokenAt {
                     Text(spokenAt.formatted(date: .omitted, time: .standard))
                         .font(.caption2)
                         .foregroundStyle(.secondary)
                 }
-                if mixedLanguages, let language = bubble.language {
+                if display.shouldShowLanguageTags(mixedLanguages: mixedLanguages), let language = bubble.language {
                     Text(TaktTranscriptLanguage.displayName(for: language))
                         .font(.caption2)
                         .foregroundStyle(.tertiary)
@@ -892,7 +1073,24 @@ struct TaktMeetingChatTranscript: View {
             if !cluster.alignTrailing { Spacer(minLength: 48) }
         }
         .accessibilityElement(children: .combine)
-        .accessibilityLabel("\(cluster.speakerLabel): \(bubble.text)")
+        .accessibilityLabel("\(label): \(bubble.text)")
+        .accessibilityHint("Tap to show the time. Long press to copy.")
+        .accessibilityAction(named: "Copy") {
+            UIPasteboard.general.string = bubble.text
+            markCopyUsed()
+        }
+        .accessibilityAction(named: revealedTimes.contains(bubble.id) ? "Hide Time" : "Show Time") {
+            toggleRevealedTime(bubble.id)
+        }
+    }
+
+    private func toggleRevealedTime(_ id: UUID) {
+        if revealedTimes.contains(id) {
+            revealedTimes.remove(id)
+        } else {
+            revealedTimes.insert(id)
+            markTapTimeUsed()
+        }
     }
 
     private func avatar(cluster: TaktChatCluster, visible: Bool) -> some View {

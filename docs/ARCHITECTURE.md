@@ -210,7 +210,12 @@ TaktMeetingStore.knowledge  ◄──  TaktKnowledgeLearner
   are transcript lines that match explicit, unnegated cues. Quotes stay verbatim and
   cite the speaker label. Remembered notes come from `TaktRAGStore` hits against this
   user's cards, and only when the card shares words with the captured transcript. The
-  summary quotes those lines and the meeting duration.
+  summary explains what happened (opening, turn, close), what was decided, and what
+  is still open, quoting the captured lines and the speaker who said them. If nothing
+  was decided, it says so plainly and still quotes the captured thread.
+- **Transcript chrome** (`TaktTranscriptDisplay`): live and recap Messages threads
+  can hide timestamps, speaker labels, or language tags, switch typed names and
+  Speaker N, and collapse a speaker cluster. The last choice stays for the session.
 - **Learner** (`TaktKnowledgeLearner`): the same topic and note raise `hitCount`
   instead of duplicating the card.
 - **Store** (`TaktMeetingStore`): meetings, profile knowledge, and audio persist under

@@ -502,6 +502,15 @@ final class TaktMeetingAssistant: ObservableObject {
         isPausedForInterruption = false
     }
 
+    /// Names one anonymous speaker across the live meeting. Empty clears the typed name.
+    func renameLiveSpeaker(speakerIndex: Int, to name: String) {
+        liveLines = TaktMeetingChat.rename(speakerIndex: speakerIndex, to: name, in: liveLines)
+        guard var meeting = activeMeeting else { return }
+        meeting.lines = liveLines
+        activeMeeting = meeting
+        store.upsert(meeting)
+    }
+
     /// Stops capture, interprets the recording, and stores what was learned.
     @discardableResult
     func stopAndInterpret() async -> TaktMeetingRecord? {
@@ -685,10 +694,13 @@ final class TaktMeetingAssistant: ObservableObject {
         liveSegments.removeAll { $0.end >= windowStart }
         liveSegments.append(contentsOf: spans)
         guard let startedAt else { return }
-        liveLines = TaktTranscriptTurns.assign(
-            liveLines,
-            meetingStartedAt: startedAt,
-            segments: liveSegments
+        liveLines = TaktMeetingChat.restoreSpeakerLabels(
+            from: liveLines,
+            onto: TaktTranscriptTurns.assign(
+                liveLines,
+                meetingStartedAt: startedAt,
+                segments: liveSegments
+            )
         )
         activeMeeting?.lines = liveLines
         if speakerSense == .diarization, let meeting = activeMeeting {
@@ -1043,10 +1055,13 @@ final class TaktMeetingAssistant: ObservableObject {
             )
             var lines = liveLines
             lines.append(line)
-            lines = TaktTranscriptTurns.assign(
-                lines,
-                meetingStartedAt: startedAt,
-                segments: liveSegments
+            lines = TaktMeetingChat.restoreSpeakerLabels(
+                from: lines,
+                onto: TaktTranscriptTurns.assign(
+                    lines,
+                    meetingStartedAt: startedAt,
+                    segments: liveSegments
+                )
             )
             line = lines.last ?? line
             liveLines = lines

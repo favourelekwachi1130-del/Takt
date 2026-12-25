@@ -430,32 +430,88 @@ struct TaktRootedMeetingInterpreter: TaktMeetingInterpreting {
             (meeting.endedAt ?? meeting.startedAt).timeIntervalSince(meeting.startedAt)
         )
         var parts = [
-            "\(meeting.title) lasted \(duration) with \(finals.count) captured line\(finals.count == 1 ? "" : "s")."
+            "\(meeting.title) lasted \(duration) with \(finals.count) captured line\(finals.count == 1 ? "" : "s").",
+            threadExplanation(finals)
         ]
         if decisions.isEmpty && actions.isEmpty && questions.isEmpty {
             parts.append("No explicit decision, action, or question was captured.")
             parts.append("The room said: \(quotedTranscript(finals))")
         } else {
-            for decision in decisions.prefix(3) {
-                parts.append("Decision: \(decision.text)")
+            if decisions.isEmpty {
+                parts.append("No explicit decision was captured.")
+            } else {
+                parts.append("What was decided: \(citedNotesExplanation(decisions, finals: finals, verb: "said"))")
+                for decision in decisions.prefix(3) {
+                    parts.append("Decision: \(decision.text)")
+                }
+                if decisions.count > 3 {
+                    parts.append("\(decisions.count - 3) more decision\(decisions.count - 3 == 1 ? "" : "s") listed below.")
+                }
             }
-            if decisions.count > 3 {
-                parts.append("\(decisions.count - 3) more decision\(decisions.count - 3 == 1 ? "" : "s") listed below.")
+            if !actions.isEmpty {
+                parts.append("Actions: \(citedNotesExplanation(actions, finals: finals, verb: "said"))")
+                for action in actions.prefix(3) {
+                    parts.append("Action: \(action.text)")
+                }
+                if actions.count > 3 {
+                    parts.append("\(actions.count - 3) more action\(actions.count - 3 == 1 ? "" : "s") listed below.")
+                }
             }
-            for action in actions.prefix(3) {
-                parts.append("Action: \(action.text)")
-            }
-            if actions.count > 3 {
-                parts.append("\(actions.count - 3) more action\(actions.count - 3 == 1 ? "" : "s") listed below.")
-            }
-            for question in questions.prefix(2) {
-                parts.append("Open question: \(question.text)")
+            if questions.isEmpty {
+                parts.append("Nothing was left as an open question.")
+            } else {
+                parts.append("What is still open: \(citedNotesExplanation(questions, finals: finals, verb: "asked"))")
+                for question in questions.prefix(2) {
+                    parts.append("Open question: \(question.text)")
+                }
             }
         }
         if let memory = remembered.first {
             parts.append("Earlier note: \(memory.text)")
         }
-        return parts.joined(separator: " ")
+        return parts.joined(separator: "\n")
+    }
+
+    /// Opening, turn, and close from captured lines. No literary reading is added.
+    static func threadExplanation(_ finals: [TaktTranscriptLine]) -> String {
+        let spoken = finals.filter { !$0.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+        guard let first = spoken.first else {
+            return "What happened: nothing finished was captured."
+        }
+        var bits = ["What happened: \(speakerName(first)) opened with \(quoted(first.text))."]
+        if spoken.count >= 3 {
+            let turn = spoken[spoken.count / 2]
+            if turn.id != first.id, turn.id != spoken.last?.id {
+                bits.append("The captured thread turns at \(speakerName(turn)): \(quoted(turn.text)).")
+            }
+        } else if spoken.count == 2, let second = spoken.last, second.id != first.id {
+            bits.append("\(speakerName(second)) then said \(quoted(second.text)).")
+        }
+        if spoken.count > 1, let last = spoken.last, last.id != first.id {
+            bits.append("\(speakerName(last)) closed with \(quoted(last.text)).")
+        }
+        return bits.joined(separator: " ")
+    }
+
+    static func citedNotesExplanation(
+        _ notes: [TaktCitedNote],
+        finals: [TaktTranscriptLine],
+        verb: String
+    ) -> String {
+        notes.prefix(3).map { note in
+            if let line = finals.first(where: { $0.id.uuidString == note.sourceID }) {
+                return "\(speakerName(line)) \(verb) \(quoted(line.text))"
+            }
+            return quoted(note.text)
+        }.joined(separator: "; ")
+    }
+
+    private static func speakerName(_ line: TaktTranscriptLine) -> String {
+        TaktSpeakerTurns.displayName(for: line)
+    }
+
+    private static func quoted(_ text: String) -> String {
+        "\"\(text.trimmingCharacters(in: .whitespacesAndNewlines))\""
     }
 
     /// Quotes the captured session, including the opening and the close, so a

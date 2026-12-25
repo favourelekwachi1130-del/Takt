@@ -64,6 +64,74 @@ final class TaktMeetingToolsTests: XCTestCase {
         XCTAssertEqual(clusters[1].bubbles.count, 1)
     }
 
+    func testTranscriptDisplayTogglesAndSessionMemory() {
+        TaktTranscriptDisplaySession.reset()
+        var display = TaktTranscriptDisplay.default
+        XCTAssertTrue(display.showsTimestamps)
+        XCTAssertTrue(display.showsSpeakerLabels)
+        XCTAssertTrue(display.prefersTypedNames)
+        XCTAssertTrue(display.showsLanguageTags)
+        XCTAssertFalse(display.collapsesClusters)
+
+        display.toggleTimestamps()
+        display.toggleSpeakerLabels()
+        display.toggleLanguageTags()
+        display.toggleNameStyle()
+        display.toggleCollapsedClusters()
+        XCTAssertFalse(display.showsTimestamps)
+        XCTAssertFalse(display.showsSpeakerLabels)
+        XCTAssertFalse(display.showsLanguageTags)
+        XCTAssertFalse(display.prefersTypedNames)
+        XCTAssertTrue(display.collapsesClusters)
+        XCTAssertEqual(display.speakerLabel(displayName: "Riley", speakerIndex: 1), "Speaker 1")
+        XCTAssertFalse(display.shouldShowLanguageTags(mixedLanguages: true))
+
+        display.prefersTypedNames = true
+        XCTAssertEqual(display.speakerLabel(displayName: "Riley", speakerIndex: 1), "Riley")
+
+        let start = Date(timeIntervalSince1970: 700)
+        let bubbles = [
+            TaktChatBubble(
+                id: UUID(),
+                turnIndex: 0,
+                speakerIndex: 1,
+                speakerLabel: "Riley",
+                lines: [TaktTranscriptLine(spokenAt: start, text: "Kickoff is Monday.", isFinal: true, speakerIndex: 1, turnIndex: 0)],
+                isPartial: false
+            ),
+            TaktChatBubble(
+                id: UUID(),
+                turnIndex: 1,
+                speakerIndex: 1,
+                speakerLabel: "Riley",
+                lines: [TaktTranscriptLine(spokenAt: start.addingTimeInterval(1), text: "Bring the deck.", isFinal: true, speakerIndex: 1, turnIndex: 1)],
+                isPartial: false
+            )
+        ]
+        XCTAssertEqual(display.visibleBubbles(bubbles, collapsed: true).map(\.text), ["Bring the deck."])
+        XCTAssertEqual(display.hiddenBubbleCount(bubbles, collapsed: true), 1)
+        XCTAssertEqual(display.visibleBubbles(bubbles, collapsed: false).count, 2)
+
+        TaktTranscriptDisplaySession.current = display
+        TaktTranscriptDisplaySession.tapTimeUsed = true
+        XCTAssertEqual(TaktTranscriptDisplaySession.current, display)
+        XCTAssertTrue(TaktTranscriptDisplaySession.tapTimeUsed)
+        TaktTranscriptDisplaySession.reset()
+        XCTAssertEqual(TaktTranscriptDisplaySession.current, .default)
+        XCTAssertFalse(TaktTranscriptDisplaySession.tapTimeUsed)
+    }
+
+    func testHasTypedNamesOnlyWhenTheUserTypedASpeaker() {
+        let start = Date(timeIntervalSince1970: 800)
+        var lines = [
+            TaktTranscriptLine(spokenAt: start, text: "Hello", isFinal: true, speakerIndex: 1, turnIndex: 0),
+            TaktTranscriptLine(spokenAt: start.addingTimeInterval(1), text: "Wait.", isFinal: true, speakerIndex: 2, turnIndex: 1)
+        ]
+        XCTAssertFalse(TaktMeetingChat.hasTypedNames(in: lines))
+        lines = TaktMeetingChat.rename(speakerIndex: 2, to: "Riley", in: lines)
+        XCTAssertTrue(TaktMeetingChat.hasTypedNames(in: lines))
+    }
+
     func testRenameAppliesToThatSpeakerAcrossTurns() {
         let start = Date(timeIntervalSince1970: 600)
         var lines = [

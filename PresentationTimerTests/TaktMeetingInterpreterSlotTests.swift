@@ -94,6 +94,10 @@ final class TaktMeetingInterpreterSlotTests: XCTestCase {
         XCTAssertTrue(result.interpretation.summary.contains("Time to die."))
         XCTAssertTrue(result.interpretation.decisions.isEmpty)
         XCTAssertTrue(result.interpretation.summary.contains("No explicit decision, action, or question was captured."))
+        XCTAssertTrue(result.interpretation.summary.contains("What happened:"))
+        XCTAssertTrue(result.interpretation.summary.contains("opened with"))
+        XCTAssertTrue(result.interpretation.summary.contains("closed with"))
+        XCTAssertFalse(result.interpretation.summary.localizedCaseInsensitiveContains("Deckard"))
     }
 
     func testGroundedModelNotesAreAcceptedWhenTheyCiteACapturedLine() async {

@@ -137,6 +137,14 @@ enum TaktMeetingChat {
         }
     }
 
+    /// True when at least one speaker has a name the user typed.
+    static func hasTypedNames(in lines: [TaktTranscriptLine]) -> Bool {
+        lines.contains { line in
+            let typed = line.speakerLabel?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+            return !typed.isEmpty
+        }
+    }
+
     /// After a CAF re-read, copy user-typed names back onto the same speaker index.
     static func restoreSpeakerLabels(
         from previous: [TaktTranscriptLine],
@@ -156,5 +164,61 @@ enum TaktMeetingChat {
             }
             return next
         }
+    }
+}
+
+/// Live and recap transcript chrome. Session memory keeps the last choice.
+struct TaktTranscriptDisplay: Equatable, Sendable {
+    var showsTimestamps: Bool
+    var showsSpeakerLabels: Bool
+    var prefersTypedNames: Bool
+    var showsLanguageTags: Bool
+    var collapsesClusters: Bool
+
+    static let `default` = TaktTranscriptDisplay(
+        showsTimestamps: true,
+        showsSpeakerLabels: true,
+        prefersTypedNames: true,
+        showsLanguageTags: true,
+        collapsesClusters: false
+    )
+
+    func speakerLabel(displayName: String, speakerIndex: Int) -> String {
+        if prefersTypedNames { return displayName }
+        return "Speaker \(max(speakerIndex, 1))"
+    }
+
+    func shouldShowLanguageTags(mixedLanguages: Bool) -> Bool {
+        showsLanguageTags && mixedLanguages
+    }
+
+    func visibleBubbles(_ bubbles: [TaktChatBubble], collapsed: Bool) -> [TaktChatBubble] {
+        guard collapsed, bubbles.count > 1 else { return bubbles }
+        return Array(bubbles.suffix(1))
+    }
+
+    func hiddenBubbleCount(_ bubbles: [TaktChatBubble], collapsed: Bool) -> Int {
+        max(0, bubbles.count - visibleBubbles(bubbles, collapsed: collapsed).count)
+    }
+
+    mutating func toggleTimestamps() { showsTimestamps.toggle() }
+    mutating func toggleSpeakerLabels() { showsSpeakerLabels.toggle() }
+    mutating func toggleNameStyle() { prefersTypedNames.toggle() }
+    mutating func toggleLanguageTags() { showsLanguageTags.toggle() }
+    mutating func toggleCollapsedClusters() { collapsesClusters.toggle() }
+}
+
+/// Last transcript chrome for this app session. Not persisted across launches.
+enum TaktTranscriptDisplaySession {
+    static var current = TaktTranscriptDisplay.default
+    static var tapTimeUsed = false
+    static var copyUsed = false
+    static var nameSpeakerUsed = false
+
+    static func reset() {
+        current = .default
+        tapTimeUsed = false
+        copyUsed = false
+        nameSpeakerUsed = false
     }
 }
