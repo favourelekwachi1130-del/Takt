@@ -4,9 +4,10 @@ Takt (PresentationTimer) — web hosting for takt-it.com
 This folder is the public face of Takt: home, privacy, shared-plan fallback,
 and the Apple App Site Association file.
 
-The public host is takt-it.com. Buy that domain, point DNS at the host, and
-attach it there before share links and Universal Links can work on the live
-internet. This repository does not purchase the domain or change DNS.
+The public host is takt-it.com. The domain is already registered at GoDaddy
+and currently parked. Point DNS at the host and attach it there before share
+links and Universal Links can work on the live internet. This repository does
+not change DNS.
 
 Run it locally from the repo root:
   python3 scripts/serve_takt_web.py
@@ -38,7 +39,7 @@ Cloudflare: see CLOUDFLARE-PAGES.txt for a full click-path (Pages + custom domai
      show a download button.
 
 3) DNS
-   - After you buy takt-it.com, point takt-it.com (and optionally www.takt-it.com) at your static host or CDN.
+   - Point takt-it.com (and optionally www.takt-it.com) off GoDaddy parking at your static host or CDN.
 
 4) Xcode
    - Associated Domains are already enabled in PresentationTimer.entitlements for applinks:takt-it.com and www.
