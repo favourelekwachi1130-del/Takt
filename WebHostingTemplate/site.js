@@ -416,5 +416,65 @@
   });
   idleWatch = window.setInterval(watchIdle, 15000);
 
+  (function alignMagSafe() {
+    var stage = document.getElementById("magsafeStage");
+    if (!stage) return;
+    var phone = stage.querySelector(".magsafe-phone");
+    var reduce = window.matchMedia("(prefers-reduced-motion: reduce)");
+    var played = false;
+
+    function rest() {
+      stage.classList.remove("is-away", "is-snapping");
+      stage.classList.add("is-seated");
+    }
+
+    function play() {
+      if (reduce.matches) {
+        rest();
+        return;
+      }
+      stage.classList.remove("is-seated", "is-snapping");
+      stage.classList.add("is-away");
+      void stage.offsetWidth;
+      stage.classList.remove("is-away");
+      stage.classList.add("is-snapping");
+    }
+
+    if (phone) {
+      phone.addEventListener("animationend", function (event) {
+        if (event.animationName !== "magsafe-snap") return;
+        rest();
+      });
+    }
+
+    stage.addEventListener("click", function () {
+      play();
+    });
+
+    if (reduce.addEventListener) {
+      reduce.addEventListener("change", function () {
+        if (reduce.matches) rest();
+      });
+    }
+
+    if ("IntersectionObserver" in window) {
+      var watcher = new IntersectionObserver(
+        function (entries) {
+          if (played || !entries[0] || !entries[0].isIntersecting) return;
+          played = true;
+          play();
+          watcher.disconnect();
+        },
+        { threshold: 0.45 }
+      );
+      watcher.observe(stage);
+    } else if (!reduce.matches) {
+      played = true;
+      play();
+    } else {
+      rest();
+    }
+  })();
+
   render();
 })();
