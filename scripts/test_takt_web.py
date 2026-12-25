@@ -319,6 +319,8 @@ class TaktWebTests(unittest.TestCase):
         self.assertIn("prefers-reduced-motion: reduce", css)
         self.assertIn(".magsafe-stage.is-snapping .magsafe-phone", css)
         self.assertIn(".magsafe-stage.is-linked .magsafe-logo-wrap", css)
+        self.assertIn("transform: translate(-50%, -50%) scale(0.92);", css)
+        self.assertIn("100% { opacity: 1; transform: translate(-50%, -50%); }", css)
         self.assertIn(".magsafe-stage.is-linked .magsafe-shine", css)
         self.assertIn("--screen: #000000;", css)
         self.assertIn("--screen: #ffffff;", css)

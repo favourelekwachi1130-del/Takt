@@ -491,13 +491,15 @@ html[data-appearance="dark"] .magsafe-stage {
   background: var(--home);
 }
 .magsafe-logo-wrap {
-  position: relative;
+  position: absolute;
+  left: 50%;
+  top: 50%;
   display: grid;
   width: 32px;
   height: 32px;
-  margin: 34px auto 0;
+  margin: 0;
   opacity: 0;
-  transform: scale(0.92);
+  transform: translate(-50%, -50%) scale(0.92);
 }
 .magsafe-logo {
   grid-area: 1 / 1;
@@ -612,8 +614,8 @@ html[data-appearance="dark"] .magsafe-shine {
   100% { transform: none; opacity: 1; }
 }
 @keyframes magsafe-logo {
-  0% { opacity: 0; transform: scale(0.92); }
-  100% { opacity: 1; transform: none; }
+  0% { opacity: 0; transform: translate(-50%, -50%) scale(0.92); }
+  100% { opacity: 1; transform: translate(-50%, -50%); }
 }
 @keyframes magsafe-shine {
   0% { opacity: 0; transform: translateX(-70%); }
@@ -782,7 +784,6 @@ footer.site a[href="/magsafe/"] {
   .magsafe-logo-wrap {
     width: 28px;
     height: 28px;
-    margin-top: 32px;
   }
 }
 @media (prefers-reduced-motion: reduce) {
@@ -805,6 +806,7 @@ footer.site a[href="/magsafe/"] {
   }
   .magsafe-stage.is-linked .magsafe-logo-wrap {
     opacity: 1;
+    transform: translate(-50%, -50%);
   }
   .magsafe-stage.is-linked .magsafe-shine {
     opacity: 0;
