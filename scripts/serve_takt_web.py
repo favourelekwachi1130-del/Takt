@@ -134,6 +134,12 @@ class TaktSiteHandler(SimpleHTTPRequestHandler):
         if Path(path).name in INTERNAL_NAMES:
             self.send_error(404)
             return
+        if path == API_CONFIG_PATH:
+            self._send_json(200, config_payload())
+            return
+        if path.startswith("/api/"):
+            self._send_json(404, {"ok": False, "error": "not-found"})
+            return
         super().do_HEAD()
 
     def end_headers(self) -> None:

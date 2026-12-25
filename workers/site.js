@@ -127,7 +127,7 @@ async function verifyTurnstile(token, request, env) {
 async function handleApi(request, env) {
   const url = new URL(request.url);
 
-  if (url.pathname === "/api/turnstile/config" && request.method === "GET") {
+  if (url.pathname === "/api/turnstile/config" && (request.method === "GET" || request.method === "HEAD")) {
     const sitekey = env.TURNSTILE_SITEKEY || "";
     if (!sitekey) {
       return json({ ok: false, error: "verification-unavailable" }, 503);

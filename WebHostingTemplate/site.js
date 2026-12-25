@@ -68,6 +68,7 @@
   var widgetId = null;
   var grantExpiresAt = 0;
   var turnstileReady = false;
+  var turnstileFailed = false;
 
   function format(seconds) {
     var whole = Math.max(0, Math.ceil(seconds));
@@ -195,6 +196,7 @@
       "refresh-expired": "auto",
       callback: function (token) {
         turnstileToken = token || "";
+        turnstileFailed = false;
         setTurnstileMessage("");
       },
       "expired-callback": function () {
@@ -204,10 +206,12 @@
       },
       "error-callback": function () {
         turnstileToken = "";
+        turnstileFailed = true;
         setTurnstileMessage("The check could not load. Try again.");
       },
       "timeout-callback": function () {
         turnstileToken = "";
+        turnstileFailed = true;
         setTurnstileMessage("The check timed out. Try again.");
       }
     });
@@ -240,6 +244,10 @@
           resolve(turnstileToken);
           return;
         }
+        if (turnstileFailed) {
+          reject(new Error("token-failed"));
+          return;
+        }
         if (Date.now() - started > timeoutMs) {
           reject(new Error("token-timeout"));
           return;
@@ -252,6 +260,7 @@
 
   function verifyAndStart() {
     starting = true;
+    turnstileFailed = false;
     status.textContent = "Checking";
     start.disabled = true;
     setTurnstileMessage("Checking this visit.");
