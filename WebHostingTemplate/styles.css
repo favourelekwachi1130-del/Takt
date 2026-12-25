@@ -405,6 +405,8 @@ html[data-appearance="dark"] .phone img.shot-dark { display: block; }
   --wave-soft: rgba(250, 133, 20, 0.22);
   --phone: #1c1c1e;
   --island: #000000;
+  --screen: #000000;
+  --home: rgba(255, 255, 255, 0.28);
   position: relative;
   width: min(280px, 74vw);
   aspect-ratio: 1;
@@ -425,6 +427,8 @@ html[data-appearance="dark"] .magsafe-stage {
   --wave-soft: rgba(255, 159, 10, 0.28);
   --phone: #3a3a3c;
   --island: #000000;
+  --screen: #ffffff;
+  --home: rgba(0, 0, 0, 0.28);
 }
 .magsafe-field,
 .magsafe-ring,
@@ -466,7 +470,7 @@ html[data-appearance="dark"] .magsafe-stage {
   height: 100%;
   overflow: hidden;
   border-radius: 14px;
-  background: #000000;
+  background: var(--screen);
 }
 .magsafe-island {
   display: block;
@@ -484,11 +488,11 @@ html[data-appearance="dark"] .magsafe-stage {
   height: 3px;
   margin-left: -14px;
   border-radius: 980px;
-  background: rgba(255, 255, 255, 0.28);
+  background: var(--home);
 }
 .magsafe-logo-wrap {
   position: relative;
-  display: block;
+  display: grid;
   width: 32px;
   height: 32px;
   margin: 34px auto 0;
@@ -496,11 +500,17 @@ html[data-appearance="dark"] .magsafe-stage {
   transform: scale(0.92);
 }
 .magsafe-logo {
+  grid-area: 1 / 1;
   display: block;
   width: 100%;
   height: 100%;
+}
+.magsafe-logo-on-dark {
   filter: brightness(1.12) contrast(1.14);
 }
+.magsafe-logo-on-light { display: none; }
+html[data-appearance="dark"] .magsafe-logo-on-dark { display: none; }
+html[data-appearance="dark"] .magsafe-logo-on-light { display: block; }
 .magsafe-shine {
   position: absolute;
   inset: -18%;
@@ -517,6 +527,18 @@ html[data-appearance="dark"] .magsafe-stage {
   -webkit-mask: url("/mark/takt-mark-dark.png") center / contain no-repeat;
   mask: url("/mark/takt-mark-dark.png") center / contain no-repeat;
   transform: translateX(-70%);
+}
+html[data-appearance="dark"] .magsafe-shine {
+  background: linear-gradient(
+    118deg,
+    transparent 28%,
+    rgba(255, 255, 255, 0.08) 42%,
+    rgba(255, 255, 255, 0.92) 50%,
+    rgba(255, 214, 160, 0.5) 56%,
+    transparent 70%
+  );
+  -webkit-mask: url("/mark/takt-mark-light.png") center / contain no-repeat;
+  mask: url("/mark/takt-mark-light.png") center / contain no-repeat;
 }
 .magsafe-wave {
   inset: 16%;
