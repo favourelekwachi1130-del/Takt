@@ -129,9 +129,10 @@ own coming-soon page at `/magsafe/`. We're still waiting to hold the hardware. R
 python3 scripts/serve_takt_web.py
 ```
 
-Then open [http://127.0.0.1:8080/](http://127.0.0.1:8080/). Every visit asks
-for a visible Cloudflare Turnstile check. The server withholds the pages and
-the site APIs until that check passes, then issues a short HttpOnly grant.
+Then open [http://127.0.0.1:8080/](http://127.0.0.1:8080/). Home, privacy,
+shared plans, and the site APIs ask for a visible Cloudflare Turnstile check.
+TaktDock stays open. The server withholds the main pages and the site APIs
+until that check passes, then issues a short HttpOnly grant.
 There is no IP, region, or client exemption. A successful check lasts five
 minutes; idle time, an expired token, rapid retries, or repeated failed
 starts ask again. If verification cannot complete, the visit stays locked.
