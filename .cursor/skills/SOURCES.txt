@@ -1,0 +1,38 @@
+Pulled 2026-12-25 from official/author GitHub sources for Takt UI work.
+Apply 2 or 3 at a time. Do not enable Impeccable hooks or download its engine unless explicitly requested.
+
+anti-ui-slop
+  source: https://github.com/uizze/uizze @ 9295123326b889c968b5bea4913b99aef78cdc19
+  path: skills/anti-ui-slop
+  license: Apache-2.0 skill package; repo MIT; NOTICE retains Impeccable/HIG/Appllama notices
+
+impeccable
+  source: https://github.com/pbakaus/impeccable @ baf94cc174f06237455ae511b7c0fff5ee38390f
+  path: .cursor/skills/impeccable (SKILL.md + reference only)
+  license: Apache-2.0
+  omitted: scripts/ launcher that downloads a native engine, live-browser JS, .cursor/hooks.json
+
+frontend-design
+  source: https://github.com/anthropics/skills @ 719bc4d770751e89b8937629f83a2f87bcdef070
+  path: skills/frontend-design
+  license: Apache-2.0 (LICENSE.txt)
+
+web-design-guidelines
+  source: https://github.com/vercel-labs/agent-skills @ 18e8440f8e9eebe072fe1617bf19af957e942a97
+  path: skills/web-design-guidelines
+  license: README says MIT; LICENSE copied from vercel-labs/web-interface-guidelines
+
+apple-design
+  source: https://github.com/emilkowalski/skills @ 82d613b20ae1ef6e8c1951232d8f8edabf784f95
+  path: skills/apple-design
+  license: MIT
+
+emil-design-eng
+  source: https://github.com/emilkowalski/skills @ 82d613b20ae1ef6e8c1951232d8f8edabf784f95
+  path: skills/emil-design-eng
+  license: MIT
+
+make-interfaces-feel-better
+  source: https://github.com/jakubkrehel/make-interfaces-feel-better @ 9aa32c09fcc396e1bbcab01ab43eb25a7434f12d
+  path: skills/make-interfaces-feel-better
+  license: MIT
