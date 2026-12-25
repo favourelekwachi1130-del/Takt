@@ -328,6 +328,16 @@ html[data-appearance="dark"] .phone img.shot-dark { display: block; }
   max-width: 40rem;
   margin: 0;
 }
+.soon {
+  margin: 0 0 0.55rem;
+  color: var(--muted);
+  font-size: 0.92rem;
+  letter-spacing: 0.01em;
+}
+.soon-band {
+  padding-top: 4rem;
+  padding-bottom: 4rem;
+}
 
 .group {
   list-style: none;

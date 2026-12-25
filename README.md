@@ -120,7 +120,8 @@ the iPhone.
 
 The public face of Takt lives in `WebHostingTemplate/`: home, privacy, shared-plan
 fallback, and the Apple App Site Association file. The home page shows the Talks,
-timer, and Meetings screens in light and dark. Run it locally:
+timer, and Meetings screens in light and dark, and marks the MagSafe listener as
+coming soon until that hardware is in hand. Run it locally:
 
 ```bash
 python3 scripts/serve_takt_web.py
