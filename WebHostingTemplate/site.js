@@ -1,4 +1,38 @@
 (function () {
+  var root = document.documentElement;
+  var stored = null;
+  try {
+    stored = localStorage.getItem("takt-appearance");
+  } catch (error) {
+    stored = null;
+  }
+  var appearance = stored === "dark" ? "dark" : "light";
+
+  function applyAppearance(next) {
+    appearance = next === "dark" ? "dark" : "light";
+    root.dataset.appearance = appearance;
+    var theme = document.querySelector('meta[name="theme-color"]');
+    if (theme) theme.setAttribute("content", appearance === "dark" ? "#000000" : "#f5f5f7");
+    var buttons = document.querySelectorAll(".appearance button");
+    for (var i = 0; i < buttons.length; i += 1) {
+      var pressed = buttons[i].getAttribute("data-appearance") === appearance;
+      buttons[i].setAttribute("aria-pressed", pressed ? "true" : "false");
+    }
+    try {
+      localStorage.setItem("takt-appearance", appearance);
+    } catch (error) {
+      /* Private mode can refuse storage. The page still switches. */
+    }
+  }
+
+  applyAppearance(appearance);
+  var appearanceButtons = document.querySelectorAll(".appearance button");
+  for (var b = 0; b < appearanceButtons.length; b += 1) {
+    appearanceButtons[b].addEventListener("click", function (event) {
+      applyAppearance(event.currentTarget.getAttribute("data-appearance"));
+    });
+  }
+
   var talk = [
     { title: "Opening", seconds: 20, note: "Name the room. Say why you are here." },
     { title: "The point", seconds: 25, note: "One idea. Then stop talking about it." },
