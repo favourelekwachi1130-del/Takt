@@ -5,7 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Takt — keep time, hear the room</title>
   <meta name="description" content="Takt is a local-first iPhone timer for talks and a meeting listener. Audio stays on the iPhone. Interpretation quotes what was spoken." />
-  <meta name="theme-color" content="#0c0b0a" />
+  <meta name="theme-color" content="#f2f2f7" media="(prefers-color-scheme: light)" />
+  <meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)" />
   <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
   <link rel="stylesheet" href="/styles.css" />
 </head>
@@ -20,74 +21,67 @@
       <nav aria-label="Site">
         <a href="#talks">Talks</a>
         <a href="#meetings">Meetings</a>
-        <a href="#local">On this iPhone</a>
         <a href="/privacy/">Privacy</a>
       </nav>
     </header>
 
     <main id="content">
       <section class="hero">
-        <div>
-          <p class="kicker">Local-first iPhone instrument</p>
+        <div class="hero-copy">
           <h1>Keep the time. Hear the room.</h1>
-          <p class="lede">Takt is a presentation timer and meeting listener that stays on the iPhone. Start a talk, leave the app, and the clock remains on the Dynamic Island. Listen to a meeting, then read it back as Messages.</p>
+          <p class="lede">Takt is a local-first iPhone timer for talks and a meeting listener. Start a talk, leave the app, and the clock stays on the Dynamic Island. After a meeting you agreed to record, read it back as Messages.</p>
           <div class="actions">
-            <a class="btn primary" href="#talks">See the minute</a>
+            <a class="btn primary" href="#minute">Start the minute</a>
             <a class="btn ghost" href="#meetings">Meetings as Messages</a>
           </div>
         </div>
 
-        <aside class="instrument" aria-label="One-minute talk demo">
+        <aside class="instrument" id="minute" aria-label="One-minute talk">
           <header>
             <span id="demoStatus">Ready</span>
-            <span>One minute · 3 segments</span>
+            <span>One minute</span>
           </header>
           <div class="ring-wrap">
             <svg class="ring" viewBox="0 0 120 120" aria-hidden="true">
               <circle class="track" cx="60" cy="60" r="52"></circle>
-              <circle class="value" id="demoRing" cx="60" cy="60" r="52" stroke-dasharray="326.73" stroke-dashoffset="326.73"></circle>
+              <circle class="value" id="demoRing" cx="60" cy="60" r="52" stroke-dasharray="326.73" stroke-dashoffset="0"></circle>
             </svg>
-            <div class="clock" id="demoClock">0:20</div>
+            <div class="clock" id="demoClock" aria-live="polite">0:20</div>
           </div>
           <p class="segment-name" id="demoSegment">Opening</p>
           <p class="segment-note" id="demoNote">Name the room. Say why you are here.</p>
+          <ol class="plan" id="demoPlan">
+            <li data-segment="0"><span>Opening</span><span>0:20</span></li>
+            <li data-segment="1"><span>The point</span><span>0:25</span></li>
+            <li data-segment="2"><span>Close</span><span>0:15</span></li>
+          </ol>
           <div class="actions">
-            <button class="btn primary" id="demoStart" type="button">Start the minute</button>
+            <button class="btn primary" id="demoStart" type="button">Start</button>
           </div>
         </aside>
       </section>
 
-      <section class="band" id="talks">
-        <p class="kicker">Talks</p>
-        <h2>The next talk is the subject. Start is the action.</h2>
-        <p>Build a plan of timed segments, or begin with a one-minute talk already on the iPhone. Two quiet cues keep pace. Minimize, and the same clock stays on the Island and Lock Screen. Tap it to return.</p>
-        <div class="grid">
-          <article class="card">
-            <h3>One recorded clock</h3>
-            <p>The live timer, widgets, Island, and recap read the same timing sample. Remaining time keeps moving if a push is missed.</p>
-          </article>
-          <article class="card">
-            <h3>Island handoff</h3>
-            <p>Compact Island keeps the Takt mark. Expanded, the mark becomes a microphone while a meeting is listening, and the talk clock while you present.</p>
-          </article>
-          <article class="card">
-            <h3>Recap, then clear</h3>
-            <p>Finish the talk, save planned versus actual time, and the Island clears. Nothing about the run is uploaded.</p>
-          </article>
+      <section class="band split" id="talks">
+        <div>
+          <h2>The next talk is already on the phone.</h2>
+          <p>First launch opens a one-minute talk, so Start is there immediately. Add timed segments when you need a longer plan. Two quiet cues keep pace. Minimize, and the same clock stays on the Island and Lock Screen.</p>
+          <p class="aside">The live timer, widgets, Island, and recap read the same clock. Finish the talk, save planned versus actual time, and the Island clears.</p>
         </div>
         <div class="island" aria-hidden="true">
           <div class="island-pill">
             <span class="mark"><span></span><span></span><span></span></span>
-            <span>Opening</span>
+            <span id="islandName">Opening</span>
             <span class="time" id="islandTime">0:20</span>
           </div>
         </div>
       </section>
 
-      <section class="band" id="meetings">
-        <p class="kicker">Meetings</p>
-        <h2>Listen only after the room knows. Read it back as Messages.</h2>
-        <p>Takt records a consented meeting on the iPhone. The transcript keeps the words and the language that were spoken. Speakers stay Speaker 1 and Speaker 2 until you type a name. Stop and Interpret opens a recap: interpretation, the Messages thread, then cited notes.</p>
+      <section class="band split" id="meetings">
+        <div>
+          <h2>Listen after the room knows.</h2>
+          <p>Takt records a consented meeting on the iPhone. The transcript keeps the words and the language that were spoken. Speakers stay Speaker 1 and Speaker 2 until you type a name. Stop and Interpret opens a recap: interpretation, the Messages thread, then notes that quote captured lines.</p>
+          <p class="aside">The MagSafe listener is a table microphone. Takt uses it only when that input is present. If it disconnects, listening stops. Until the hardware is in hand, meetings use the iPhone microphone.</p>
+        </div>
         <div class="thread" aria-label="Example meeting transcript">
           <div class="bubble">
             <span class="who">Speaker 1</span>
@@ -102,49 +96,19 @@
             Decision: MagSafe listening fails closed.
           </div>
         </div>
-        <div class="grid">
-          <article class="card">
-            <h3>Verbatim thread</h3>
-            <p>Live and recap transcripts stay in the spoken language. Interjections keep their own turns. You can copy a bubble, tap for the time, or correct a note.</p>
-          </article>
-          <article class="card">
-            <h3>Rooted interpretation</h3>
-            <p>Decisions, actions, and questions quote captured lines. If a claim cannot be tied to the transcript, it is not kept.</p>
-          </article>
-          <article class="card">
-            <h3>MagSafe listener</h3>
-            <p>The accessory is a table microphone for the room. Takt uses it only when that input is present. A missing listener fails closed. Until the hardware is in hand, meetings use the iPhone microphone.</p>
-          </article>
-        </div>
       </section>
 
       <section class="band" id="local">
-        <p class="kicker">On this iPhone</p>
-        <h2>The work stays where the meeting happened.</h2>
-        <p>Timers, presets, meeting audio, transcripts, and interpretation stay on the device. There is no Takt account. Optional iCloud plan sync uses the person’s private database when they already use iCloud.</p>
-        <div class="grid">
-          <article class="card">
-            <h3>No cloud transcription</h3>
-            <p>Listening uses on-device speech. First use may download model weights. Meeting audio is never uploaded.</p>
-          </article>
-          <article class="card">
-            <h3>Survives a work shift</h3>
-            <p>A call pauses listening and resumes the same meeting when it is still safe. If iOS kills the app, Takt restores the unfinished capture.</p>
-          </article>
-          <article class="card">
-            <h3>Grok is the intelligence bet</h3>
-            <p>Today, interpretation is rooted on-device. A later local Grok child model can take the same slot. This site does not claim that model is installed.</p>
-          </article>
-        </div>
-        <p class="note">Share links use takt-it.com. The association file already names the Apple Team ID. Universal Links still need a paid Apple Developer team, because a Personal Team cannot provision Associated Domains.</p>
+        <h2>The meeting stays on the iPhone.</h2>
+        <p>Timers, presets, meeting audio, transcripts, and interpretation stay on the device. There is no Takt account. Optional iCloud plan sync uses your private database when you already use iCloud. Listening uses on-device speech. First use may download model weights. Meeting audio is never uploaded.</p>
+        <p>Interpretation today quotes captured lines. A later local Grok model can take that slot. This site does not claim that model is installed.</p>
+        <p class="note">Takt is not listed on the App Store yet. Share links use takt-it.com. Opening those links in the app still needs a paid Apple Developer team, because a Personal Team cannot provision Associated Domains.</p>
       </section>
     </main>
 
     <footer class="site">
-      <div class="wrap">
-        <span>takt-it.com · Takt for iPhone</span>
-        <span><a href="/privacy/">Privacy</a> · <a href="/import/">Shared plans</a></span>
-      </div>
+      <span>Takt for iPhone</span>
+      <span><a href="/privacy/">Privacy</a> · <a href="/import/">Shared plans</a></span>
     </footer>
   </div>
   <script src="/site.js"></script>
