@@ -1,0 +1,179 @@
+const TOKEN_TTL_MS = 300_000;
+const GRANT_TTL_SECONDS = 120;
+const ALLOWED_HOSTNAMES = new Set(["takt-it.com", "www.takt-it.com"]);
+const SITEVERIFY_URL = "https://challenges.cloudflare.com/turnstile/v0/siteverify";
+
+const SECURITY_HEADERS = {
+  "Strict-Transport-Security": "max-age=31536000; includeSubDomains",
+  "X-Content-Type-Options": "nosniff",
+  "X-Frame-Options": "DENY",
+  "Referrer-Policy": "no-referrer",
+  "Permissions-Policy":
+    "accelerometer=(), camera=(), geolocation=(), gyroscope=(), magnetometer=(), microphone=(), payment=(), usb=()",
+  "Cross-Origin-Opener-Policy": "same-origin",
+  "Cross-Origin-Resource-Policy": "same-origin",
+};
+
+function json(body, status) {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: {
+      "Content-Type": "application/json; charset=utf-8",
+      "Cache-Control": "no-store",
+      ...SECURITY_HEADERS,
+    },
+  });
+}
+
+function allowedHostname(hostname) {
+  return ALLOWED_HOSTNAMES.has(String(hostname || "").toLowerCase());
+}
+
+async function sha256Hex(value) {
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value));
+  return [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, "0")).join("");
+}
+
+async function tokenAlreadyUsed(token) {
+  const cache = caches.default;
+  const key = new Request("https://takt-it.com/_internal/turnstile-used/" + (await sha256Hex(token)));
+  const hit = await cache.match(key);
+  if (hit) return true;
+  await cache.put(
+    key,
+    new Response("used", {
+      headers: { "Cache-Control": "max-age=300" },
+    }),
+  );
+  return false;
+}
+
+function challengeExpired(challengeTs) {
+  if (!challengeTs) return true;
+  const issued = Date.parse(challengeTs);
+  if (Number.isNaN(issued)) return true;
+  const age = Date.now() - issued;
+  return age > TOKEN_TTL_MS || age < -60_000;
+}
+
+async function readToken(request) {
+  const contentType = request.headers.get("content-type") || "";
+  if (contentType.includes("application/json")) {
+    try {
+      const body = await request.json();
+      return typeof body?.token === "string" ? body.token.trim() : "";
+    } catch {
+      return "";
+    }
+  }
+  try {
+    const form = await request.formData();
+    const token = form.get("token") || form.get("cf-turnstile-response");
+    return typeof token === "string" ? token.trim() : "";
+  } catch {
+    return "";
+  }
+}
+
+async function verifyTurnstile(token, request, env) {
+  if (!token) {
+    return { ok: false, error: "missing-token", status: 403 };
+  }
+  if (token.length > 2048) {
+    return { ok: false, error: "invalid-token", status: 403 };
+  }
+  const secret = env.TURNSTILE_SECRET;
+  if (!secret) {
+    return { ok: false, error: "verification-unavailable", status: 503 };
+  }
+
+  const payload = new URLSearchParams();
+  payload.set("secret", secret);
+  payload.set("response", token);
+  const ip = request.headers.get("CF-Connecting-IP");
+  if (ip) payload.set("remoteip", ip);
+
+  let outcome;
+  try {
+    const response = await fetch(SITEVERIFY_URL, {
+      method: "POST",
+      headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      body: payload,
+    });
+    outcome = await response.json();
+  } catch {
+    return { ok: false, error: "verification-unavailable", status: 503 };
+  }
+
+  const codes = Array.isArray(outcome?.["error-codes"]) ? outcome["error-codes"] : [];
+  if (!outcome?.success) {
+    if (codes.includes("timeout-or-duplicate")) {
+      return { ok: false, error: "expired-or-duplicate", status: 403 };
+    }
+    return { ok: false, error: "verification-failed", status: 403 };
+  }
+  if (challengeExpired(outcome.challenge_ts)) {
+    return { ok: false, error: "expired", status: 403 };
+  }
+  if (!allowedHostname(outcome.hostname)) {
+    return { ok: false, error: "hostname-mismatch", status: 403 };
+  }
+  if (await tokenAlreadyUsed(token)) {
+    return { ok: false, error: "expired-or-duplicate", status: 403 };
+  }
+  return { ok: true };
+}
+
+async function handleApi(request, env) {
+  const url = new URL(request.url);
+
+  if (url.pathname === "/api/turnstile/config" && request.method === "GET") {
+    const sitekey = env.TURNSTILE_SITEKEY || "";
+    if (!sitekey) {
+      return json({ ok: false, error: "verification-unavailable" }, 503);
+    }
+    return json(
+      {
+        ok: true,
+        sitekey,
+        mode: "managed",
+        tokenTtlSeconds: 300,
+        grantTtlSeconds: GRANT_TTL_SECONDS,
+      },
+      200,
+    );
+  }
+
+  if (url.pathname === "/api/demo/start" && request.method === "POST") {
+    const token = await readToken(request);
+    const result = await verifyTurnstile(token, request, env);
+    if (!result.ok) {
+      return json({ ok: false, error: result.error }, result.status);
+    }
+    const expiresAt = Date.now() + GRANT_TTL_SECONDS * 1000;
+    return json(
+      {
+        ok: true,
+        grantTtlSeconds: GRANT_TTL_SECONDS,
+        expiresAt,
+      },
+      200,
+    );
+  }
+
+  if (url.pathname.startsWith("/api/")) {
+    return json({ ok: false, error: "not-found" }, 404);
+  }
+
+  return env.ASSETS.fetch(request);
+}
+
+export default {
+  async fetch(request, env) {
+    const url = new URL(request.url);
+    if (url.pathname.startsWith("/api/")) {
+      return handleApi(request, env);
+    }
+    return env.ASSETS.fetch(request);
+  },
+};

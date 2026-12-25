@@ -126,7 +126,12 @@ timer, and Meetings screens in light and dark. Run it locally:
 python3 scripts/serve_takt_web.py
 ```
 
-Then open [http://127.0.0.1:8080/](http://127.0.0.1:8080/). Site checks:
+Then open [http://127.0.0.1:8080/](http://127.0.0.1:8080/). Starting the
+one-minute demo asks Cloudflare Turnstile, then the local server verifies the
+token. Local runs use Cloudflare dummy keys, so the check works without a
+secret on disk. To verify against a real widget, set `TURNSTILE_SITEKEY` and
+`TURNSTILE_SECRET` in the environment. Keep the secret out of
+`WebHostingTemplate/` and out of client JavaScript. Site checks:
 
 ```bash
 python3 scripts/test_takt_web.py
@@ -194,8 +199,10 @@ already configured in `PresentationTimer/PresentationTimer.entitlements`. See
 | Script | Purpose |
 | --- | --- |
 | `scripts/check_mac_checkout.py` | Check the open Mac checkout, Debug personal entitlements, Release entitlements, and AASA Team ID |
-| `scripts/serve_takt_web.py` | Serve `WebHostingTemplate/` locally on port 8080 |
-| `scripts/test_takt_web.py` | Check the public site pages, AASA content type, and import redirect |
+| `scripts/serve_takt_web.py` | Serve `WebHostingTemplate/` locally on port 8080, including the Turnstile demo gate |
+| `scripts/test_takt_web.py` | Check the public site pages, AASA content type, import redirect, and Turnstile gate |
+| `scripts/turnstile_gate.py` | Local Turnstile verification for the timed demo |
+| `workers/site.js` | Cloudflare Worker that serves the site and verifies Turnstile on the server |
 | `scripts/test_check_mac_checkout.py` | Check the Mac checkout doctor |
 | `scripts/configure_web_template.py` | Fill `TEAM_ID` / `APPSTORE_NUMERIC_ID` placeholders and package the web template for upload |
 | `scripts/build_alternate_app_icons.py` | Regenerate alternate app icon PNGs from the master `AppIcon.png` |

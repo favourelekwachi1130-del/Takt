@@ -17,6 +17,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from serve_takt_web import AASA_PATH, SITE_ROOT, TaktSiteHandler
+from turnstile_gate import DUMMY_TOKEN, reset_used_tokens
 
 FORBIDDEN_HERO = (
     "whisperkit",
@@ -52,6 +53,17 @@ class TaktWebTests(unittest.TestCase):
         conn.close()
         return status, headers, body
 
+    def post_json(self, path: str, payload: dict) -> tuple[int, dict[str, str], dict]:
+        raw = json.dumps(payload).encode("utf-8")
+        conn = HTTPConnection("127.0.0.1", self.port, timeout=5)
+        conn.request("POST", path, body=raw, headers={"Content-Type": "application/json"})
+        response = conn.getresponse()
+        headers = {key.lower(): value for key, value in response.getheaders()}
+        body = json.loads(response.read().decode("utf-8"))
+        status = response.status
+        conn.close()
+        return status, headers, body
+
     def test_home_is_the_public_face(self) -> None:
         status, headers, body = self.fetch("/")
         text = body.decode("utf-8")
@@ -69,6 +81,8 @@ class TaktWebTests(unittest.TestCase):
         self.assertIn('data-appearance="light"', text)
         self.assertIn('class="appearance"', text)
         self.assertIn("Start the minute", text)
+        self.assertIn('id="turnstileWidget"', text)
+        self.assertIn('id="turnstileStatus"', text)
         self.assertIn("Built for iPhone", text)
         self.assertIn('src="/mark/takt-mark-light.png"', text)
         self.assertIn('src="/mark/takt-mark-dark.png"', text)
@@ -97,6 +111,7 @@ class TaktWebTests(unittest.TestCase):
         privacy_text = privacy.decode("utf-8")
         self.assertIn("The meeting stays on the iPhone.", privacy_text)
         self.assertIn("does not upload meeting audio", privacy_text)
+        self.assertIn("Cloudflare Turnstile", privacy_text)
         self.assertIn("does not claim that model is installed", privacy_text)
         self.assertIn('class="group"', privacy_text)
         self.assertIn('data-appearance="light"', privacy_text)
@@ -201,6 +216,9 @@ class TaktWebTests(unittest.TestCase):
         csp = headers.get("content-security-policy", "")
         self.assertIn("default-src 'none'", csp)
         self.assertIn("script-src 'self'", csp)
+        self.assertIn("https://challenges.cloudflare.com", csp)
+        self.assertIn("frame-src https://challenges.cloudflare.com", csp)
+        self.assertIn("connect-src 'self' https://challenges.cloudflare.com", csp)
         self.assertIn("frame-ancestors 'none'", csp)
         self.assertIn("text/html", headers.get("content-type", ""))
         css_status, css_headers, _ = self.fetch("/styles.css")
@@ -250,6 +268,65 @@ class TaktWebTests(unittest.TestCase):
         self.assertIn("application/json", headers.get("content-type", ""))
         self.assertEqual(headers.get("x-content-type-options"), "nosniff")
         self.assertIn("frame-ancestors 'none'", headers.get("content-security-policy", ""))
+
+    def test_turnstile_config_is_public_and_secret_stays_off_the_site(self) -> None:
+        status, headers, body = self.fetch("/api/turnstile/config")
+        self.assertEqual(status, 200)
+        self.assertIn("application/json", headers.get("content-type", ""))
+        self.assertIn("no-store", headers.get("cache-control", ""))
+        payload = json.loads(body.decode("utf-8"))
+        self.assertTrue(payload["ok"])
+        self.assertTrue(payload["sitekey"])
+        self.assertEqual(payload["tokenTtlSeconds"], 300)
+        self.assertEqual(payload["grantTtlSeconds"], 120)
+        public_files = [
+            SITE_ROOT / "index.html",
+            SITE_ROOT / "site.js",
+            SITE_ROOT / "privacy" / "index.html",
+            SITE_ROOT / "import" / "index.html",
+        ]
+        for path in public_files:
+            text = path.read_text(encoding="utf-8")
+            self.assertNotIn("TURNSTILE_SECRET", text)
+            self.assertNotIn("1x0000000000000000000000000000000AA", text)
+        worker = (SITE_ROOT.parent / "workers" / "site.js").read_text(encoding="utf-8")
+        self.assertIn("TURNSTILE_SECRET", worker)
+        self.assertIn("siteverify", worker)
+        self.assertNotIn("1x0000000000000000000000000000000AA", worker)
+
+    def test_timed_demo_start_requires_a_fresh_turnstile_token(self) -> None:
+        reset_used_tokens()
+        missing_status, _, missing = self.post_json("/api/demo/start", {})
+        self.assertEqual(missing_status, 403)
+        self.assertEqual(missing["error"], "missing-token")
+
+        bad_status, _, bad = self.post_json("/api/demo/start", {"token": "forged-token"})
+        self.assertEqual(bad_status, 403)
+        self.assertEqual(bad["error"], "verification-failed")
+
+        expired_status, _, expired = self.post_json("/api/demo/start", {"token": "local-expired:1"})
+        self.assertEqual(expired_status, 403)
+        self.assertEqual(expired["error"], "expired")
+
+        ok_status, ok_headers, granted = self.post_json("/api/demo/start", {"token": "local-pass:once"})
+        self.assertEqual(ok_status, 200)
+        self.assertTrue(granted["ok"])
+        self.assertEqual(granted["grantTtlSeconds"], 120)
+        self.assertGreater(granted["expiresAt"], 0)
+        self.assertIn("no-store", ok_headers.get("cache-control", ""))
+
+        replay_status, _, replay = self.post_json("/api/demo/start", {"token": "local-pass:once"})
+        self.assertEqual(replay_status, 403)
+        self.assertEqual(replay["error"], "expired-or-duplicate")
+
+        dummy_status, _, dummy = self.post_json("/api/demo/start", {"token": DUMMY_TOKEN})
+        self.assertEqual(dummy_status, 200)
+        self.assertTrue(dummy["ok"])
+
+        home = (SITE_ROOT / "site.js").read_text(encoding="utf-8")
+        self.assertIn("/api/demo/start", home)
+        self.assertIn("The check expired. Start again.", home)
+        self.assertIn("The check did not pass. Try again.", home)
 
 
 if __name__ == "__main__":
