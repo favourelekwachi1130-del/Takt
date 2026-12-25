@@ -112,5 +112,7 @@ and the site security headers (CSP, HSTS, nosniff, frame ancestors,
 Referrer-Policy, Permissions-Policy). Dashboard / Wrangler uploads parse
 _headers and _redirects. A raw API asset upload must also pass those file
 contents in assets.config, or the files can be published and the headers
-will not apply. If you ever host elsewhere, mirror those headers or use
-Transform Rules in Cloudflare.
+will not apply. Keep _headers and _redirects out of the public asset
+manifest: if they are uploaded as ordinary files, https://takt-it.com/_headers
+becomes downloadable. After deploy, both paths must return 404. If you ever
+host elsewhere, mirror those headers or use Transform Rules in Cloudflare.
