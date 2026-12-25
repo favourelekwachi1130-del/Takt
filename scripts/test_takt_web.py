@@ -47,15 +47,27 @@ class TaktWebTests(unittest.TestCase):
         reset_used_tokens()
         reset_rate_limits()
 
-    def fetch(self, path: str) -> tuple[int, dict[str, str], bytes]:
+    def fetch(self, path: str, cookie: str | None = None) -> tuple[int, dict[str, str], bytes]:
         conn = HTTPConnection("127.0.0.1", self.port, timeout=5)
-        conn.request("GET", path)
+        headers = {"Cookie": cookie} if cookie else {}
+        conn.request("GET", path, headers=headers)
         response = conn.getresponse()
-        headers = {key.lower(): value for key, value in response.getheaders()}
+        response_headers = {key.lower(): value for key, value in response.getheaders()}
         body = response.read()
         status = response.status
         conn.close()
-        return status, headers, body
+        return status, response_headers, body
+
+    def grant_cookie(self) -> str:
+        status, headers, body = self.post_json("/api/turnstile/verify", {"token": DUMMY_TOKEN})
+        self.assertEqual(status, 200)
+        self.assertTrue(body["ok"])
+        cookie = headers.get("set-cookie", "").split(";", 1)[0]
+        self.assertTrue(cookie.startswith("takt_visit="))
+        return cookie
+
+    def fetch_granted(self, path: str) -> tuple[int, dict[str, str], bytes]:
+        return self.fetch(path, cookie=self.grant_cookie())
 
     def post_json(self, path: str, payload: dict) -> tuple[int, dict[str, str], dict]:
         raw = json.dumps(payload).encode("utf-8")
@@ -69,7 +81,7 @@ class TaktWebTests(unittest.TestCase):
         return status, headers, body
 
     def test_home_is_the_public_face(self) -> None:
-        status, headers, body = self.fetch("/")
+        status, headers, body = self.fetch_granted("/")
         text = body.decode("utf-8")
         self.assertEqual(status, 200)
         self.assertIn("text/html", headers.get("content-type", ""))
@@ -124,11 +136,11 @@ class TaktWebTests(unittest.TestCase):
             self.assertNotIn(needle, lowered)
 
     def test_magsafe_is_its_own_page(self) -> None:
-        status, headers, body = self.fetch("/magsafe/")
+        status, headers, body = self.fetch_granted("/magsafe/")
         text = body.decode("utf-8")
         self.assertEqual(status, 200)
         self.assertIn("text/html", headers.get("content-type", ""))
-        self.assertIn("max-age=60", headers.get("cache-control", ""))
+        self.assertIn("no-store", headers.get("cache-control", ""))
         self.assertIn("<title>MagSafe — Takt</title>", text)
         self.assertIn('class="magsafe-page"', text)
         self.assertIn('id="magsafe-heading">MagSafe</h1>', text)
@@ -157,8 +169,8 @@ class TaktWebTests(unittest.TestCase):
         conn.close()
 
     def test_privacy_and_import_pages_exist(self) -> None:
-        privacy_status, _, privacy = self.fetch("/privacy/")
-        import_status, _, imported = self.fetch("/import/")
+        privacy_status, _, privacy = self.fetch_granted("/privacy/")
+        import_status, _, imported = self.fetch_granted("/import/")
         self.assertEqual(privacy_status, 200)
         self.assertEqual(import_status, 200)
         privacy_text = privacy.decode("utf-8")
@@ -188,7 +200,7 @@ class TaktWebTests(unittest.TestCase):
         self.assertIn('src="/site.js"', imported_text)
         self.assertIn('src="/import.js"', imported_text)
         self.assertNotIn("<script>", imported_text)
-        script_status, _, script = self.fetch("/import.js")
+        script_status, _, script = self.fetch_granted("/import.js")
         self.assertEqual(script_status, 200)
         script_text = script.decode("utf-8")
         self.assertIn("textContent", script_text)
@@ -224,6 +236,7 @@ class TaktWebTests(unittest.TestCase):
             "magsafe/index.html",
             "import/index.html",
             "404.html",
+            "challenge.html",
             "favicon.svg",
             "import.js",
             "screens/talks-light.png",
@@ -297,7 +310,9 @@ class TaktWebTests(unittest.TestCase):
         self.assertEqual(js_status, 200)
         self.assertIn("text/css", css_headers.get("content-type", ""))
         self.assertIn("javascript", js_headers.get("content-type", ""))
-        shot_status, shot_headers, shot = self.fetch("/screens/talks-light.png")
+        locked_shot_status, _, _ = self.fetch("/screens/talks-light.png")
+        self.assertEqual(locked_shot_status, 403)
+        shot_status, shot_headers, shot = self.fetch_granted("/screens/talks-light.png")
         self.assertEqual(shot_status, 200)
         self.assertIn("image/png", shot_headers.get("content-type", ""))
         self.assertGreater(len(shot), 1000)
@@ -310,23 +325,24 @@ class TaktWebTests(unittest.TestCase):
         self.assertEqual(headers.get("referrer-policy"), "no-referrer")
         self.assertIn("microphone=()", headers.get("permissions-policy", ""))
         self.assertIn("img-src 'self'", csp)
-        self.assertIn("max-age=60", headers.get("cache-control", ""))
+        self.assertIn("no-store", headers.get("cache-control", ""))
         self.assertIn("max-age=86400", css_headers.get("cache-control", ""))
         self.assertIn("max-age=60", js_headers.get("cache-control", ""))
-        self.assertIn("max-age=604800", shot_headers.get("cache-control", ""))
+        self.assertIn("no-store", shot_headers.get("cache-control", ""))
         self.assertIn("max-age=604800", mark_headers.get("cache-control", ""))
 
     def test_generated_human_photos_are_not_public(self) -> None:
-        home_status, _, home = self.fetch("/")
+        home_status, _, home = self.fetch_granted("/")
         self.assertEqual(home_status, 200)
         text = home.decode("utf-8")
         self.assertNotIn("/images/", text)
+        cookie = self.grant_cookie()
         for path in (
             "/images/talk-phone-timer.jpg",
             "/images/island-glance.jpg",
             "/images/meeting-table.jpg",
         ):
-            status, _, _ = self.fetch(path)
+            status, _, _ = self.fetch(path, cookie=cookie)
             self.assertEqual(status, 404, path)
         self.assertFalse((SITE_ROOT / "images").exists())
 
@@ -359,6 +375,7 @@ class TaktWebTests(unittest.TestCase):
         public_files = [
             SITE_ROOT / "index.html",
             SITE_ROOT / "site.js",
+            SITE_ROOT / "challenge.html",
             SITE_ROOT / "privacy" / "index.html",
             SITE_ROOT / "magsafe" / "index.html",
             SITE_ROOT / "import" / "index.html",
@@ -413,6 +430,8 @@ class TaktWebTests(unittest.TestCase):
         self.assertIn("/api/turnstile/verify", home)
         self.assertIn("/api/turnstile/session", home)
         self.assertIn("prepareTurnstile();", home)
+        self.assertIn("data-visit-challenge", home)
+        self.assertIn("location.reload();", home)
         self.assertTrue(home.rstrip().endswith("render();\n})();") or "  render();\n})();" in home)
 
     def test_demo_start_is_rate_limited(self) -> None:
@@ -447,7 +466,14 @@ class TaktWebTests(unittest.TestCase):
         self.assertIn("if (!verified) prepareTurnstile();", script)
         self.assertLess(script.index("alignMagSafe"), script.index("lockVisit();"))
         self.assertLess(script.index("if (!verified) prepareTurnstile();"), script.index('if (!clock || !start) return;'))
-        for relative in ("index.html", "magsafe/index.html", "privacy/index.html", "import/index.html", "404.html"):
+        for relative in (
+            "index.html",
+            "magsafe/index.html",
+            "privacy/index.html",
+            "import/index.html",
+            "404.html",
+            "challenge.html",
+        ):
             page = (SITE_ROOT / relative).read_text(encoding="utf-8")
             self.assertIn('id="visitGate"', page, relative)
             self.assertIn('id="turnstileWidget"', page, relative)
@@ -461,6 +487,9 @@ class TaktWebTests(unittest.TestCase):
         self.assertIn("grantCookieValid", worker)
         self.assertIn("verification-unavailable", worker)
         self.assertIn('appearance: "always"', worker)
+        self.assertIn("challengeResponse", worker)
+        self.assertIn("serveSite", worker)
+        self.assertIn("lockedAssetResponse", worker)
         self.assertNotIn("1x00000000000000000000AA", worker)
 
     def test_fresh_visit_is_unverified_until_turnstile_passes(self) -> None:
@@ -507,6 +536,55 @@ class TaktWebTests(unittest.TestCase):
         self.assertEqual(start_response.status, 200)
         self.assertTrue(started["ok"])
         start_conn.close()
+
+    def test_unverified_visit_cannot_read_the_site(self) -> None:
+        for path in ("/", "/magsafe/", "/privacy/", "/import/", "/missing-page"):
+            status, headers, body = self.fetch(path)
+            text = body.decode("utf-8")
+            self.assertEqual(status, 200, path)
+            self.assertIn("text/html", headers.get("content-type", ""))
+            self.assertIn("no-store", headers.get("cache-control", ""))
+            self.assertIn('data-visit-challenge="true"', text)
+            self.assertIn("Confirm this visit", text)
+            self.assertIn('id="turnstileWidget"', text)
+            self.assertNotIn("Keep the time. Hear the room.", text)
+            self.assertNotIn("Coming soon for iPhone. The hardware is not in hand yet.", text)
+            self.assertNotIn("The meeting stays on the iPhone.", text)
+            self.assertNotIn("This link opens in Takt.", text)
+
+        locked_status, locked_headers, locked = self.fetch("/screens/talks-light.png")
+        self.assertEqual(locked_status, 403)
+        self.assertIn("no-store", locked_headers.get("cache-control", ""))
+        self.assertEqual(locked, b"Confirm this visit")
+
+        import_status, _, _ = self.fetch("/import.js")
+        self.assertEqual(import_status, 403)
+        robots_status, _, _ = self.fetch("/robots.txt")
+        self.assertEqual(robots_status, 403)
+
+        css_status, _, _ = self.fetch("/styles.css")
+        js_status, _, _ = self.fetch("/site.js")
+        mark_status, _, _ = self.fetch("/mark/takt-mark-light.png")
+        self.assertEqual(css_status, 200)
+        self.assertEqual(js_status, 200)
+        self.assertEqual(mark_status, 200)
+
+        cookie = self.grant_cookie()
+        home_status, home_headers, home = self.fetch("/", cookie=cookie)
+        self.assertEqual(home_status, 200)
+        self.assertIn("Keep the time. Hear the room.", home.decode("utf-8"))
+        self.assertIn("no-store", home_headers.get("cache-control", ""))
+        magsafe_status, _, magsafe = self.fetch("/magsafe/", cookie=cookie)
+        self.assertEqual(magsafe_status, 200)
+        self.assertIn("Coming soon for iPhone. The hardware is not in hand yet.", magsafe.decode("utf-8"))
+        shot_status, _, shot = self.fetch("/screens/talks-light.png", cookie=cookie)
+        self.assertEqual(shot_status, 200)
+        self.assertGreater(len(shot), 1000)
+
+        forged_status, _, forged = self.fetch("/", cookie="takt_visit=1.forged")
+        self.assertEqual(forged_status, 200)
+        self.assertIn('data-visit-challenge="true"', forged.decode("utf-8"))
+        self.assertNotIn("Keep the time. Hear the room.", forged.decode("utf-8"))
 
 
 if __name__ == "__main__":

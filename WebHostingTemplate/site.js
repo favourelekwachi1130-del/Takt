@@ -317,12 +317,20 @@
       });
   }
 
+  function visitChallengePage() {
+    return document.body && document.body.getAttribute("data-visit-challenge") === "true";
+  }
+
   function applyGrant(body) {
     if (body && body.idleTtlSeconds) {
       idleTtlMs = Number(body.idleTtlSeconds) * 1000;
     }
     grantExpiresAt = Number(body && body.expiresAt) || (Date.now() + idleTtlMs);
     failedStarts = 0;
+    if (visitChallengePage()) {
+      location.reload();
+      return;
+    }
     unlockVisit();
     noteActivity();
   }

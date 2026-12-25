@@ -129,10 +129,11 @@ own coming-soon page, and the hardware is not in hand yet. Run it locally:
 python3 scripts/serve_takt_web.py
 ```
 
-Then open [http://127.0.0.1:8080/](http://127.0.0.1:8080/). Every page asks
-for a visible Cloudflare Turnstile check on a fresh visit. The local server
-verifies the token and issues a short HttpOnly grant. A successful check lasts
-five minutes; idle time, an expired token, rapid retries, or repeated failed
+Then open [http://127.0.0.1:8080/](http://127.0.0.1:8080/). Every visit asks
+for a visible Cloudflare Turnstile check. The server withholds the pages and
+the site APIs until that check passes, then issues a short HttpOnly grant.
+There is no IP, region, or client exemption. A successful check lasts five
+minutes; idle time, an expired token, rapid retries, or repeated failed
 starts ask again. If verification cannot complete, the visit stays locked.
 Local runs use Cloudflare dummy keys, so the check works without a secret on
 disk. Dummy keys are never used on takt-it.com or www.
