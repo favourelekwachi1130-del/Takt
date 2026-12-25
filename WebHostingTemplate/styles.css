@@ -130,6 +130,9 @@ html[data-appearance="dark"] .mark .mark-dark { display: block; }
   text-decoration: none;
   font-size: 0.95rem;
 }
+.nav nav a[href="/magsafe/"] {
+  white-space: nowrap;
+}
 .nav nav a:hover { color: var(--ink); }
 
 .appearance {
@@ -371,6 +374,7 @@ html[data-appearance="dark"] .phone img.shot-dark { display: block; }
   max-width: none;
   font-size: clamp(2.8rem, 7vw, 4.6rem);
   letter-spacing: -0.045em;
+  white-space: nowrap;
 }
 .magsafe-page > .wrap > p:not(.soon) {
   margin: 0 auto;
@@ -631,6 +635,9 @@ footer.site .wrap {
   justify-content: space-between;
   gap: 1rem;
   flex-wrap: wrap;
+}
+footer.site a[href="/magsafe/"] {
+  white-space: nowrap;
 }
 
 .page {
