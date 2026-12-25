@@ -7,6 +7,8 @@ The secret is never read from the public site files.
 
 from __future__ import annotations
 
+import hashlib
+import hmac
 import json
 import os
 import threading
@@ -25,8 +27,10 @@ DUMMY_TOKEN = "XXXX.DUMMY.TOKEN.XXXX"
 TOKEN_TTL_SECONDS = 300
 GRANT_TTL_SECONDS = 300
 IDLE_TTL_SECONDS = 300
+GRANT_COOKIE = "takt_visit"
 RATE_WINDOW_SECONDS = 60
 START_RATE_LIMIT = 12
+VERIFY_RATE_LIMIT = 12
 CONFIG_RATE_LIMIT = 40
 SITEVERIFY_URL = "https://challenges.cloudflare.com/turnstile/v0/siteverify"
 
@@ -160,6 +164,7 @@ def config_payload() -> dict[str, Any]:
         "ok": True,
         "sitekey": public_sitekey(),
         "mode": "managed",
+        "appearance": "always",
         "tokenTtlSeconds": TOKEN_TTL_SECONDS,
         "grantTtlSeconds": GRANT_TTL_SECONDS,
         "idleTtlSeconds": IDLE_TTL_SECONDS,
@@ -167,9 +172,59 @@ def config_payload() -> dict[str, Any]:
 
 
 def grant_payload() -> dict[str, Any]:
+    expires_at = int((time.time() + GRANT_TTL_SECONDS) * 1000)
     return {
         "ok": True,
+        "verified": True,
         "grantTtlSeconds": GRANT_TTL_SECONDS,
         "idleTtlSeconds": IDLE_TTL_SECONDS,
-        "expiresAt": int((time.time() + GRANT_TTL_SECONDS) * 1000),
+        "expiresAt": expires_at,
+    }
+
+
+def _grant_key() -> bytes:
+    return secret_key().encode("utf-8")
+
+
+def issue_grant_cookie(secure: bool = False) -> tuple[str, dict[str, Any]]:
+    payload = grant_payload()
+    expires_at = int(payload["expiresAt"])
+    signature = hmac.new(_grant_key(), str(expires_at).encode("utf-8"), hashlib.sha256).hexdigest()
+    cookie = (
+        f"{GRANT_COOKIE}={expires_at}.{signature}; Path=/; HttpOnly; SameSite=Lax; "
+        f"Max-Age={GRANT_TTL_SECONDS}"
+    )
+    if secure:
+        cookie += "; Secure"
+    return cookie, payload
+
+
+def read_grant_cookie(header: str | None) -> bool:
+    if not header:
+        return False
+    token = ""
+    for part in header.split(";"):
+        name, _, value = part.strip().partition("=")
+        if name == GRANT_COOKIE:
+            token = value.strip()
+            break
+    if not token or "." not in token:
+        return False
+    expires_raw, signature = token.split(".", 1)
+    try:
+        expires_at = int(expires_raw)
+    except ValueError:
+        return False
+    if expires_at <= int(time.time() * 1000):
+        return False
+    expected = hmac.new(_grant_key(), str(expires_at).encode("utf-8"), hashlib.sha256).hexdigest()
+    return hmac.compare_digest(signature, expected)
+
+
+def session_payload(verified: bool) -> dict[str, Any]:
+    return {
+        "ok": True,
+        "verified": verified,
+        "grantTtlSeconds": GRANT_TTL_SECONDS,
+        "idleTtlSeconds": IDLE_TTL_SECONDS,
     }

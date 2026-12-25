@@ -96,8 +96,10 @@ class TaktWebTests(unittest.TestCase):
         self.assertIn('data-appearance="light"', text)
         self.assertIn('class="appearance"', text)
         self.assertIn("Start the minute", text)
+        self.assertIn('id="visitGate"', text)
         self.assertIn('id="turnstileWidget"', text)
         self.assertIn('id="turnstileStatus"', text)
+        self.assertIn("Confirm this visit", text)
         self.assertIn("Built for iPhone", text)
         self.assertIn('id="talks"', text)
         self.assertIn('id="meetings"', text)
@@ -139,6 +141,8 @@ class TaktWebTests(unittest.TestCase):
         self.assertIn('src="/mark/takt-mark-light.png"', text)
         self.assertIn('src="/site.js"', text)
         self.assertIn('data-appearance="light"', text)
+        self.assertIn('id="visitGate"', text)
+        self.assertIn('id="turnstileWidget"', text)
         self.assertNotIn("A microphone for the table.", text)
         self.assertNotIn("hear a meeting from the table", text)
         self.assertNotIn("<script>", text)
@@ -161,6 +165,8 @@ class TaktWebTests(unittest.TestCase):
         self.assertIn("The meeting stays on the iPhone.", privacy_text)
         self.assertIn("does not upload meeting audio", privacy_text)
         self.assertIn("Cloudflare Turnstile", privacy_text)
+        self.assertIn("Every visit to this site uses Cloudflare Turnstile", privacy_text)
+        self.assertIn('id="visitGate"', privacy_text)
         self.assertIn("does not claim that model is installed", privacy_text)
         self.assertIn('class="group"', privacy_text)
         self.assertIn('data-appearance="light"', privacy_text)
@@ -168,6 +174,7 @@ class TaktWebTests(unittest.TestCase):
         self.assertIn('src="/site.js"', privacy_text)
         self.assertNotIn("<script>", privacy_text)
         imported_text = imported.decode("utf-8")
+        self.assertIn('id="visitGate"', imported_text)
         self.assertIn("This link opens in Takt.", imported_text)
         self.assertIn("takt-it.com", imported_text)
         self.assertIn("Personal-team Debug builds cannot use Universal Links.", imported_text)
@@ -305,7 +312,7 @@ class TaktWebTests(unittest.TestCase):
         self.assertIn("img-src 'self'", csp)
         self.assertIn("max-age=60", headers.get("cache-control", ""))
         self.assertIn("max-age=86400", css_headers.get("cache-control", ""))
-        self.assertIn("max-age=86400", js_headers.get("cache-control", ""))
+        self.assertIn("max-age=60", js_headers.get("cache-control", ""))
         self.assertIn("max-age=604800", shot_headers.get("cache-control", ""))
         self.assertIn("max-age=604800", mark_headers.get("cache-control", ""))
 
@@ -348,6 +355,7 @@ class TaktWebTests(unittest.TestCase):
         self.assertEqual(payload["tokenTtlSeconds"], 300)
         self.assertEqual(payload["grantTtlSeconds"], 300)
         self.assertEqual(payload["idleTtlSeconds"], 300)
+        self.assertEqual(payload["appearance"], "always")
         public_files = [
             SITE_ROOT / "index.html",
             SITE_ROOT / "site.js",
@@ -396,11 +404,15 @@ class TaktWebTests(unittest.TestCase):
 
         home = (SITE_ROOT / "site.js").read_text(encoding="utf-8")
         self.assertIn("/api/demo/start", home)
-        self.assertIn("The check expired. Start again.", home)
+        self.assertIn("The check expired. Confirm this visit again.", home)
         self.assertIn("The check did not pass. Try again.", home)
-        self.assertIn("This visit went idle. Start again.", home)
+        self.assertIn("This visit went idle. Confirm this visit again.", home)
         self.assertIn("idleTtlSeconds", home)
-        self.assertNotIn("prepareTurnstile();\n  render();", home)
+        self.assertIn('appearance: "always"', home)
+        self.assertNotIn("interaction-only", home)
+        self.assertIn("/api/turnstile/verify", home)
+        self.assertIn("/api/turnstile/session", home)
+        self.assertIn("prepareTurnstile();", home)
         self.assertTrue(home.rstrip().endswith("render();\n})();") or "  render();\n})();" in home)
 
     def test_demo_start_is_rate_limited(self) -> None:
@@ -423,18 +435,78 @@ class TaktWebTests(unittest.TestCase):
         self.assertEqual(limited_headers.get("retry-after"), "60")
         self.assertIn("no-store", limited_headers.get("cache-control", ""))
 
-    def test_homepage_does_not_load_turnstile_until_start(self) -> None:
+    def test_every_visit_loads_a_visible_turnstile_check(self) -> None:
         script = (SITE_ROOT / "site.js").read_text(encoding="utf-8")
-        self.assertIn("verifyAndStart()", script)
         self.assertIn("watchIdle", script)
         self.assertIn("rapidRetry", script)
         self.assertIn("failedStarts >= FAIL_LIMIT", script)
-        self.assertNotRegex(script, r"prepareTurnstile\(\);\s*render\(\);")
+        self.assertIn('appearance: "always"', script)
+        self.assertNotIn("interaction-only", script)
+        self.assertIn("lockVisit();", script)
+        self.assertIn("checkSession()", script)
+        self.assertIn("if (!verified) prepareTurnstile();", script)
+        self.assertLess(script.index("alignMagSafe"), script.index("lockVisit();"))
+        self.assertLess(script.index("if (!verified) prepareTurnstile();"), script.index('if (!clock || !start) return;'))
+        for relative in ("index.html", "magsafe/index.html", "privacy/index.html", "import/index.html", "404.html"):
+            page = (SITE_ROOT / relative).read_text(encoding="utf-8")
+            self.assertIn('id="visitGate"', page, relative)
+            self.assertIn('id="turnstileWidget"', page, relative)
         worker = (SITE_ROOT.parent / "workers" / "site.js").read_text(encoding="utf-8")
         self.assertIn("START_RATE_LIMIT", worker)
         self.assertIn("idleTtlSeconds", worker)
         self.assertIn("rate-limited", worker)
         self.assertIn('url.pathname === "/_headers"', worker)
+        self.assertIn("/api/turnstile/verify", worker)
+        self.assertIn("/api/turnstile/session", worker)
+        self.assertIn("grantCookieValid", worker)
+        self.assertIn("verification-unavailable", worker)
+        self.assertIn('appearance: "always"', worker)
+        self.assertNotIn("1x00000000000000000000AA", worker)
+
+    def test_fresh_visit_is_unverified_until_turnstile_passes(self) -> None:
+        session_status, _, session = self.fetch("/api/turnstile/session")
+        self.assertEqual(session_status, 200)
+        payload = json.loads(session.decode("utf-8"))
+        self.assertTrue(payload["ok"])
+        self.assertFalse(payload["verified"])
+
+        missing_status, _, missing = self.post_json("/api/turnstile/verify", {})
+        self.assertEqual(missing_status, 403)
+        self.assertEqual(missing["error"], "missing-token")
+
+        bad_status, _, bad = self.post_json("/api/turnstile/verify", {"token": "forged-token"})
+        self.assertEqual(bad_status, 403)
+        self.assertEqual(bad["error"], "verification-failed")
+
+        ok_status, ok_headers, granted = self.post_json("/api/turnstile/verify", {"token": DUMMY_TOKEN})
+        self.assertEqual(ok_status, 200)
+        self.assertTrue(granted["ok"])
+        self.assertTrue(granted["verified"])
+        cookie = ok_headers.get("set-cookie", "")
+        self.assertIn("takt_visit=", cookie)
+        self.assertIn("HttpOnly", cookie)
+        self.assertIn("SameSite=Lax", cookie)
+
+        conn = HTTPConnection("127.0.0.1", self.port, timeout=5)
+        conn.request("GET", "/api/turnstile/session", headers={"Cookie": cookie.split(";", 1)[0]})
+        response = conn.getresponse()
+        verified = json.loads(response.read().decode("utf-8"))
+        self.assertEqual(response.status, 200)
+        self.assertTrue(verified["verified"])
+        conn.close()
+
+        start_conn = HTTPConnection("127.0.0.1", self.port, timeout=5)
+        start_conn.request(
+            "POST",
+            "/api/demo/start",
+            body=b"{}",
+            headers={"Content-Type": "application/json", "Cookie": cookie.split(";", 1)[0]},
+        )
+        start_response = start_conn.getresponse()
+        started = json.loads(start_response.read().decode("utf-8"))
+        self.assertEqual(start_response.status, 200)
+        self.assertTrue(started["ok"])
+        start_conn.close()
 
 
 if __name__ == "__main__":

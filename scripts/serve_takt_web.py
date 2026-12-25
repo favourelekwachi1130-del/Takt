@@ -24,9 +24,12 @@ from turnstile_gate import (
     CONFIG_RATE_LIMIT,
     RATE_WINDOW_SECONDS,
     START_RATE_LIMIT,
+    VERIFY_RATE_LIMIT,
     config_payload,
-    grant_payload,
+    issue_grant_cookie,
     rate_limited,
+    read_grant_cookie,
+    session_payload,
     verify_token,
 )
 
@@ -36,6 +39,8 @@ AASA_PATH = "/.well-known/apple-app-site-association"
 SLASH_REDIRECTS = {"/import": "/import/", "/privacy": "/privacy/", "/magsafe": "/magsafe/"}
 INTERNAL_NAMES = {"_headers", "_redirects"}
 API_CONFIG_PATH = "/api/turnstile/config"
+API_SESSION_PATH = "/api/turnstile/session"
+API_VERIFY_PATH = "/api/turnstile/verify"
 API_START_PATH = "/api/demo/start"
 
 
@@ -107,6 +112,9 @@ class TaktSiteHandler(SimpleHTTPRequestHandler):
         if path == API_CONFIG_PATH:
             self._send_config()
             return
+        if path == API_SESSION_PATH:
+            self._send_session()
+            return
         if path.startswith("/api/"):
             self._send_json(404, {"ok": False, "error": "not-found"})
             return
@@ -123,6 +131,9 @@ class TaktSiteHandler(SimpleHTTPRequestHandler):
     def do_POST(self) -> None:  # noqa: N802
         parsed = urlparse(self.path)
         path = unquote(parsed.path)
+        if path == API_VERIFY_PATH:
+            self._handle_verify()
+            return
         if path != API_START_PATH:
             self._send_json(404, {"ok": False, "error": "not-found"})
             return
@@ -133,6 +144,10 @@ class TaktSiteHandler(SimpleHTTPRequestHandler):
                 extra_headers={"Retry-After": str(RATE_WINDOW_SECONDS)},
             )
             return
+        if read_grant_cookie(self.headers.get("Cookie")):
+            cookie, payload = issue_grant_cookie()
+            self._send_json(200, payload, extra_headers={"Set-Cookie": cookie})
+            return
         length = int(self.headers.get("Content-Length") or "0")
         raw = self.rfile.read(length) if length > 0 else b""
         token = self._token_from_body(raw)
@@ -140,7 +155,8 @@ class TaktSiteHandler(SimpleHTTPRequestHandler):
         if not ok:
             self._send_json(status, {"ok": False, "error": error})
             return
-        self._send_json(200, grant_payload())
+        cookie, payload = issue_grant_cookie()
+        self._send_json(200, payload, extra_headers={"Set-Cookie": cookie})
 
     def do_HEAD(self) -> None:  # noqa: N802
         parsed = urlparse(self.path)
@@ -153,6 +169,9 @@ class TaktSiteHandler(SimpleHTTPRequestHandler):
             return
         if path == API_CONFIG_PATH:
             self._send_config()
+            return
+        if path == API_SESSION_PATH:
+            self._send_session()
             return
         if path.startswith("/api/"):
             self._send_json(404, {"ok": False, "error": "not-found"})
@@ -197,6 +216,34 @@ class TaktSiteHandler(SimpleHTTPRequestHandler):
             )
             return
         self._send_json(200, config_payload())
+
+    def _send_session(self) -> None:
+        if rate_limited("config", self.client_address[0], CONFIG_RATE_LIMIT):
+            self._send_json(
+                429,
+                {"ok": False, "error": "rate-limited"},
+                extra_headers={"Retry-After": str(RATE_WINDOW_SECONDS)},
+            )
+            return
+        self._send_json(200, session_payload(read_grant_cookie(self.headers.get("Cookie"))))
+
+    def _handle_verify(self) -> None:
+        if rate_limited("verify", self.client_address[0], VERIFY_RATE_LIMIT):
+            self._send_json(
+                429,
+                {"ok": False, "error": "rate-limited"},
+                extra_headers={"Retry-After": str(RATE_WINDOW_SECONDS)},
+            )
+            return
+        length = int(self.headers.get("Content-Length") or "0")
+        raw = self.rfile.read(length) if length > 0 else b""
+        token = self._token_from_body(raw)
+        ok, error, status = verify_token(token, self.client_address[0])
+        if not ok:
+            self._send_json(status, {"ok": False, "error": error})
+            return
+        cookie, payload = issue_grant_cookie()
+        self._send_json(200, payload, extra_headers={"Set-Cookie": cookie})
 
     def _send_json(self, status: int, payload: dict, extra_headers: dict[str, str] | None = None) -> None:
         body = json.dumps(payload).encode("utf-8")

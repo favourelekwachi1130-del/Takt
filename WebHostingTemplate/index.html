@@ -91,10 +91,6 @@
             </div>
             <p class="segment-name" id="demoSegment">Opening</p>
             <p class="segment-note" id="demoNote">Name the room. Say why you are here.</p>
-            <div class="turnstile-wrap">
-              <div id="turnstileWidget" class="turnstile-slot"></div>
-              <p class="turnstile-status" id="turnstileStatus" hidden></p>
-            </div>
             <div class="actions">
               <button class="btn primary" id="demoStart" type="button">Start the minute</button>
             </div>
@@ -158,6 +154,13 @@
         <span><a href="/magsafe/">MagSafe</a> · <a href="/privacy/">Privacy</a> · <a href="/import/">Shared plans</a></span>
       </div>
     </footer>
+  </div>
+  <div class="visit-gate" id="visitGate" role="dialog" aria-modal="true" aria-labelledby="visitGateTitle">
+    <div class="visit-gate-card">
+      <p id="visitGateTitle">Confirm this visit</p>
+      <div id="turnstileWidget" class="turnstile-slot"></div>
+      <p class="turnstile-status" id="turnstileStatus">Checking this visit.</p>
+    </div>
   </div>
   <script src="/site.js"></script>
 </body>
