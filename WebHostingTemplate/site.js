@@ -52,10 +52,27 @@
     if (!stage) return;
     var phone = stage.querySelector(".magsafe-phone");
     var reduce = window.matchMedia("(prefers-reduced-motion: reduce)");
+    var waveTimer = null;
+
+    function clearWaveTimer() {
+      if (waveTimer) {
+        window.clearTimeout(waveTimer);
+        waveTimer = null;
+      }
+    }
 
     function rest() {
+      clearWaveTimer();
       stage.classList.remove("is-away", "is-snapping");
-      stage.classList.add("is-seated");
+      stage.classList.add("is-seated", "is-linked");
+      if (reduce.matches) {
+        stage.classList.add("is-live");
+        return;
+      }
+      waveTimer = window.setTimeout(function () {
+        stage.classList.add("is-live");
+        waveTimer = null;
+      }, 420);
     }
 
     function play() {
@@ -63,7 +80,8 @@
         rest();
         return;
       }
-      stage.classList.remove("is-seated", "is-snapping");
+      clearWaveTimer();
+      stage.classList.remove("is-seated", "is-snapping", "is-linked", "is-live");
       stage.classList.add("is-away");
       void stage.offsetWidth;
       stage.classList.remove("is-away");
@@ -75,7 +93,8 @@
         rest();
         return;
       }
-      stage.classList.remove("is-seated", "is-snapping");
+      clearWaveTimer();
+      stage.classList.remove("is-seated", "is-snapping", "is-linked", "is-live");
       stage.classList.add("is-away");
       window.setTimeout(play, 420);
     }
@@ -317,12 +336,20 @@
       });
   }
 
+  function visitChallengePage() {
+    return document.body && document.body.getAttribute("data-visit-challenge") === "true";
+  }
+
   function applyGrant(body) {
     if (body && body.idleTtlSeconds) {
       idleTtlMs = Number(body.idleTtlSeconds) * 1000;
     }
     grantExpiresAt = Number(body && body.expiresAt) || (Date.now() + idleTtlMs);
     failedStarts = 0;
+    if (visitChallengePage()) {
+      location.reload();
+      return;
+    }
     unlockVisit();
     noteActivity();
   }

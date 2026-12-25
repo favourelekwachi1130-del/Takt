@@ -26,3 +26,11 @@ A MagSafe session shows the same Recording state as an iPhone session: elapsed c
 - A stable audio-input name that matches the identity above
 
 Until that piece exists, meetings use the iPhone microphone.
+
+## EVT-0 prototype pack
+
+The locked factory design for the first physical unit is in
+[`hardware/MagSafeListener/`](../hardware/MagSafeListener/README.md).
+That pack specifies a USB-C desk puck named `Takt MagSafe Listener`, with a
+STEP enclosure in [`hardware/MagSafeListener/cad/`](../hardware/MagSafeListener/cad/Model.md).
+The hardware is still unbuilt.

@@ -16,23 +16,32 @@
 
 /
   Content-Type: text/html; charset=utf-8
-  Cache-Control: public, max-age=60, stale-while-revalidate=300
+  Cache-Control: private, no-store
+  Vary: Cookie
 
 /*.html
   Content-Type: text/html; charset=utf-8
-  Cache-Control: public, max-age=60, stale-while-revalidate=300
+  Cache-Control: private, no-store
+  Vary: Cookie
+
+/challenge.html
+  Content-Type: text/html; charset=utf-8
+  Cache-Control: no-store
 
 /privacy/
   Content-Type: text/html; charset=utf-8
-  Cache-Control: public, max-age=60, stale-while-revalidate=300
+  Cache-Control: private, no-store
+  Vary: Cookie
 
 /magsafe/
   Content-Type: text/html; charset=utf-8
-  Cache-Control: public, max-age=60, stale-while-revalidate=300
+  Cache-Control: private, no-store
+  Vary: Cookie
 
 /import/
   Content-Type: text/html; charset=utf-8
-  Cache-Control: public, max-age=60, stale-while-revalidate=300
+  Cache-Control: private, no-store
+  Vary: Cookie
 
 /styles.css
   Content-Type: text/css; charset=utf-8
@@ -47,7 +56,8 @@
 
 /import.js
   Content-Type: text/javascript; charset=utf-8
-  Cache-Control: public, max-age=86400, stale-while-revalidate=604800
+  Cache-Control: private, no-store
+  Vary: Cookie
 
 /favicon.svg
   Content-Type: image/svg+xml
@@ -55,7 +65,8 @@
 
 /screens/*
   Content-Type: image/png
-  Cache-Control: public, max-age=604800, stale-while-revalidate=86400
+  Cache-Control: private, no-store
+  Vary: Cookie
 
 /mark/*
   Content-Type: image/png
@@ -63,11 +74,13 @@
 
 /robots.txt
   Content-Type: text/plain; charset=utf-8
-  Cache-Control: public, max-age=3600
+  Cache-Control: private, no-store
+  Vary: Cookie
 
 /sitemap.xml
   Content-Type: application/xml
-  Cache-Control: public, max-age=3600
+  Cache-Control: private, no-store
+  Vary: Cookie
 
 /.well-known/apple-app-site-association
   Content-Type: application/json

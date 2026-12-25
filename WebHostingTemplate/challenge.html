@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="en" data-appearance="light">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Confirm this visit — Takt</title>
+  <meta name="description" content="Confirm this visit before Takt opens." />
+  <meta name="theme-color" content="#f5f5f7" />
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body data-visit-challenge="true" class="visit-locked">
+  <div class="visit-challenge">
+    <a class="brand" href="/">
+      <span class="mark" aria-hidden="true">
+        <img class="mark-light" src="/mark/takt-mark-light.png" width="28" height="28" alt="" />
+        <img class="mark-dark" src="/mark/takt-mark-dark.png" width="28" height="28" alt="" />
+      </span>
+      Takt
+    </a>
+  </div>
+  <div class="visit-gate" id="visitGate" role="dialog" aria-modal="true" aria-labelledby="visitGateTitle">
+    <div class="visit-gate-card">
+      <p id="visitGateTitle">Confirm this visit</p>
+      <div id="turnstileWidget" class="turnstile-slot"></div>
+      <p class="turnstile-status" id="turnstileStatus">Checking this visit.</p>
+    </div>
+  </div>
+  <script src="/site.js"></script>
+</body>
+</html>

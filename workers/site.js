@@ -8,6 +8,36 @@ const VERIFY_RATE_LIMIT = 12;
 const GRANT_COOKIE = "takt_visit";
 const ALLOWED_HOSTNAMES = new Set(["takt-it.com", "www.takt-it.com"]);
 const SITEVERIFY_URL = "https://challenges.cloudflare.com/turnstile/v0/siteverify";
+const AASA_PATH = "/.well-known/apple-app-site-association";
+const OPEN_PATHS = new Set([
+  "/styles.css",
+  "/site.js",
+  "/favicon.svg",
+  "/mark/takt-mark-light.png",
+  "/mark/takt-mark-dark.png",
+  "/challenge.html",
+]);
+const FALLBACK_CHALLENGE = `<!DOCTYPE html>
+<html lang="en" data-appearance="light">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Confirm this visit — Takt</title>
+  <meta name="theme-color" content="#f5f5f7" />
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body data-visit-challenge="true" class="visit-locked">
+  <div class="visit-gate" id="visitGate" role="dialog" aria-modal="true" aria-labelledby="visitGateTitle">
+    <div class="visit-gate-card">
+      <p id="visitGateTitle">Confirm this visit</p>
+      <div id="turnstileWidget" class="turnstile-slot"></div>
+      <p class="turnstile-status" id="turnstileStatus">Checking this visit.</p>
+    </div>
+  </div>
+  <script src="/site.js"></script>
+</body>
+</html>`;
 
 const SECURITY_HEADERS = {
   "Strict-Transport-Security": "max-age=31536000; includeSubDomains",
@@ -328,6 +358,96 @@ async function handleApi(request, env) {
   return env.ASSETS.fetch(request);
 }
 
+function isDocumentPath(pathname, request) {
+  if (pathname === "/" || pathname.endsWith("/") || pathname.endsWith(".html")) return true;
+  const last = pathname.split("/").pop() || "";
+  if (!last.includes(".")) return true;
+  const accept = request.headers.get("Accept") || "";
+  return accept.includes("text/html");
+}
+
+function privateResponse(response) {
+  const headers = new Headers(response.headers);
+  headers.set("Cache-Control", "private, no-store");
+  headers.set("Vary", "Cookie");
+  return new Response(response.body, {
+    status: response.status,
+    statusText: response.statusText,
+    headers,
+  });
+}
+
+async function challengeResponse(request, env) {
+  const challengeUrl = new URL("/challenge.html", request.url);
+  let asset = await env.ASSETS.fetch(
+    new Request(challengeUrl, {
+      method: "GET",
+      headers: request.headers,
+    }),
+  );
+  if (!asset.ok) {
+    asset = new Response(FALLBACK_CHALLENGE, {
+      status: 200,
+      headers: { "Content-Type": "text/html; charset=utf-8" },
+    });
+  }
+  const headers = new Headers(asset.headers);
+  for (const [name, value] of Object.entries(SECURITY_HEADERS)) {
+    headers.set(name, value);
+  }
+  headers.set("Content-Type", "text/html; charset=utf-8");
+  headers.set("Cache-Control", "no-store");
+  headers.set("Vary", "Cookie");
+  return new Response(request.method === "HEAD" ? null : asset.body, {
+    status: 200,
+    headers,
+  });
+}
+
+function lockedAssetResponse() {
+  return new Response("Confirm this visit", {
+    status: 403,
+    headers: {
+      "Content-Type": "text/plain; charset=utf-8",
+      "Cache-Control": "no-store",
+      Vary: "Cookie",
+      ...SECURITY_HEADERS,
+    },
+  });
+}
+
+async function serveSite(request, env) {
+  const url = new URL(request.url);
+  if (url.pathname === AASA_PATH) {
+    return env.ASSETS.fetch(request);
+  }
+  if (OPEN_PATHS.has(url.pathname) && url.pathname !== "/challenge.html") {
+    return env.ASSETS.fetch(request);
+  }
+  const verified = await grantCookieValid(request, env);
+  if (!verified) {
+    if (isDocumentPath(url.pathname, request) || url.pathname === "/challenge.html") {
+      return challengeResponse(request, env);
+    }
+    const asset = await env.ASSETS.fetch(request);
+    if (asset.status === 404) {
+      return new Response("Not found", {
+        status: 404,
+        headers: {
+          "Content-Type": "text/plain; charset=utf-8",
+          "Cache-Control": "no-store",
+          ...SECURITY_HEADERS,
+        },
+      });
+    }
+    return lockedAssetResponse();
+  }
+  if (url.pathname === "/challenge.html") {
+    return Response.redirect(new URL("/", request.url), 302);
+  }
+  return privateResponse(await env.ASSETS.fetch(request));
+}
+
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
@@ -344,6 +464,6 @@ export default {
     if (url.pathname.startsWith("/api/")) {
       return handleApi(request, env);
     }
-    return env.ASSETS.fetch(request);
+    return serveSite(request, env);
   },
 };

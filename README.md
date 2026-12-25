@@ -100,6 +100,8 @@ decisions, and open questions without adding a line that was not spoken. You can
 copy a bubble, tap for the time, hide timestamps or speaker labels, correct or
 drop notes, name a speaker, and delete a meeting. The MagSafe path stays
 fail-closed. See [`docs/MagSafeListener.md`](docs/MagSafeListener.md).
+The EVT-0 factory prototype pack is in
+[`hardware/MagSafeListener/`](hardware/MagSafeListener/README.md).
 Settings can pick the listening engine. First use may download model weights; meeting
 audio is never uploaded. Open-source notices are in [`docs/ThirdPartyNotices.md`](docs/ThirdPartyNotices.md).
 
@@ -127,10 +129,11 @@ own coming-soon page, and the hardware is not in hand yet. Run it locally:
 python3 scripts/serve_takt_web.py
 ```
 
-Then open [http://127.0.0.1:8080/](http://127.0.0.1:8080/). Every page asks
-for a visible Cloudflare Turnstile check on a fresh visit. The local server
-verifies the token and issues a short HttpOnly grant. A successful check lasts
-five minutes; idle time, an expired token, rapid retries, or repeated failed
+Then open [http://127.0.0.1:8080/](http://127.0.0.1:8080/). Every visit asks
+for a visible Cloudflare Turnstile check. The server withholds the pages and
+the site APIs until that check passes, then issues a short HttpOnly grant.
+There is no IP, region, or client exemption. A successful check lasts five
+minutes; idle time, an expired token, rapid retries, or repeated failed
 starts ask again. If verification cannot complete, the visit stays locked.
 Local runs use Cloudflare dummy keys, so the check works without a secret on
 disk. Dummy keys are never used on takt-it.com or www.
@@ -158,7 +161,7 @@ from the command line (same as CI in `.github/workflows/ios.yml`):
 xcodebuild \
   -project PresentationTimer.xcodeproj \
   -scheme PresentationTimer \
-  -destination 'platform=iOS Simulator,name=iPhone 16' \
+  -destination 'platform=iOS Simulator,name=iPhone 17' \
   test
 ```
 
@@ -172,6 +175,7 @@ xcodebuild \
 | `WebHostingTemplate/` | Public site for `takt-it.com`: home, privacy, AASA file, `/import/` fallback, `_headers` / `_redirects` |
 | `scripts/` | Helper scripts (see below) |
 | `docs/` | `ARCHITECTURE.md`, `MagSafeListener.md`, `MacCheckout.md`, `DomainHosting.md`, unpublished Cloudflare deploy notes, `preset.schema.json`, `OptionalCloud.md` |
+| `hardware/MagSafeListener/` | EVT-0 MagSafe listener prototype design, drawings, 3D model, and factory RFQ |
 
 ## Sharing & universal links (takt-it.com)
 

@@ -1,0 +1,56 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="1100" height="520" viewBox="0 0 1100 520" role="img" aria-labelledby="title desc">
+  <title id="title">Takt MagSafe Listener EVT-0 block diagram</title>
+  <desc id="desc">Four MEMS microphones mix to mono, then USB Audio Class 2.0 to the iPhone. Battery and recording ring are local to the puck.</desc>
+  <rect width="1100" height="520" fill="#f7f7f5"/>
+  <text x="40" y="42" font-family="Inter, Helvetica, Arial, sans-serif" font-size="22" fill="#1d1d1f">Takt MagSafe Listener — EVT-0 block diagram</text>
+  <text x="40" y="66" font-family="Inter, Helvetica, Arial, sans-serif" font-size="13" fill="#6e6e73">Revision A · factory may choose codec and MCU · USB strings and envelope stay locked</text>
+
+  <rect x="40" y="120" width="150" height="70" rx="8" fill="#ffffff" stroke="#1d1d1f"/>
+  <text x="115" y="150" text-anchor="middle" font-family="Inter, Helvetica, Arial, sans-serif" font-size="14" fill="#1d1d1f">MEMS ×4</text>
+  <text x="115" y="172" text-anchor="middle" font-family="Inter, Helvetica, Arial, sans-serif" font-size="12" fill="#6e6e73">rim ports</text>
+
+  <rect x="250" y="120" width="170" height="70" rx="8" fill="#ffffff" stroke="#1d1d1f"/>
+  <text x="335" y="150" text-anchor="middle" font-family="Inter, Helvetica, Arial, sans-serif" font-size="14" fill="#1d1d1f">Front end</text>
+  <text x="335" y="172" text-anchor="middle" font-family="Inter, Helvetica, Arial, sans-serif" font-size="12" fill="#6e6e73">PDM / analog</text>
+
+  <rect x="480" y="120" width="170" height="70" rx="8" fill="#ffffff" stroke="#1d1d1f"/>
+  <text x="565" y="150" text-anchor="middle" font-family="Inter, Helvetica, Arial, sans-serif" font-size="14" fill="#1d1d1f">Mix to mono</text>
+  <text x="565" y="172" text-anchor="middle" font-family="Inter, Helvetica, Arial, sans-serif" font-size="12" fill="#6e6e73">48 kHz</text>
+
+  <rect x="710" y="120" width="170" height="70" rx="8" fill="#ffffff" stroke="#1d1d1f"/>
+  <text x="795" y="150" text-anchor="middle" font-family="Inter, Helvetica, Arial, sans-serif" font-size="14" fill="#1d1d1f">USB Audio 2.0</text>
+  <text x="795" y="172" text-anchor="middle" font-family="Inter, Helvetica, Arial, sans-serif" font-size="12" fill="#6e6e73">Takt MagSafe Listener</text>
+
+  <rect x="920" y="120" width="140" height="70" rx="8" fill="#ffffff" stroke="#1d1d1f"/>
+  <text x="990" y="150" text-anchor="middle" font-family="Inter, Helvetica, Arial, sans-serif" font-size="14" fill="#1d1d1f">USB-C</text>
+  <text x="990" y="172" text-anchor="middle" font-family="Inter, Helvetica, Arial, sans-serif" font-size="12" fill="#6e6e73">to iPhone</text>
+
+  <line x1="190" y1="155" x2="250" y2="155" stroke="#1d1d1f" marker-end="url(#arrow)"/>
+  <line x1="420" y1="155" x2="480" y2="155" stroke="#1d1d1f"/>
+  <line x1="650" y1="155" x2="710" y2="155" stroke="#1d1d1f"/>
+  <line x1="880" y1="155" x2="920" y2="155" stroke="#1d1d1f"/>
+
+  <rect x="250" y="280" width="170" height="70" rx="8" fill="#ffffff" stroke="#1d1d1f"/>
+  <text x="335" y="310" text-anchor="middle" font-family="Inter, Helvetica, Arial, sans-serif" font-size="14" fill="#1d1d1f">Battery</text>
+  <text x="335" y="332" text-anchor="middle" font-family="Inter, Helvetica, Arial, sans-serif" font-size="12" fill="#6e6e73">protected 800–1200 mAh</text>
+
+  <rect x="480" y="280" width="170" height="70" rx="8" fill="#ffffff" stroke="#1d1d1f"/>
+  <text x="565" y="310" text-anchor="middle" font-family="Inter, Helvetica, Arial, sans-serif" font-size="14" fill="#1d1d1f">Charger</text>
+  <text x="565" y="332" text-anchor="middle" font-family="Inter, Helvetica, Arial, sans-serif" font-size="12" fill="#6e6e73">from USB-C</text>
+
+  <rect x="710" y="280" width="170" height="70" rx="8" fill="#ffffff" stroke="#1d1d1f"/>
+  <text x="795" y="310" text-anchor="middle" font-family="Inter, Helvetica, Arial, sans-serif" font-size="14" fill="#1d1d1f">Ring driver</text>
+  <text x="795" y="332" text-anchor="middle" font-family="Inter, Helvetica, Arial, sans-serif" font-size="12" fill="#6e6e73">on while streaming</text>
+
+  <line x1="795" y1="190" x2="795" y2="280" stroke="#1d1d1f"/>
+  <line x1="565" y1="190" x2="565" y2="280" stroke="#1d1d1f"/>
+  <line x1="420" y1="315" x2="480" y2="315" stroke="#1d1d1f"/>
+  <line x1="990" y1="190" x2="990" y2="250" stroke="#1d1d1f"/>
+  <line x1="990" y1="250" x2="650" y2="250" stroke="#1d1d1f"/>
+  <line x1="650" y1="250" x2="650" y2="315" stroke="#1d1d1f"/>
+
+  <text x="40" y="420" font-family="Inter, Helvetica, Arial, sans-serif" font-size="13" fill="#1d1d1f">Magnet ring sits under the pad and does not carry audio.</text>
+  <text x="40" y="444" font-family="Inter, Helvetica, Arial, sans-serif" font-size="13" fill="#1d1d1f">The iPhone hears one USB input named Takt MagSafe Listener.</text>
+  <text x="40" y="468" font-family="Inter, Helvetica, Arial, sans-serif" font-size="13" fill="#1d1d1f">If that input is missing, Takt MagSafe listening stays off.</text>
+</svg>

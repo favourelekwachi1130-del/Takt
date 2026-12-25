@@ -8,7 +8,7 @@ on:
 
 jobs:
   build-test:
-    runs-on: macos-14
+    runs-on: xcode-27
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -19,6 +19,6 @@ jobs:
           xcodebuild \
             -project PresentationTimer.xcodeproj \
             -scheme PresentationTimer \
-            -destination 'platform=iOS Simulator,name=iPhone 16' \
+            -destination 'platform=iOS Simulator,name=iPhone 17' \
             -quiet \
             test

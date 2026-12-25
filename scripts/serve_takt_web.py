@@ -8,8 +8,9 @@ Serves WebHostingTemplate/ with directory indexes, Apple's AASA content type,
 the same /import and /privacy trailing-slash redirects used on Cloudflare,
 and the security headers from WebHostingTemplate/_headers.
 
-Turnstile checks for the timed demo are verified here. Local runs use
-Cloudflare dummy keys unless TURNSTILE_SITEKEY and TURNSTILE_SECRET are set.
+Turnstile checks for every visit are verified here. Pages and protected
+assets stay closed until the API issues a grant. Local runs use Cloudflare
+dummy keys unless TURNSTILE_SITEKEY and TURNSTILE_SECRET are set.
 """
 
 from __future__ import annotations
@@ -42,6 +43,14 @@ API_CONFIG_PATH = "/api/turnstile/config"
 API_SESSION_PATH = "/api/turnstile/session"
 API_VERIFY_PATH = "/api/turnstile/verify"
 API_START_PATH = "/api/demo/start"
+CHALLENGE_PATH = "/challenge.html"
+OPEN_PATHS = {
+    "/styles.css",
+    "/site.js",
+    "/favicon.svg",
+    "/mark/takt-mark-light.png",
+    "/mark/takt-mark-dark.png",
+}
 
 
 def parse_headers_file(path: Path) -> list[tuple[str, list[tuple[str, str]]]]:
@@ -126,6 +135,8 @@ class TaktSiteHandler(SimpleHTTPRequestHandler):
             self.send_header("Location", location)
             self.end_headers()
             return
+        if self._serve_visit_gate(path):
+            return
         super().do_GET()
 
     def do_POST(self) -> None:  # noqa: N802
@@ -175,6 +186,16 @@ class TaktSiteHandler(SimpleHTTPRequestHandler):
             return
         if path.startswith("/api/"):
             self._send_json(404, {"ok": False, "error": "not-found"})
+            return
+        if path != "/" and not path.endswith("/") and (SITE_ROOT / path.lstrip("/")).is_dir():
+            location = path + "/"
+            if parsed.query:
+                location = f"{location}?{parsed.query}"
+            self.send_response(308)
+            self.send_header("Location", location)
+            self.end_headers()
+            return
+        if self._serve_visit_gate(path, body=False):
             return
         super().do_HEAD()
 
@@ -257,6 +278,60 @@ class TaktSiteHandler(SimpleHTTPRequestHandler):
         if self.command != "HEAD":
             self.wfile.write(body)
 
+    def _visit_granted(self) -> bool:
+        return read_grant_cookie(self.headers.get("Cookie"))
+
+    def _is_document_path(self, path: str) -> bool:
+        if path == "/" or path.endswith("/") or path.endswith(".html"):
+            return True
+        name = Path(path).name
+        if "." not in name:
+            return True
+        accept = self.headers.get("Accept") or ""
+        return "text/html" in accept
+
+    def _send_challenge(self, body: bool = True) -> None:
+        payload = (SITE_ROOT / "challenge.html").read_bytes()
+        self.send_response(200)
+        self.send_header("Content-Type", "text/html; charset=utf-8")
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("Vary", "Cookie")
+        self.send_header("Content-Length", str(len(payload)))
+        self.end_headers()
+        if body and self.command != "HEAD":
+            self.wfile.write(payload)
+
+    def _send_locked(self) -> None:
+        payload = b"Confirm this visit"
+        self.send_response(403)
+        self.send_header("Content-Type", "text/plain; charset=utf-8")
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("Vary", "Cookie")
+        self.send_header("Content-Length", str(len(payload)))
+        self.end_headers()
+        if self.command != "HEAD":
+            self.wfile.write(payload)
+
+    def _serve_visit_gate(self, path: str, body: bool = True) -> bool:
+        if path in OPEN_PATHS:
+            return False
+        if self._visit_granted():
+            if path == CHALLENGE_PATH:
+                self.send_response(302)
+                self.send_header("Location", "/")
+                self.send_header("Cache-Control", "no-store")
+                self.end_headers()
+                return True
+            return False
+        if path == CHALLENGE_PATH or self._is_document_path(path):
+            self._send_challenge(body=body)
+            return True
+        target = SITE_ROOT / path.lstrip("/")
+        if not target.is_file():
+            return False
+        self._send_locked()
+        return True
+
     def _send_aasa(self, body: bool = True) -> None:
         payload = (SITE_ROOT / ".well-known" / "apple-app-site-association").read_bytes()
         self.send_response(200)
@@ -268,6 +343,15 @@ class TaktSiteHandler(SimpleHTTPRequestHandler):
             self.wfile.write(payload)
 
     def send_error(self, code: int, message: str | None = None, explain: str | None = None) -> None:
+        path = unquote(urlparse(self.path).path)
+        if (
+            code == 404
+            and Path(path).name not in INTERNAL_NAMES
+            and not self._visit_granted()
+            and self._is_document_path(path)
+        ):
+            self._send_challenge()
+            return
         if code == 404:
             page = SITE_ROOT / "404.html"
             if page.exists():
