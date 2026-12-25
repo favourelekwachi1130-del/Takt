@@ -148,6 +148,8 @@ class TaktWebTests(unittest.TestCase):
         self.assertIn('id="magsafeStage"', text)
         self.assertIn('class="magsafe-stage is-away"', text)
         self.assertIn('class="magsafe-phone"', text)
+        self.assertIn('class="magsafe-screen"', text)
+        self.assertIn('class="magsafe-island"', text)
         self.assertIn('class="magsafe-logo"', text)
         self.assertIn('class="magsafe-logo-wrap"', text)
         self.assertIn('class="magsafe-shine"', text)
@@ -488,7 +490,8 @@ class TaktWebTests(unittest.TestCase):
         self.assertIn("lockVisit();", script)
         self.assertIn("checkSession()", script)
         self.assertIn("if (!verified) prepareTurnstile();", script)
-        self.assertLess(script.index("alignMagSafe"), script.index("lockVisit();"))
+        self.assertIn("if (visitChallengePage())", script)
+        self.assertLess(script.index("alignMagSafe"), script.index("if (visitChallengePage())"))
         self.assertLess(script.index("if (!verified) prepareTurnstile();"), script.index('if (!clock || !start) return;'))
         for relative in (
             "index.html",

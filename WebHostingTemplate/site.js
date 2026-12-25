@@ -473,7 +473,12 @@
   });
   window.setInterval(watchIdle, 15000);
 
-  lockVisit();
+  if (visitChallengePage()) {
+    lockVisit();
+  } else if (visitGate) {
+    visitGate.hidden = true;
+    document.body.classList.remove("visit-locked");
+  }
   checkSession().then(function (verified) {
     if (!verified) prepareTurnstile();
   });
