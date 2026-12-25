@@ -65,6 +65,8 @@ class TaktWebTests(unittest.TestCase):
         self.assertIn("Grok", text)
         self.assertIn("does not claim that model is installed", text)
         self.assertIn("takt-it.com", text)
+        self.assertIn("paid Apple Developer team", text)
+        self.assertNotIn("Universal Links need the domain live", text)
         self.assertNotIn("takt-app.org", text)
         lowered = text.lower()
         for needle in FORBIDDEN_HERO:
@@ -79,13 +81,17 @@ class TaktWebTests(unittest.TestCase):
         imported_text = imported.decode("utf-8")
         self.assertIn("This link opens in Takt.", imported_text)
         self.assertIn("takt-it.com", imported_text)
+        self.assertIn("Personal-team Debug builds cannot use Universal Links.", imported_text)
         self.assertNotIn("takt-app.org", imported_text)
+        self.assertNotIn("apple-itunes-app", imported_text)
+        self.assertNotIn('content="app-id=APPSTORE_NUMERIC_ID"', imported_text)
         self.assertIn('src="/import.js"', imported_text)
         self.assertNotIn("<script>", imported_text)
         script_status, _, script = self.fetch("/import.js")
         self.assertEqual(script_status, 200)
         script_text = script.decode("utf-8")
         self.assertIn("textContent", script_text)
+        self.assertIn("/id[0-9]{6,12}$/", script_text)
         self.assertNotIn("innerHTML", script_text)
 
     def test_import_redirect_keeps_query(self) -> None:

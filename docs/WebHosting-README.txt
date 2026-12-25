@@ -40,7 +40,7 @@ frame denial, referrer policy, and Permissions-Policy.
    - Shared-plan fallback: https://takt-it.com/import/
    - Replace APPSTORE_NUMERIC_ID in import/index.html with the App Store app id
      from App Store Connect. Until that id is real, the fallback page does not
-     show a download button.
+     show a download button or a Smart App Banner.
 
 3) DNS
    - takt-it.com and www.takt-it.com already serve the Takt site. Keep those hosts attached on later deploys.

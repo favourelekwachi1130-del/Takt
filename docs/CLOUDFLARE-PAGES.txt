@@ -26,8 +26,10 @@ Manual route:
      Personal Team membership cannot provision Associated Domains.
 
 2) import/index.html
-   - Replace APPSTORE_NUMERIC_ID in BOTH places (meta tag + href on the App Store button).
-     App Store Connect → your app → App Information → Apple ID (numeric).
+   - Replace APPSTORE_NUMERIC_ID in the hidden App Store button href.
+     scripts/configure_web_template.py also inserts the Smart App Banner once a
+     real numeric id exists. Until then the public page does not advertise a
+     placeholder banner. App Store Connect → your app → App Information → Apple ID.
 
 ------------------------------------------------------------
 B) Create a Cloudflare Pages project

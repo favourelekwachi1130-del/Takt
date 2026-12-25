@@ -5,8 +5,6 @@
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Shared plan — Takt</title>
   <meta name="description" content="Open this schedule in the Takt app on iPhone." />
-  <!-- Replace APPSTORE_NUMERIC_ID with your numeric App Store id (App Store Connect → App Information). -->
-  <meta name="apple-itunes-app" content="app-id=APPSTORE_NUMERIC_ID" />
   <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
   <link rel="stylesheet" href="/styles.css" />
 </head>
@@ -25,7 +23,7 @@
     <main class="page">
       <p class="kicker">Shared plan</p>
       <h1>This link opens in Takt.</h1>
-      <p>If Takt is installed, iOS hands the schedule to the app. If it is not, keep the link and open it again after Takt is on the iPhone.</p>
+      <p>A paid-team Takt build can open this schedule from the link. Personal-team Debug builds cannot use Universal Links. If Takt is not installed, keep the link.</p>
 
       <article class="card" id="storeCard">
         <h3>Get Takt</h3>
@@ -35,7 +33,7 @@
 
       <article class="card">
         <h3>Already have Takt?</h3>
-        <p>Open the same link again. Universal Links for takt-it.com send it to the app when Associated Domains are live.</p>
+        <p>Open the same takt-it.com link again after a paid-team build with Associated Domains. Until then, keep this page and open Takt on the iPhone.</p>
         <p><a class="btn ghost" id="openLink" href="#">Open link again</a></p>
       </article>
 

@@ -8,7 +8,7 @@ The repository contains a runnable public site in `WebHostingTemplate/`: home, p
 
 `takt-it.com` is registered at GoDaddy. Nameservers are Cloudflare (`cory.ns.cloudflare.com`, `harlee.ns.cloudflare.com`). `https://takt-it.com` and `https://www.takt-it.com` serve the Takt site from Worker `shiny-dream-bdb6`. Always Use HTTPS is on for the zone, so `http://takt-it.com` and `http://www.takt-it.com` redirect to HTTPS. The leftover GoDaddy `_domainconnect` record is gone. `_dmarc` stays as a mail-security record (`v=DMARC1; p=quarantine; … rua=mailto:dmarc_rua@onsecureserver.net`). A later DMARC `rua` mailbox can be added when one exists. `WebHostingTemplate/_headers` is the source of CSP, HSTS, nosniff, frame denial, Referrer-Policy, and Permissions-Policy. Internal deploy notes live in `docs/` so they are not published with the site. AASA `appID` is `45X2FH2J64.com.presentationtimer.PresentationTimer`. Universal Links still need a paid-team iOS build with Associated Domains; the current Personal Team cannot provision that capability.
 
-This repository does not contain registrar or Cloudflare credentials. `APPSTORE_NUMERIC_ID` remains a placeholder until a real App Store id exists. Personal-team Debug builds omit Associated Domains, iCloud, and App Groups.
+This repository does not contain registrar or Cloudflare credentials. `APPSTORE_NUMERIC_ID` remains a placeholder until a real App Store id exists. The public import page does not emit a Smart App Banner while that placeholder remains. Personal-team Debug builds omit Associated Domains, iCloud, and App Groups. Device builds should come from `/Users/manny/Takt`; see [`MacCheckout.md`](MacCheckout.md).
 
 ## Checklist before links open the app
 

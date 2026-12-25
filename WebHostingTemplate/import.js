@@ -12,7 +12,7 @@
       : "none — use a shared Takt link";
   }
   var store = document.getElementById("storeLink");
-  if (store && store.href.indexOf("APPSTORE_NUMERIC_ID") === -1) {
+  if (store && /\/id[0-9]{6,12}$/.test(store.href)) {
     store.hidden = false;
     var copy = document.getElementById("storeCopy");
     if (copy) {

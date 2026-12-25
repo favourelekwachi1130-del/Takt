@@ -81,6 +81,24 @@ def substitute(path: Path, placeholder: str, value: str, *, required: bool = Tru
     path.write_text(text, encoding="utf-8")
 
 
+def install_smart_banner(path: Path, appstore_id: str) -> None:
+    text = path.read_text(encoding="utf-8")
+    banner = f'  <meta name="apple-itunes-app" content="app-id={appstore_id}" />\n'
+    if 'name="apple-itunes-app"' in text:
+        text = re.sub(
+            r'[ \t]*<meta name="apple-itunes-app" content="app-id=[^"]+" />\n?',
+            banner,
+            text,
+            count=1,
+        )
+    else:
+        needle = '  <link rel="icon" href="/favicon.svg" type="image/svg+xml" />\n'
+        if needle not in text:
+            sys.exit(f"error: could not place the Smart App Banner in {path}")
+        text = text.replace(needle, banner + needle, 1)
+    path.write_text(text, encoding="utf-8")
+
+
 def verify(output: Path, team_id: str) -> None:
     aasa_path = output / ".well-known" / "apple-app-site-association"
     aasa = json.loads(aasa_path.read_text(encoding="utf-8"))
@@ -128,6 +146,7 @@ def main() -> None:
         text = html.read_text(encoding="utf-8")
         if APPSTORE_ID_PLACEHOLDER in text:
             substitute(html, APPSTORE_ID_PLACEHOLDER, appstore_id)
+    install_smart_banner(output / "import" / "index.html", appstore_id)
     verify(output, team_id)
 
     print(f"Wrote configured site to {output}")

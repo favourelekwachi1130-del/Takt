@@ -65,6 +65,10 @@ stay on the iPhone and read back as Messages.
   those personal-team entitlements. The PresentationTimer scheme still Runs Debug
   and Archives Release. Release builds keep those capabilities and need a paid
   Apple Developer team. Simulator builds run unsigned.
+- Keep one Mac working copy at `/Users/manny/Takt`. A second copy at
+  `/Users/manny/Desktop/Takt` has gone stale and caused signing failures. Before a
+  device build, run `python3 scripts/check_mac_checkout.py`. See
+  [`docs/MacCheckout.md`](docs/MacCheckout.md).
 
 ## Architecture
 
@@ -129,9 +133,10 @@ python3 scripts/test_takt_web.py
 
 The public host is `takt-it.com`. The domain is registered at GoDaddy and DNS
 is on Cloudflare. `https://takt-it.com` and `https://www.takt-it.com` serve the
-Takt site. HTTP redirects to HTTPS. AASA uses Team ID `45X2FH2J64`. Universal
-Links still need a paid-team build with Associated Domains; a Personal Team
-cannot provision that capability. The numeric App Store id is still unknown.
+Takt site. HTTP redirects to HTTPS. AASA uses Team ID `45X2FH2J64` from the
+personal team. Universal Links still need a paid-team build with Associated
+Domains; a Personal Team cannot provision that capability. The numeric App
+Store id is still unknown, so the import page does not publish a Smart App Banner.
 
 ## Build & test
 
@@ -155,7 +160,7 @@ xcodebuild \
 | `TaktWidgetExtension/` | Widgets + Live Activity extension |
 | `WebHostingTemplate/` | Public site for `takt-it.com`: home, privacy, AASA file, `/import/` fallback, `_headers` / `_redirects` |
 | `scripts/` | Helper scripts (see below) |
-| `docs/` | `ARCHITECTURE.md`, `MagSafeListener.md`, `DomainHosting.md`, unpublished Cloudflare deploy notes, `preset.schema.json`, `OptionalCloud.md` |
+| `docs/` | `ARCHITECTURE.md`, `MagSafeListener.md`, `MacCheckout.md`, `DomainHosting.md`, unpublished Cloudflare deploy notes, `preset.schema.json`, `OptionalCloud.md` |
 
 ## Sharing & universal links (takt-it.com)
 
@@ -187,8 +192,10 @@ already configured in `PresentationTimer/PresentationTimer.entitlements`. See
 
 | Script | Purpose |
 | --- | --- |
+| `scripts/check_mac_checkout.py` | Check the open Mac checkout, Debug personal entitlements, Release entitlements, and AASA Team ID |
 | `scripts/serve_takt_web.py` | Serve `WebHostingTemplate/` locally on port 8080 |
 | `scripts/test_takt_web.py` | Check the public site pages, AASA content type, and import redirect |
+| `scripts/test_check_mac_checkout.py` | Check the Mac checkout doctor |
 | `scripts/configure_web_template.py` | Fill `TEAM_ID` / `APPSTORE_NUMERIC_ID` placeholders and package the web template for upload |
 | `scripts/build_alternate_app_icons.py` | Regenerate alternate app icon PNGs from the master `AppIcon.png` |
 | `scripts/generate_app_icon.py` | Thin wrapper that runs the alternate-icon builder |
