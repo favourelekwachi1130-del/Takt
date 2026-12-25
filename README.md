@@ -120,18 +120,19 @@ the iPhone.
 
 ## Public site
 
-The public face of Takt lives in `WebHostingTemplate/`: home, MagSafe, privacy,
+The public face of Takt lives in `WebHostingTemplate/`: home, TaktDock, privacy,
 shared-plan fallback, and the Apple App Site Association file. The home page
-shows the Talks, timer, and Meetings screens in light and dark. MagSafe is its
-own coming-soon page, and the hardware is not in hand yet. Run it locally:
+shows the Talks, timer, and Meetings screens in light and dark. TaktDock is its
+own coming-soon page at `/magsafe/`. We're still waiting to hold the hardware. Run it locally:
 
 ```bash
 python3 scripts/serve_takt_web.py
 ```
 
-Then open [http://127.0.0.1:8080/](http://127.0.0.1:8080/). Every visit asks
-for a visible Cloudflare Turnstile check. The server withholds the pages and
-the site APIs until that check passes, then issues a short HttpOnly grant.
+Then open [http://127.0.0.1:8080/](http://127.0.0.1:8080/). Home, privacy,
+shared plans, and the site APIs ask for a visible Cloudflare Turnstile check.
+TaktDock stays open. The server withholds the main pages and the site APIs
+until that check passes, then issues a short HttpOnly grant.
 There is no IP, region, or client exemption. A successful check lasts five
 minutes; idle time, an expired token, rapid retries, or repeated failed
 starts ask again. If verification cannot complete, the visit stays locked.
