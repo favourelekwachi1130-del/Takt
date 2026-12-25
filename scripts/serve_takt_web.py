@@ -37,7 +37,13 @@ from turnstile_gate import (
 REPO_ROOT = Path(__file__).resolve().parent.parent
 SITE_ROOT = REPO_ROOT / "WebHostingTemplate"
 AASA_PATH = "/.well-known/apple-app-site-association"
-SLASH_REDIRECTS = {"/import": "/import/", "/privacy": "/privacy/", "/magsafe": "/magsafe/"}
+SLASH_REDIRECTS = {
+    "/import": "/import/",
+    "/privacy": "/privacy/",
+    "/taktdock": "/taktdock/",
+    "/magsafe": "/taktdock/",
+    "/magsafe/": "/taktdock/",
+}
 INTERNAL_NAMES = {"_headers", "_redirects"}
 API_CONFIG_PATH = "/api/turnstile/config"
 API_SESSION_PATH = "/api/turnstile/session"
@@ -50,7 +56,7 @@ OPEN_PATHS = {
     "/favicon.svg",
     "/mark/takt-mark-light.png",
     "/mark/takt-mark-dark.png",
-    "/magsafe/",
+    "/taktdock/",
 }
 
 

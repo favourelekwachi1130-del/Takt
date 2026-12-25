@@ -1,4 +1,6 @@
 # Cloudflare Pages: same landing page with or without trailing slash
 /import /import/ 308
 /privacy /privacy/ 308
-/magsafe /magsafe/ 308
+/taktdock /taktdock/ 308
+/magsafe /taktdock/ 308
+/magsafe/ /taktdock/ 308
