@@ -343,7 +343,7 @@ class TaktWebTests(unittest.TestCase):
         self.assertIn("microphone=()", headers.get("permissions-policy", ""))
         self.assertIn("img-src 'self'", csp)
         self.assertIn("no-store", headers.get("cache-control", ""))
-        self.assertIn("max-age=86400", css_headers.get("cache-control", ""))
+        self.assertIn("max-age=60", css_headers.get("cache-control", ""))
         self.assertIn("max-age=60", js_headers.get("cache-control", ""))
         self.assertIn("no-store", shot_headers.get("cache-control", ""))
         self.assertIn("max-age=604800", mark_headers.get("cache-control", ""))
