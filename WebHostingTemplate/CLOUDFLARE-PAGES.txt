@@ -2,9 +2,10 @@ Deploy takt-it.com on Cloudflare (Pages) — step by step
 =========================================================
 
 The public host is takt-it.com. The domain is registered at GoDaddy and DNS
-is already on Cloudflare. The origin is still the GoDaddy parking lander.
-Deploy this site to Pages and attach takt-it.com. This repository does not
-change DNS.
+is already on Cloudflare. https://takt-it.com and https://www.takt-it.com
+already serve the Takt site. Always Use HTTPS is on for the zone. Later
+deploys should keep those hosts attached. This file remains the Pages
+click-path for packaging and upload.
 
 You are only publishing static files (no server to buy).
 
@@ -54,7 +55,7 @@ Option 2 — Git (good for updates)
 C) Attach your real domain (takt-it.com)
 ------------------------------------------------------------
 
-1. The takt-it.com zone is already on Cloudflare. Deploy Pages and attach the custom domain.
+1. The takt-it.com zone is already on Cloudflare, and the custom domains are already attached.
 2. In the Pages project → Custom domains → Set up a domain.
 3. Enter: takt-it.com
 4. Cloudflare will add the DNS records for you if the zone is already on Cloudflare.

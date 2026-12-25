@@ -5,9 +5,9 @@ This folder is the public face of Takt: home, privacy, shared-plan fallback,
 and the Apple App Site Association file.
 
 The public host is takt-it.com. The domain is registered at GoDaddy and DNS
-is on Cloudflare. The origin is still the GoDaddy parking page. Deploy this
-folder to Cloudflare Pages and attach the domain before share links and
-Universal Links can work. This repository does not change DNS.
+is on Cloudflare. https://takt-it.com and https://www.takt-it.com already
+serve this site. HTTP redirects to HTTPS. Universal Links still need a real
+Apple Team ID in the AASA file. This repository does not invent that id.
 
 Run it locally from the repo root:
   python3 scripts/serve_takt_web.py
@@ -39,7 +39,7 @@ Cloudflare: see CLOUDFLARE-PAGES.txt for a full click-path (Pages + custom domai
      show a download button.
 
 3) DNS
-   - Attach takt-it.com (and optionally www.takt-it.com) to the Cloudflare Pages project so the origin is the Takt site, not the parking lander.
+   - takt-it.com and www.takt-it.com already serve the Takt site. Keep those hosts attached on later deploys.
 
 4) Xcode
    - Associated Domains are already enabled in PresentationTimer.entitlements for applinks:takt-it.com and www.
