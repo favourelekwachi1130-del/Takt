@@ -80,7 +80,7 @@
       waveTimer = window.setTimeout(function () {
         stage.classList.add("is-live");
         waveTimer = null;
-      }, 420);
+      }, 920);
     }
 
     function play() {
