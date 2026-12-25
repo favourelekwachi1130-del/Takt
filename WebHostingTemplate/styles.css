@@ -199,6 +199,39 @@ h1 {
   box-shadow: inset 0 0 0 1px var(--line);
 }
 
+.phone {
+  width: min(280px, 78vw);
+  margin: 0;
+  padding: 10px 10px 12px;
+  border-radius: 42px;
+  background: #1c1c1e;
+  box-shadow: var(--shadow);
+}
+.phone img {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: 32px;
+}
+.phone figcaption {
+  margin: 10px 6px 2px;
+  color: #d2d2d7;
+  font-size: 0.82rem;
+  text-align: center;
+}
+.phone img.shot-dark { display: none; }
+html[data-appearance="dark"] .phone img.shot-light { display: none; }
+html[data-appearance="dark"] .phone img.shot-dark { display: block; }
+.hero .phone { justify-self: center; }
+.phone-follow { margin-top: 1.6rem; }
+.showcase {
+  display: grid;
+  grid-template-columns: minmax(220px, 280px) minmax(0, 1fr);
+  gap: 1.6rem;
+  align-items: center;
+  margin-top: 1.8rem;
+}
+
 .instrument {
   background: var(--bg-elev);
   border-radius: var(--radius-lg);
@@ -374,6 +407,8 @@ footer.site .wrap {
 @media (max-width: 860px) {
   .hero { grid-template-columns: 1fr; padding-top: 2.2rem; gap: 2rem; }
   .nav { align-items: flex-start; }
+  .showcase { grid-template-columns: 1fr; }
+  .phone { margin-inline: auto; }
 }
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }

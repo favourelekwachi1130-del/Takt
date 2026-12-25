@@ -42,24 +42,11 @@
           </div>
         </div>
 
-        <aside class="instrument" aria-label="One-minute talk demo">
-          <header>
-            <span id="demoStatus">Ready</span>
-            <span>One minute</span>
-          </header>
-          <div class="ring-wrap">
-            <svg class="ring" viewBox="0 0 120 120" aria-hidden="true">
-              <circle class="track" cx="60" cy="60" r="52"></circle>
-              <circle class="value" id="demoRing" cx="60" cy="60" r="52" stroke-dasharray="326.73" stroke-dashoffset="326.73"></circle>
-            </svg>
-            <div class="clock" id="demoClock">0:20</div>
-          </div>
-          <p class="segment-name" id="demoSegment">Opening</p>
-          <p class="segment-note" id="demoNote">Name the room. Say why you are here.</p>
-          <div class="actions">
-            <button class="btn primary" id="demoStart" type="button">Start the minute</button>
-          </div>
-        </aside>
+        <figure class="phone">
+          <img class="shot-light" src="/screens/talks-light.png" width="393" height="852" alt="Takt Talks screen with the one-minute plan and Start." />
+          <img class="shot-dark" src="/screens/talks-dark.png" width="393" height="852" alt="Takt Talks screen in dark appearance, with the one-minute plan and Start." />
+          <figcaption>Talks, as the app opens.</figcaption>
+        </figure>
       </section>
 
       <section class="band" id="talks">
@@ -79,6 +66,31 @@
             <span>Finish the talk, save planned versus actual time, and the Island clears. Nothing about the run is uploaded.</span>
           </li>
         </ul>
+        <div class="showcase">
+          <figure class="phone">
+            <img class="shot-light" src="/screens/timer-light.png" width="393" height="852" alt="Takt timer running the Opening segment of the one-minute talk." />
+            <img class="shot-dark" src="/screens/timer-dark.png" width="393" height="852" alt="Takt timer in dark appearance, running the Opening segment." />
+            <figcaption>The live talk clock.</figcaption>
+          </figure>
+          <aside class="instrument" aria-label="One-minute talk demo">
+            <header>
+              <span id="demoStatus">Ready</span>
+              <span>One minute</span>
+            </header>
+            <div class="ring-wrap">
+              <svg class="ring" viewBox="0 0 120 120" aria-hidden="true">
+                <circle class="track" cx="60" cy="60" r="52"></circle>
+                <circle class="value" id="demoRing" cx="60" cy="60" r="52" stroke-dasharray="326.73" stroke-dashoffset="326.73"></circle>
+              </svg>
+              <div class="clock" id="demoClock">0:20</div>
+            </div>
+            <p class="segment-name" id="demoSegment">Opening</p>
+            <p class="segment-note" id="demoNote">Name the room. Say why you are here.</p>
+            <div class="actions">
+              <button class="btn primary" id="demoStart" type="button">Start the minute</button>
+            </div>
+          </aside>
+        </div>
         <div class="island" aria-hidden="true">
           <div class="island-pill">
             <span class="mark"><span></span><span></span><span></span></span>
@@ -91,20 +103,11 @@
       <section class="band" id="meetings">
         <h2>Listen after the room knows.</h2>
         <p>Takt records a consented meeting on the iPhone. The transcript keeps the words and the language that were spoken. Speakers stay Speaker 1 and Speaker 2 until you type a name. Stop and Interpret opens a recap.</p>
-        <div class="thread" aria-label="Example meeting transcript">
-          <div class="bubble">
-            <span class="who">Speaker 1</span>
-            We should ship the listener path only when the accessory is actually the microphone.
-          </div>
-          <div class="bubble alt">
-            <span class="who">Speaker 2</span>
-            Agreed. If it disconnects, stop. Do not fall back to the phone mic.
-          </div>
-          <div class="bubble">
-            <span class="who">Speaker 1</span>
-            Decision: MagSafe listening fails closed.
-          </div>
-        </div>
+        <figure class="phone phone-follow">
+          <img class="shot-light" src="/screens/meetings-light.png" width="393" height="852" alt="Takt Meetings screen listening, with the transcript kept as Messages." />
+          <img class="shot-dark" src="/screens/meetings-dark.png" width="393" height="852" alt="Takt Meetings screen in dark appearance, with the live transcript." />
+          <figcaption>Listening, with the words kept as Messages.</figcaption>
+        </figure>
         <ul class="group">
           <li>
             <strong>Verbatim thread</strong>

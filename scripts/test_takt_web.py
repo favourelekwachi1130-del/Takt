@@ -69,6 +69,9 @@ class TaktWebTests(unittest.TestCase):
         self.assertIn('data-appearance="light"', text)
         self.assertIn('class="appearance"', text)
         self.assertIn("Start the minute", text)
+        self.assertIn('src="/screens/talks-light.png"', text)
+        self.assertIn('src="/screens/timer-light.png"', text)
+        self.assertIn('src="/screens/meetings-light.png"', text)
         self.assertIn('src="/site.js"', text)
         self.assertNotIn("<script>", text)
         self.assertNotIn('class="kicker"', text)
@@ -146,6 +149,12 @@ class TaktWebTests(unittest.TestCase):
             "404.html",
             "favicon.svg",
             "import.js",
+            "screens/talks-light.png",
+            "screens/talks-dark.png",
+            "screens/timer-light.png",
+            "screens/timer-dark.png",
+            "screens/meetings-light.png",
+            "screens/meetings-dark.png",
             "_headers",
             "_redirects",
         ]
@@ -193,6 +202,10 @@ class TaktWebTests(unittest.TestCase):
         self.assertEqual(js_status, 200)
         self.assertIn("text/css", css_headers.get("content-type", ""))
         self.assertIn("javascript", js_headers.get("content-type", ""))
+        shot_status, shot_headers, shot = self.fetch("/screens/talks-light.png")
+        self.assertEqual(shot_status, 200)
+        self.assertIn("image/png", shot_headers.get("content-type", ""))
+        self.assertGreater(len(shot), 1000)
         self.assertEqual(headers.get("x-content-type-options"), "nosniff")
         self.assertEqual(headers.get("x-frame-options"), "DENY")
         self.assertEqual(headers.get("referrer-policy"), "no-referrer")
