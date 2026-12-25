@@ -80,7 +80,7 @@
       waveTimer = window.setTimeout(function () {
         stage.classList.add("is-live");
         waveTimer = null;
-      }, 420);
+      }, 920);
     }
 
     function play() {
@@ -473,7 +473,12 @@
   });
   window.setInterval(watchIdle, 15000);
 
-  lockVisit();
+  if (visitChallengePage()) {
+    lockVisit();
+  } else if (visitGate) {
+    visitGate.hidden = true;
+    document.body.classList.remove("visit-locked");
+  }
   checkSession().then(function (verified) {
     if (!verified) prepareTurnstile();
   });
