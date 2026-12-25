@@ -16,6 +16,7 @@ const OPEN_PATHS = new Set([
   "/mark/takt-mark-light.png",
   "/mark/takt-mark-dark.png",
   "/challenge.html",
+  "/magsafe/",
 ]);
 const FALLBACK_CHALLENGE = `<!DOCTYPE html>
 <html lang="en" data-appearance="light">
@@ -420,6 +421,9 @@ async function serveSite(request, env) {
   const url = new URL(request.url);
   if (url.pathname === AASA_PATH) {
     return env.ASSETS.fetch(request);
+  }
+  if (url.pathname === "/magsafe") {
+    return Response.redirect(new URL("/magsafe/", request.url), 308);
   }
   if (OPEN_PATHS.has(url.pathname) && url.pathname !== "/challenge.html") {
     return env.ASSETS.fetch(request);

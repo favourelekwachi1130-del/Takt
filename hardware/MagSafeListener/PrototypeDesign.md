@@ -25,16 +25,38 @@ MagSafe is the snap and alignment. MagSafe does not carry microphone audio.
 
 ## 2. Industrial design
 
-The object is a quiet graphite cylinder with one accent: the recording ring.
+The object is one quiet cylinder with one accent: the recording ring. The
+mechanical design stays the same. Colour is a matte finish on that same puck.
+
+The latest finish names follow the current iPhone 18 Pro, iPhone 18 Pro Max, and
+iPhone Duo colours published by Apple. They are Takt finish names. They are not
+an Apple or ZAGG partnership, and they are not Apple colour standards.
+
+| Model | Matte body | Source colour |
+| --- | --- | --- |
+| Black | Matte | iPhone 18 Pro and iPhone 18 Pro Max, Black |
+| Silver | Matte | iPhone 18 Pro and iPhone 18 Pro Max, Silver |
+| Glacier | Matte | iPhone 18 Pro and iPhone 18 Pro Max, Glacier |
+| Burgundy | Matte | iPhone 18 Pro and iPhone 18 Pro Max, Burgundy |
+| Night Sky | Matte | iPhone Duo, Night Sky |
+| Star White | Matte | iPhone Duo, Star White |
+
+Every model uses a matte body, a matching matte pad, and a matching matte base.
+The recording ring stays tangerine. Preview pigments in the renders are
+approximate only.
 
 | Surface | Finish |
 | --- | --- |
-| Body | PC/ABS, satin, graphite `#3A3A3C` |
-| MagSafe pad | Fine silicone, graphite `#2C2C2E`, centred |
+| Body | PC/ABS, matte, one of the six finishes above |
+| MagSafe pad | Fine silicone, same matte colour family as the body, centred |
 | Recording ring | Diffused tangerine `#FA8514`, 1.2 mm wide, around the pad |
-| Base | Silicone ring, graphite, full contact with the table |
+| Base | Silicone ring, same matte colour family as the body, full contact with the table |
 | Mark | Takt three-bar mark, debossed, centred on the pad, low contrast |
 | Legend | `Takt` on the underside only |
+
+EVT-0 remains five working units. The factory may finish those units in any of
+the six matte colours. Graphite `#3A3A3C` remains an acceptable EVT-0 stand-in
+if a colour match is not ready.
 
 No speaker grille cloth, no RGB, no extra logos, no speech-SDK names.
 
@@ -47,6 +69,11 @@ recording ring at the same time.
 | --- | --- | --- |
 | Outer diameter | 92.0 | ±0.20 |
 | Height, including pad and base | 24.0 | ±0.20 |
+
+The locked height is 24.0 mm, including the pad and base. That is about the
+24.26 mm diameter of a United States quarter, from the U.S. Mint coin
+specifications. The comparison is approximate: the puck is 0.26 mm shorter than
+the coin is wide.
 | MagSafe pad diameter | 56.0 | ±0.15 |
 | Pad proud of body | 0.40 | ±0.05 |
 | Recording ring width | 1.20 | ±0.10 |
@@ -56,7 +83,8 @@ recording ring at the same time.
 
 Drawings: [`drawings/01-general-arrangement.svg`](drawings/01-general-arrangement.svg),
 [`drawings/02-top.svg`](drawings/02-top.svg),
-[`drawings/03-side.svg`](drawings/03-side.svg).
+[`drawings/03-side.svg`](drawings/03-side.svg),
+[`drawings/05-matte-finishes.svg`](drawings/05-matte-finishes.svg).
 
 3D enclosure: [`cad/Takt-MagSafe-Listener-EVT-0.step`](cad/Takt-MagSafe-Listener-EVT-0.step).
 How to open and rebuild it: [`cad/Model.md`](cad/Model.md).

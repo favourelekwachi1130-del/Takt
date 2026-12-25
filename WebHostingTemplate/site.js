@@ -53,11 +53,19 @@
     var phone = stage.querySelector(".magsafe-phone");
     var reduce = window.matchMedia("(prefers-reduced-motion: reduce)");
     var waveTimer = null;
+    var snapTimer = null;
 
     function clearWaveTimer() {
       if (waveTimer) {
         window.clearTimeout(waveTimer);
         waveTimer = null;
+      }
+    }
+
+    function clearSnapTimer() {
+      if (snapTimer) {
+        window.clearTimeout(snapTimer);
+        snapTimer = null;
       }
     }
 
@@ -72,15 +80,20 @@
       waveTimer = window.setTimeout(function () {
         stage.classList.add("is-live");
         waveTimer = null;
-      }, 420);
+      }, 920);
     }
 
     function play() {
+      if (visitLocked()) {
+        hold();
+        return;
+      }
       if (reduce.matches) {
         rest();
         return;
       }
       clearWaveTimer();
+      clearSnapTimer();
       stage.classList.remove("is-seated", "is-snapping", "is-linked", "is-live");
       stage.classList.add("is-away");
       void stage.offsetWidth;
@@ -88,15 +101,31 @@
       stage.classList.add("is-snapping");
     }
 
+    function visitLocked() {
+      return document.body.classList.contains("visit-locked");
+    }
+
+    function hold() {
+      clearWaveTimer();
+      clearSnapTimer();
+      stage.classList.remove("is-seated", "is-snapping", "is-linked", "is-live");
+      stage.classList.add("is-away");
+    }
+
     function playOnLoad() {
+      if (visitLocked()) {
+        hold();
+        return;
+      }
       if (reduce.matches) {
         rest();
         return;
       }
-      clearWaveTimer();
-      stage.classList.remove("is-seated", "is-snapping", "is-linked", "is-live");
-      stage.classList.add("is-away");
-      window.setTimeout(play, 420);
+      hold();
+      snapTimer = window.setTimeout(function () {
+        snapTimer = null;
+        play();
+      }, 420);
     }
 
     if (phone) {
@@ -107,6 +136,7 @@
     }
 
     stage.addEventListener("click", function () {
+      if (visitLocked()) return;
       play();
     });
 
@@ -115,6 +145,11 @@
         if (reduce.matches) rest();
       });
     }
+
+    window.taktMagSafe = {
+      playWhenVisible: playOnLoad,
+      hold: hold
+    };
 
     if (document.readyState === "complete") {
       playOnLoad();
@@ -169,7 +204,8 @@
     return gate;
   }
 
-  var visitGate = ensureVisitGate();
+  var magSafePublic = !!document.getElementById("magsafeStage");
+  var visitGate = magSafePublic ? null : ensureVisitGate();
   var turnstileSlot = document.getElementById("turnstileWidget");
   var turnstileStatus = document.getElementById("turnstileStatus");
 
@@ -189,6 +225,9 @@
     grantExpiresAt = 0;
     if (visitGate) visitGate.hidden = false;
     document.body.classList.add("visit-locked");
+    if (window.taktMagSafe && typeof window.taktMagSafe.hold === "function") {
+      window.taktMagSafe.hold();
+    }
   }
 
   function unlockVisit() {
@@ -196,6 +235,9 @@
     if (visitGate) visitGate.hidden = true;
     document.body.classList.remove("visit-locked");
     setTurnstileMessage("");
+    if (window.taktMagSafe && typeof window.taktMagSafe.playWhenVisible === "function") {
+      window.taktMagSafe.playWhenVisible();
+    }
   }
 
   function noteActivity() {
@@ -432,10 +474,17 @@
   });
   window.setInterval(watchIdle, 15000);
 
-  lockVisit();
-  checkSession().then(function (verified) {
-    if (!verified) prepareTurnstile();
-  });
+  if (!magSafePublic) {
+    if (visitChallengePage()) {
+      lockVisit();
+    } else if (visitGate) {
+      visitGate.hidden = true;
+      document.body.classList.remove("visit-locked");
+    }
+    checkSession().then(function (verified) {
+      if (!verified) prepareTurnstile();
+    });
+  }
 
   var clock = document.getElementById("demoClock");
   var name = document.getElementById("demoSegment");

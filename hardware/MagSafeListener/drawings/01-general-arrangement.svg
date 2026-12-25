@@ -63,5 +63,5 @@
   <text x="56" y="646" font-family="Inter, Helvetica, Arial, sans-serif" font-size="13" fill="#1d1d1f">Notes</text>
   <text x="56" y="668" font-family="Inter, Helvetica, Arial, sans-serif" font-size="12" fill="#1d1d1f">1. USB product string: Takt MagSafe Listener. Manufacturer: Takt. USB Audio Class 2.0, 48 kHz mono.</text>
   <text x="56" y="688" font-family="Inter, Helvetica, Arial, sans-serif" font-size="12" fill="#1d1d1f">2. Magnet ring OD 54.10 / ID 46.00, centred on the pad within ±0.30. Surface flux ≤ 0.215 T.</text>
-  <text x="56" y="708" font-family="Inter, Helvetica, Arial, sans-serif" font-size="12" fill="#1d1d1f">3. Recording ring is tangerine #FA8514 and lit only while USB audio is streaming. Body graphite #3A3A3C.</text>
+  <text x="56" y="708" font-family="Inter, Helvetica, Arial, sans-serif" font-size="12" fill="#1d1d1f">3. Recording ring is tangerine #FA8514 and lit only while USB audio is streaming. Body is a matte finish. See 05-matte-finishes.</text>
 </svg>

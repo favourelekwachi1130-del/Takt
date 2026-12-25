@@ -50,6 +50,7 @@ OPEN_PATHS = {
     "/favicon.svg",
     "/mark/takt-mark-light.png",
     "/mark/takt-mark-dark.png",
+    "/magsafe/",
 }
 
 

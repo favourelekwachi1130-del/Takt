@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="1120" height="640" viewBox="0 0 1120 640" role="img" aria-labelledby="title desc">
+  <title id="title">Takt MagSafe Listener EVT-0 matte finishes</title>
+  <desc id="desc">Six matte colour finishes of the same 92 mm by 24 mm puck. Preview colours only.</desc>
+  <rect width="1120" height="640" fill="#f7f7f5"/>
+  <text x="40" y="42" font-family="Inter, Helvetica, Arial, sans-serif" font-size="22" fill="#1d1d1f">Takt MagSafe Listener — EVT-0 matte finishes</text>
+  <text x="40" y="66" font-family="Inter, Helvetica, Arial, sans-serif" font-size="13" fill="#6e6e73">Same Ø 92.0 mm × 24.0 mm enclosure · matte, not glossy · preview colour only</text>
+
+  <g font-family="Inter, Helvetica, Arial, sans-serif">
+    <circle cx="160" cy="220" r="78" fill="#1c1c1e" stroke="#1d1d1f" stroke-width="1.5"/>
+    <circle cx="160" cy="220" r="50" fill="none" stroke="#fa8514" stroke-width="4"/>
+    <circle cx="160" cy="220" r="46" fill="#161618"/>
+    <text x="160" y="326" text-anchor="middle" font-size="16" fill="#1d1d1f">Black</text>
+    <text x="160" y="348" text-anchor="middle" font-size="12" fill="#6e6e73">Matte</text>
+
+    <circle cx="400" cy="220" r="78" fill="#c7c7cc" stroke="#1d1d1f" stroke-width="1.5"/>
+    <circle cx="400" cy="220" r="50" fill="none" stroke="#fa8514" stroke-width="4"/>
+    <circle cx="400" cy="220" r="46" fill="#aeaeb2"/>
+    <text x="400" y="326" text-anchor="middle" font-size="16" fill="#1d1d1f">Silver</text>
+    <text x="400" y="348" text-anchor="middle" font-size="12" fill="#6e6e73">Matte</text>
+
+    <circle cx="640" cy="220" r="78" fill="#bed1d8" stroke="#1d1d1f" stroke-width="1.5"/>
+    <circle cx="640" cy="220" r="50" fill="none" stroke="#fa8514" stroke-width="4"/>
+    <circle cx="640" cy="220" r="46" fill="#94abb5"/>
+    <text x="640" y="326" text-anchor="middle" font-size="16" fill="#1d1d1f">Glacier</text>
+    <text x="640" y="348" text-anchor="middle" font-size="12" fill="#6e6e73">Matte</text>
+
+    <circle cx="880" cy="220" r="78" fill="#6b3040" stroke="#1d1d1f" stroke-width="1.5"/>
+    <circle cx="880" cy="220" r="50" fill="none" stroke="#fa8514" stroke-width="4"/>
+    <circle cx="880" cy="220" r="46" fill="#4f202d"/>
+    <text x="880" y="326" text-anchor="middle" font-size="16" fill="#1d1d1f">Burgundy</text>
+    <text x="880" y="348" text-anchor="middle" font-size="12" fill="#6e6e73">Matte</text>
+
+    <circle cx="280" cy="470" r="78" fill="#1b2430" stroke="#1d1d1f" stroke-width="1.5"/>
+    <circle cx="280" cy="470" r="50" fill="none" stroke="#fa8514" stroke-width="4"/>
+    <circle cx="280" cy="470" r="46" fill="#141b25"/>
+    <text x="280" y="576" text-anchor="middle" font-size="16" fill="#1d1d1f">Night Sky</text>
+    <text x="280" y="598" text-anchor="middle" font-size="12" fill="#6e6e73">Matte</text>
+
+    <circle cx="560" cy="470" r="78" fill="#e8e4dc" stroke="#1d1d1f" stroke-width="1.5"/>
+    <circle cx="560" cy="470" r="50" fill="none" stroke="#fa8514" stroke-width="4"/>
+    <circle cx="560" cy="470" r="46" fill="#c2beb5"/>
+    <text x="560" y="576" text-anchor="middle" font-size="16" fill="#1d1d1f">Star White</text>
+    <text x="560" y="598" text-anchor="middle" font-size="12" fill="#6e6e73">Matte</text>
+  </g>
+
+  <text x="760" y="470" font-family="Inter, Helvetica, Arial, sans-serif" font-size="13" fill="#1d1d1f">One mechanical design.</text>
+  <text x="760" y="492" font-family="Inter, Helvetica, Arial, sans-serif" font-size="13" fill="#1d1d1f">Colour is a matte finish.</text>
+  <text x="760" y="514" font-family="Inter, Helvetica, Arial, sans-serif" font-size="13" fill="#6e6e73">Not an Apple colour standard.</text>
+</svg>

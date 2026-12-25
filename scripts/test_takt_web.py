@@ -136,11 +136,12 @@ class TaktWebTests(unittest.TestCase):
             self.assertNotIn(needle, lowered)
 
     def test_magsafe_is_its_own_page(self) -> None:
-        status, headers, body = self.fetch_granted("/magsafe/")
+        status, headers, body = self.fetch("/magsafe/")
         text = body.decode("utf-8")
         self.assertEqual(status, 200)
         self.assertIn("text/html", headers.get("content-type", ""))
         self.assertIn("no-store", headers.get("cache-control", ""))
+        self.assertNotIn("private", headers.get("cache-control", ""))
         self.assertIn("<title>MagSafe — Takt</title>", text)
         self.assertIn('class="magsafe-page"', text)
         self.assertIn('id="magsafe-heading">MagSafe</h1>', text)
@@ -148,16 +149,22 @@ class TaktWebTests(unittest.TestCase):
         self.assertIn('id="magsafeStage"', text)
         self.assertIn('class="magsafe-stage is-away"', text)
         self.assertIn('class="magsafe-phone"', text)
+        self.assertIn('class="magsafe-screen"', text)
+        self.assertIn('class="magsafe-island"', text)
         self.assertIn('class="magsafe-logo"', text)
+        self.assertIn('class="magsafe-logo-wrap"', text)
+        self.assertIn('class="magsafe-shine"', text)
         self.assertIn('src="/mark/takt-mark-dark.png"', text)
         self.assertIn('class="magsafe-wave"', text)
+        self.assertIn('class="magsafe-wave magsafe-wave-later"', text)
         self.assertIn("Replay the MagSafe alignment", text)
         self.assertIn('href="/"', text)
         self.assertIn('src="/mark/takt-mark-light.png"', text)
         self.assertIn('src="/site.js"', text)
         self.assertIn('data-appearance="light"', text)
-        self.assertIn('id="visitGate"', text)
-        self.assertIn('id="turnstileWidget"', text)
+        self.assertNotIn('id="visitGate"', text)
+        self.assertNotIn('id="turnstileWidget"', text)
+        self.assertNotIn("Confirm this visit", text)
         self.assertNotIn("A microphone for the table.", text)
         self.assertNotIn("hear a meeting from the table", text)
         self.assertNotIn("<script>", text)
@@ -180,7 +187,7 @@ class TaktWebTests(unittest.TestCase):
         self.assertIn("The meeting stays on the iPhone.", privacy_text)
         self.assertIn("does not upload meeting audio", privacy_text)
         self.assertIn("Cloudflare Turnstile", privacy_text)
-        self.assertIn("Every visit to this site uses Cloudflare Turnstile", privacy_text)
+        self.assertIn("The main Takt pages use Cloudflare Turnstile. MagSafe does not.", privacy_text)
         self.assertIn('id="visitGate"', privacy_text)
         self.assertIn("does not claim that model is installed", privacy_text)
         self.assertIn('class="group"', privacy_text)
@@ -274,11 +281,14 @@ class TaktWebTests(unittest.TestCase):
         self.assertIn("@keyframes magsafe-snap", css)
         self.assertIn("@keyframes magsafe-find", css)
         self.assertIn("@keyframes magsafe-logo", css)
+        self.assertIn("@keyframes magsafe-shine", css)
         self.assertIn("@keyframes magsafe-ripple", css)
         self.assertIn("prefers-reduced-motion: reduce", css)
         self.assertIn(".magsafe-stage.is-snapping .magsafe-phone", css)
-        self.assertIn(".magsafe-stage.is-linked .magsafe-logo", css)
+        self.assertIn(".magsafe-stage.is-linked .magsafe-logo-wrap", css)
+        self.assertIn(".magsafe-stage.is-linked .magsafe-shine", css)
         self.assertIn(".magsafe-stage.is-live .magsafe-ring", css)
+        self.assertIn(".magsafe-stage.is-live .magsafe-wave-later", css)
         self.assertIn("--wave: #fa8514;", css)
         self.assertNotIn("prefers-color-scheme", css)
         self.assertIn('stored === "dark" ? "dark" : "light"', script)
@@ -288,6 +298,14 @@ class TaktWebTests(unittest.TestCase):
         self.assertIn('window.addEventListener("load", playOnLoad)', script)
         self.assertIn('stage.classList.add("is-seated", "is-linked")', script)
         self.assertIn('stage.classList.add("is-live")', script)
+        self.assertIn("}, 920);", script)
+        self.assertIn("visit-locked", script)
+        self.assertIn("playWhenVisible", script)
+        self.assertIn("window.taktMagSafe", script)
+        unlock = script[script.index("function unlockVisit()") : script.index("function checkSession()")]
+        self.assertIn("playWhenVisible", unlock)
+        lock = script[script.index("function lockVisit()") : script.index("function unlockVisit()")]
+        self.assertIn("taktMagSafe.hold", lock)
         self.assertNotIn("IntersectionObserver", script)
         self.assertNotIn("prefers-color-scheme", script)
         self.assertLess(script.index("alignMagSafe"), script.index('if (!clock || !start) return;'))
@@ -336,7 +354,7 @@ class TaktWebTests(unittest.TestCase):
         self.assertIn("microphone=()", headers.get("permissions-policy", ""))
         self.assertIn("img-src 'self'", csp)
         self.assertIn("no-store", headers.get("cache-control", ""))
-        self.assertIn("max-age=86400", css_headers.get("cache-control", ""))
+        self.assertIn("max-age=60", css_headers.get("cache-control", ""))
         self.assertIn("max-age=60", js_headers.get("cache-control", ""))
         self.assertIn("no-store", shot_headers.get("cache-control", ""))
         self.assertIn("max-age=604800", mark_headers.get("cache-control", ""))
@@ -474,11 +492,11 @@ class TaktWebTests(unittest.TestCase):
         self.assertIn("lockVisit();", script)
         self.assertIn("checkSession()", script)
         self.assertIn("if (!verified) prepareTurnstile();", script)
-        self.assertLess(script.index("alignMagSafe"), script.index("lockVisit();"))
+        self.assertIn("if (visitChallengePage())", script)
+        self.assertLess(script.index("alignMagSafe"), script.index("if (visitChallengePage())"))
         self.assertLess(script.index("if (!verified) prepareTurnstile();"), script.index('if (!clock || !start) return;'))
         for relative in (
             "index.html",
-            "magsafe/index.html",
             "privacy/index.html",
             "import/index.html",
             "404.html",
@@ -500,6 +518,10 @@ class TaktWebTests(unittest.TestCase):
         self.assertIn("challengeResponse", worker)
         self.assertIn("serveSite", worker)
         self.assertIn("lockedAssetResponse", worker)
+        self.assertIn('"/magsafe/"', worker)
+        magsafe_page = (SITE_ROOT / "magsafe" / "index.html").read_text(encoding="utf-8")
+        self.assertNotIn('id="visitGate"', magsafe_page)
+        self.assertNotIn('id="turnstileWidget"', magsafe_page)
         self.assertNotIn("1x00000000000000000000AA", worker)
 
     def test_fresh_visit_is_unverified_until_turnstile_passes(self) -> None:
@@ -548,7 +570,15 @@ class TaktWebTests(unittest.TestCase):
         start_conn.close()
 
     def test_unverified_visit_cannot_read_the_site(self) -> None:
-        for path in ("/", "/magsafe/", "/privacy/", "/import/", "/missing-page"):
+        magsafe_status, magsafe_headers, magsafe_body = self.fetch("/magsafe/")
+        magsafe_text = magsafe_body.decode("utf-8")
+        self.assertEqual(magsafe_status, 200)
+        self.assertIn("Coming soon for iPhone. The hardware is not in hand yet.", magsafe_text)
+        self.assertNotIn("Confirm this visit", magsafe_text)
+        self.assertNotIn('id="turnstileWidget"', magsafe_text)
+        self.assertIn("no-store", magsafe_headers.get("cache-control", ""))
+
+        for path in ("/", "/privacy/", "/import/", "/missing-page"):
             status, headers, body = self.fetch(path)
             text = body.decode("utf-8")
             self.assertEqual(status, 200, path)
@@ -558,7 +588,6 @@ class TaktWebTests(unittest.TestCase):
             self.assertIn("Confirm this visit", text)
             self.assertIn('id="turnstileWidget"', text)
             self.assertNotIn("Keep the time. Hear the room.", text)
-            self.assertNotIn("Coming soon for iPhone. The hardware is not in hand yet.", text)
             self.assertNotIn("The meeting stays on the iPhone.", text)
             self.assertNotIn("This link opens in Takt.", text)
 

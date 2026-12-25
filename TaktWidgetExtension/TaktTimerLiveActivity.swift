@@ -17,7 +17,7 @@ struct TaktTimerLiveActivityWidget: Widget {
             .widgetURL(TaktLiveSessionURL.talk)
         } dynamicIsland: { context in
             let accent = taktIslandAccent(context.state.accentPaletteRaw)
-            DynamicIsland {
+            return DynamicIsland {
                 DynamicIslandExpandedRegion(.leading) {
                     HStack(alignment: .center, spacing: 8) {
                         TaktIslandExpandedMark(paletteRaw: context.state.accentPaletteRaw, size: TaktIslandCraft.expandedMarkSize)
@@ -94,7 +94,7 @@ struct TaktMeetingLiveActivityWidget: Widget {
         } dynamicIsland: { context in
             let accent = taktIslandAccent(context.state.accentPaletteRaw)
             let title = context.state.title.isEmpty ? context.attributes.meetingTitle : context.state.title
-            DynamicIsland {
+            return DynamicIsland {
                 DynamicIslandExpandedRegion(.leading) {
                     HStack(alignment: .center, spacing: 8) {
                         TaktIslandExpandedMark(paletteRaw: context.state.accentPaletteRaw, size: TaktIslandCraft.expandedMarkSize)
