@@ -123,7 +123,8 @@ the iPhone.
 The public face of Takt lives in `WebHostingTemplate/`: home, TaktDock, privacy,
 shared-plan fallback, and the Apple App Site Association file. The home page
 shows the Talks, timer, and Meetings screens in light and dark. TaktDock is its
-own coming-soon page at `/magsafe/`. We're still waiting to hold the hardware. Run it locally:
+own coming-soon page at `/magsafe/`. TaktDock is a MagSafe desk listener for
+iPhone. The hardware is not in hand yet. Run it locally:
 
 ```bash
 python3 scripts/serve_takt_web.py
