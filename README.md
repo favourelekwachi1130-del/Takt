@@ -120,9 +120,9 @@ the iPhone.
 
 ## Public site
 
-The public face of Takt lives in `WebHostingTemplate/`: home, Takt Dock, privacy,
+The public face of Takt lives in `WebHostingTemplate/`: home, TaktDock, privacy,
 shared-plan fallback, and the Apple App Site Association file. The home page
-shows the Talks, timer, and Meetings screens in light and dark. Takt Dock is its
+shows the Talks, timer, and Meetings screens in light and dark. TaktDock is its
 own coming-soon page at `/magsafe/`, and the hardware is not in hand yet. Run it locally:
 
 ```bash
