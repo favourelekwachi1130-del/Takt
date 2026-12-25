@@ -374,6 +374,7 @@ class TaktWebTests(unittest.TestCase):
         self.assertIn("START_RATE_LIMIT", worker)
         self.assertIn("idleTtlSeconds", worker)
         self.assertIn("rate-limited", worker)
+        self.assertIn('url.pathname === "/_headers"', worker)
 
 
 if __name__ == "__main__":

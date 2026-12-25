@@ -212,6 +212,16 @@ async function handleApi(request, env) {
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
+    if (url.pathname === "/_headers" || url.pathname === "/_redirects") {
+      return new Response("Not found", {
+        status: 404,
+        headers: {
+          "Content-Type": "text/plain; charset=utf-8",
+          "Cache-Control": "no-store",
+          ...SECURITY_HEADERS,
+        },
+      });
+    }
     if (url.pathname.startsWith("/api/")) {
       return handleApi(request, env);
     }
