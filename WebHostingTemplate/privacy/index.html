@@ -40,7 +40,7 @@
         </li>
         <li>
           <strong>What may use the network</strong>
-          <span>First use of on-device speech may download model weights. Optional plan sync uses the person’s private iCloud database when iCloud is available. Share links are ordinary URLs; the plan payload is in the link itself. Starting the one-minute demo on this site uses Cloudflare Turnstile. The check is verified on the server, lasts five minutes, and is asked again after idle time. Meeting audio still stays on the iPhone.</span>
+          <span>First use of on-device speech may download model weights. Optional plan sync uses the person’s private iCloud database when iCloud is available. Share links are ordinary URLs; the plan payload is in the link itself. Every visit to this site uses Cloudflare Turnstile. The check is verified on the server, lasts five minutes, and is asked again after idle time. Meeting audio still stays on the iPhone.</span>
         </li>
         <li>
           <strong>Interpretation</strong>
@@ -49,6 +49,13 @@
       </ul>
       <p><a href="/">Back to Takt</a></p>
     </main>
+  </div>
+  <div class="visit-gate" id="visitGate" role="dialog" aria-modal="true" aria-labelledby="visitGateTitle">
+    <div class="visit-gate-card">
+      <p id="visitGateTitle">Confirm this visit</p>
+      <div id="turnstileWidget" class="turnstile-slot"></div>
+      <p class="turnstile-status" id="turnstileStatus">Checking this visit.</p>
+    </div>
   </div>
   <script src="/site.js"></script>
 </body>

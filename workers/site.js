@@ -4,6 +4,8 @@ const IDLE_TTL_SECONDS = 300;
 const RATE_WINDOW_SECONDS = 60;
 const START_RATE_LIMIT = 12;
 const CONFIG_RATE_LIMIT = 40;
+const VERIFY_RATE_LIMIT = 12;
+const GRANT_COOKIE = "takt_visit";
 const ALLOWED_HOSTNAMES = new Set(["takt-it.com", "www.takt-it.com"]);
 const SITEVERIFY_URL = "https://challenges.cloudflare.com/turnstile/v0/siteverify";
 
@@ -43,6 +45,61 @@ async function sha256Hex(value) {
   return [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, "0")).join("");
 }
 
+async function hmacHex(secret, value) {
+  const key = await crypto.subtle.importKey(
+    "raw",
+    new TextEncoder().encode(secret),
+    { name: "HMAC", hash: "SHA-256" },
+    false,
+    ["sign"],
+  );
+  const signature = await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(value));
+  return [...new Uint8Array(signature)].map((byte) => byte.toString(16).padStart(2, "0")).join("");
+}
+
+function readCookie(request, name) {
+  const header = request.headers.get("Cookie") || "";
+  for (const part of header.split(";")) {
+    const trimmed = part.trim();
+    if (trimmed.startsWith(name + "=")) return trimmed.slice(name.length + 1);
+  }
+  return "";
+}
+
+async function grantCookieValid(request, env) {
+  const secret = env.TURNSTILE_SECRET;
+  if (!secret) return false;
+  const raw = readCookie(request, GRANT_COOKIE);
+  const split = raw.indexOf(".");
+  if (split < 1) return false;
+  const expiresAt = Number(raw.slice(0, split));
+  const signature = raw.slice(split + 1);
+  if (!Number.isFinite(expiresAt) || expiresAt <= Date.now() || !signature) return false;
+  const expected = await hmacHex(secret, String(expiresAt));
+  if (expected.length !== signature.length) return false;
+  let mismatch = 0;
+  for (let i = 0; i < expected.length; i += 1) {
+    mismatch |= expected.charCodeAt(i) ^ signature.charCodeAt(i);
+  }
+  return mismatch === 0;
+}
+
+async function issueGrantCookie(env) {
+  const expiresAt = Date.now() + GRANT_TTL_SECONDS * 1000;
+  const signature = await hmacHex(env.TURNSTILE_SECRET, String(expiresAt));
+  return {
+    expiresAt,
+    cookie:
+      GRANT_COOKIE +
+      "=" +
+      expiresAt +
+      "." +
+      signature +
+      "; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=" +
+      GRANT_TTL_SECONDS,
+  };
+}
+
 async function tokenAlreadyUsed(token) {
   const cache = caches.default;
   const key = new Request("https://takt-it.com/_internal/turnstile-used/" + (await sha256Hex(token)));
@@ -58,7 +115,8 @@ async function tokenAlreadyUsed(token) {
 }
 
 async function rateLimited(kind, ip, limit, env) {
-  const binding = kind === "start" ? env.START_LIMITER : env.CONFIG_LIMITER;
+  const binding =
+    kind === "start" ? env.START_LIMITER : kind === "verify" ? env.START_LIMITER : env.CONFIG_LIMITER;
   if (binding && typeof binding.limit === "function") {
     const outcome = await binding.limit({ key: kind + ":" + ip });
     return !outcome.success;
@@ -156,6 +214,17 @@ async function verifyTurnstile(token, request, env) {
   return { ok: true };
 }
 
+async function grantFromToken(request, env) {
+  const token = await readToken(request);
+  const result = await verifyTurnstile(token, request, env);
+  if (!result.ok) return result;
+  if (!env.TURNSTILE_SECRET) {
+    return { ok: false, error: "verification-unavailable", status: 503 };
+  }
+  const grant = await issueGrantCookie(env);
+  return { ok: true, grant };
+}
+
 async function handleApi(request, env) {
   const url = new URL(request.url);
   const ip = clientIp(request);
@@ -173,6 +242,7 @@ async function handleApi(request, env) {
         ok: true,
         sitekey,
         mode: "managed",
+        appearance: "always",
         tokenTtlSeconds: 300,
         grantTtlSeconds: GRANT_TTL_SECONDS,
         idleTtlSeconds: IDLE_TTL_SECONDS,
@@ -181,24 +251,73 @@ async function handleApi(request, env) {
     );
   }
 
+  if (url.pathname === "/api/turnstile/session" && (request.method === "GET" || request.method === "HEAD")) {
+    if (await rateLimited("config", ip, CONFIG_RATE_LIMIT, env)) {
+      return json({ ok: false, error: "rate-limited" }, 429, { "Retry-After": String(RATE_WINDOW_SECONDS) });
+    }
+    const verified = await grantCookieValid(request, env);
+    return json(
+      {
+        ok: true,
+        verified,
+        grantTtlSeconds: GRANT_TTL_SECONDS,
+        idleTtlSeconds: IDLE_TTL_SECONDS,
+      },
+      200,
+    );
+  }
+
+  if (url.pathname === "/api/turnstile/verify" && request.method === "POST") {
+    if (await rateLimited("verify", ip, VERIFY_RATE_LIMIT, env)) {
+      return json({ ok: false, error: "rate-limited" }, 429, { "Retry-After": String(RATE_WINDOW_SECONDS) });
+    }
+    const result = await grantFromToken(request, env);
+    if (!result.ok) {
+      return json({ ok: false, error: result.error }, result.status);
+    }
+    return json(
+      {
+        ok: true,
+        verified: true,
+        grantTtlSeconds: GRANT_TTL_SECONDS,
+        idleTtlSeconds: IDLE_TTL_SECONDS,
+        expiresAt: result.grant.expiresAt,
+      },
+      200,
+      { "Set-Cookie": result.grant.cookie },
+    );
+  }
+
   if (url.pathname === "/api/demo/start" && request.method === "POST") {
     if (await rateLimited("start", ip, START_RATE_LIMIT, env)) {
       return json({ ok: false, error: "rate-limited" }, 429, { "Retry-After": String(RATE_WINDOW_SECONDS) });
     }
-    const token = await readToken(request);
-    const result = await verifyTurnstile(token, request, env);
+    if (await grantCookieValid(request, env)) {
+      return json(
+        {
+          ok: true,
+          verified: true,
+          grantTtlSeconds: GRANT_TTL_SECONDS,
+          idleTtlSeconds: IDLE_TTL_SECONDS,
+          expiresAt: Date.now() + GRANT_TTL_SECONDS * 1000,
+        },
+        200,
+      );
+    }
+    const result = await grantFromToken(request, env);
     if (!result.ok) {
       return json({ ok: false, error: result.error }, result.status);
     }
-    const expiresAt = Date.now() + GRANT_TTL_SECONDS * 1000;
     return json(
       {
         ok: true,
+        verified: true,
         grantTtlSeconds: GRANT_TTL_SECONDS,
         idleTtlSeconds: IDLE_TTL_SECONDS,
-        expiresAt,
+        expiresAt: result.grant.expiresAt,
       },
       200,
+      { "Set-Cookie": result.grant.cookie },
     );
   }
 
