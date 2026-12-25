@@ -386,6 +386,8 @@ html[data-appearance="dark"] .phone img.shot-dark { display: block; }
   --ring: rgba(29, 29, 31, 0.18);
   --ring-strong: rgba(29, 29, 31, 0.46);
   --field: rgba(29, 29, 31, 0.035);
+  --wave: #fa8514;
+  --wave-soft: rgba(250, 133, 20, 0.22);
   --phone: #1c1c1e;
   --island: #000000;
   position: relative;
@@ -404,11 +406,14 @@ html[data-appearance="dark"] .magsafe-stage {
   --ring: rgba(245, 245, 247, 0.22);
   --ring-strong: rgba(245, 245, 247, 0.62);
   --field: rgba(245, 245, 247, 0.055);
+  --wave: #ff9f0a;
+  --wave-soft: rgba(255, 159, 10, 0.28);
   --phone: #3a3a3c;
   --island: #000000;
 }
 .magsafe-field,
 .magsafe-ring,
+.magsafe-wave,
 .magsafe-phone {
   position: absolute;
   pointer-events: none;
@@ -446,6 +451,20 @@ html[data-appearance="dark"] .magsafe-stage {
   border-radius: 980px;
   background: var(--island);
 }
+.magsafe-logo {
+  display: block;
+  width: 32px;
+  height: 32px;
+  margin: 36px auto 0;
+  opacity: 0;
+  transform: scale(0.92);
+}
+.magsafe-wave {
+  inset: 16%;
+  border-radius: 50%;
+  border: 1.5px solid var(--wave);
+  opacity: 0;
+}
 .magsafe-stage.is-away .magsafe-phone {
   transform: translate(78px, -54px) rotate(-24deg);
 }
@@ -464,6 +483,23 @@ html[data-appearance="dark"] .magsafe-stage {
 }
 .magsafe-stage.is-snapping .magsafe-field {
   animation: magsafe-field 1.45s ease both;
+}
+.magsafe-stage.is-linked .magsafe-logo {
+  animation: magsafe-logo 0.28s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+.magsafe-stage.is-live .magsafe-ring,
+.magsafe-stage.is-live .magsafe-ring-inner {
+  border-color: var(--wave);
+  animation: magsafe-wave-settle 0.48s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+.magsafe-stage.is-live .magsafe-field {
+  background: var(--wave-soft);
+}
+.magsafe-stage.is-live .magsafe-wave {
+  animation: magsafe-ripple 1.05s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+.magsafe-stage.is-live .magsafe-wave-late {
+  animation-delay: 0.16s;
 }
 @keyframes magsafe-snap {
   0% { transform: translate(78px, -54px) rotate(-24deg); }
@@ -487,6 +523,19 @@ html[data-appearance="dark"] .magsafe-stage {
   0% { transform: scale(0.96); opacity: 0.55; }
   64% { transform: scale(1.03); opacity: 1; }
   100% { transform: none; opacity: 1; }
+}
+@keyframes magsafe-logo {
+  0% { opacity: 0; transform: scale(0.92); }
+  100% { opacity: 1; transform: none; }
+}
+@keyframes magsafe-wave-settle {
+  0% { transform: scale(1); }
+  42% { transform: scale(1.035); }
+  100% { transform: none; }
+}
+@keyframes magsafe-ripple {
+  0% { transform: scale(0.94); opacity: 0.72; }
+  100% { transform: scale(1.28); opacity: 0; }
 }
 
 .group {
@@ -609,6 +658,11 @@ footer.site .wrap {
     margin: -67px 0 0 -33px;
     border-radius: 16px;
   }
+  .magsafe-logo {
+    width: 28px;
+    height: 28px;
+    margin-top: 32px;
+  }
 }
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
@@ -619,10 +673,24 @@ footer.site .wrap {
   .magsafe-stage.is-snapping .magsafe-phone,
   .magsafe-stage.is-snapping .magsafe-ring,
   .magsafe-stage.is-snapping .magsafe-ring-inner,
-  .magsafe-stage.is-snapping .magsafe-field {
+  .magsafe-stage.is-snapping .magsafe-field,
+  .magsafe-stage.is-linked .magsafe-logo,
+  .magsafe-stage.is-live .magsafe-ring,
+  .magsafe-stage.is-live .magsafe-ring-inner,
+  .magsafe-stage.is-live .magsafe-wave {
     animation: none;
     transform: none;
+  }
+  .magsafe-stage.is-linked .magsafe-logo {
     opacity: 1;
+  }
+  .magsafe-stage.is-live .magsafe-ring,
+  .magsafe-stage.is-live .magsafe-ring-inner {
+    border-color: var(--wave);
+    opacity: 1;
+  }
+  .magsafe-stage.is-live .magsafe-wave {
+    opacity: 0;
   }
 }
 @media (prefers-reduced-transparency: reduce) {
