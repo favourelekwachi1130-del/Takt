@@ -130,15 +130,10 @@ html[data-appearance="dark"] .mark .mark-dark { display: block; }
   text-decoration: none;
   font-size: 0.95rem;
 }
-.nav nav a[href="/magsafe/"],
-.nav nav a[href="/import/"] {
+.nav nav a[href="/magsafe/"] {
   white-space: nowrap;
 }
 .nav nav a:hover { color: var(--ink); }
-.nav nav a[aria-current="page"] {
-  color: var(--ink);
-  font-weight: 650;
-}
 
 .appearance {
   display: inline-flex;
@@ -362,9 +357,15 @@ html[data-appearance="dark"] .phone img.shot-dark { display: block; }
   max-width: 40rem;
   margin: 0;
 }
+.soon {
+  margin: 0 0 0.55rem;
+  color: var(--muted);
+  font-size: 0.92rem;
+  letter-spacing: 0.01em;
+}
 .magsafe-page {
-  min-height: calc(100vh - 9.5rem);
-  padding: 3.2rem 0 3.4rem;
+  min-height: calc(100vh - 11rem);
+  padding: 4.8rem 0 5.2rem;
   background: var(--bg-elev);
   text-align: center;
 }
@@ -375,21 +376,15 @@ html[data-appearance="dark"] .phone img.shot-dark { display: block; }
   letter-spacing: -0.045em;
   white-space: nowrap;
 }
-.magsafe-page .dock-lead {
+.magsafe-page > .wrap > p:not(.soon) {
   margin: 0 auto;
   max-width: 28rem;
   color: var(--muted);
   font-size: 1.15rem;
 }
 .magsafe-page .magsafe-stage {
-  margin-top: 2.2rem;
+  margin-top: 2.8rem;
   width: min(360px, 82vw);
-}
-.magsafe-page .replay-hint {
-  margin: 1.05rem auto 0;
-  max-width: 22rem;
-  color: var(--muted);
-  font-size: 0.92rem;
 }
 .magsafe-stage {
   --ring: rgba(29, 29, 31, 0.18);
@@ -714,32 +709,10 @@ footer.site a[href="/magsafe/"] {
 
 @media (max-width: 860px) {
   .hero { grid-template-columns: 1fr; padding-top: 2.2rem; gap: 2rem; }
-  .nav {
-    display: grid;
-    grid-template-columns: 1fr auto;
-    align-items: center;
-    column-gap: 0.75rem;
-    row-gap: 0.65rem;
-  }
-  .nav-end {
-    display: contents;
-  }
-  .appearance {
-    grid-column: 2;
-    grid-row: 1;
-  }
-  .nav nav {
-    grid-column: 1 / -1;
-    grid-row: 2;
-    justify-content: flex-start;
-    gap: 0.85rem 1rem;
-  }
-  .nav nav a.nav-section {
-    display: none;
-  }
+  .nav { align-items: flex-start; }
   .showcase { grid-template-columns: 1fr; }
   .phone { margin-inline: auto; }
-  .magsafe-page { padding: 2.4rem 0 3rem; min-height: calc(100vh - 11rem); }
+  .magsafe-page { padding: 3.4rem 0 4rem; min-height: calc(100vh - 12rem); }
   .magsafe-page .magsafe-stage,
   .magsafe-stage { width: min(260px, 82vw); }
   .magsafe-phone {

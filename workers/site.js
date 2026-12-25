@@ -40,11 +40,8 @@ const FALLBACK_CHALLENGE = `<!DOCTYPE html>
 </body>
 </html>`;
 
-const CONTENT_SECURITY_POLICY =
-  "default-src 'none'; script-src 'self' https://challenges.cloudflare.com; style-src 'self' https://challenges.cloudflare.com; img-src 'self' https://challenges.cloudflare.com; font-src 'self'; connect-src 'self' https://challenges.cloudflare.com; frame-src https://challenges.cloudflare.com; base-uri 'none'; form-action 'none'; frame-ancestors 'none'; object-src 'none'; upgrade-insecure-requests";
 const SECURITY_HEADERS = {
   "Strict-Transport-Security": "max-age=31536000; includeSubDomains",
-  "Content-Security-Policy": CONTENT_SECURITY_POLICY,
   "X-Content-Type-Options": "nosniff",
   "X-Frame-Options": "DENY",
   "Referrer-Policy": "no-referrer",
@@ -370,43 +367,15 @@ function isDocumentPath(pathname, request) {
   return accept.includes("text/html");
 }
 
-function withSiteHeaders(response, extraHeaders) {
+function privateResponse(response) {
   const headers = new Headers(response.headers);
-  for (const [name, value] of Object.entries(SECURITY_HEADERS)) {
-    headers.set(name, value);
-  }
-  if (extraHeaders) {
-    for (const [name, value] of Object.entries(extraHeaders)) {
-      headers.set(name, value);
-    }
-  }
+  headers.set("Cache-Control", "private, no-store");
+  headers.set("Vary", "Cookie");
   return new Response(response.body, {
     status: response.status,
     statusText: response.statusText,
     headers,
   });
-}
-
-function privateResponse(response) {
-  return withSiteHeaders(response, {
-    "Cache-Control": "private, no-store",
-    Vary: "Cookie",
-  });
-}
-
-function openAssetResponse(request, response) {
-  const url = new URL(request.url);
-  const extra = {};
-  if (url.pathname === "/magsafe/" || url.pathname === AASA_PATH) {
-    extra["Cache-Control"] = url.pathname === "/magsafe/" ? "no-store" : "public, max-age=3600";
-  }
-  if (url.pathname === "/magsafe/" || url.pathname.endsWith(".html") || url.pathname.endsWith("/")) {
-    extra["Content-Type"] = "text/html; charset=utf-8";
-  }
-  if (url.pathname === AASA_PATH) {
-    extra["Content-Type"] = "application/json";
-  }
-  return withSiteHeaders(response, extra);
 }
 
 async function challengeResponse(request, env) {
@@ -423,17 +392,17 @@ async function challengeResponse(request, env) {
       headers: { "Content-Type": "text/html; charset=utf-8" },
     });
   }
-  return withSiteHeaders(
-    new Response(request.method === "HEAD" ? null : asset.body, {
-      status: 200,
-      headers: asset.headers,
-    }),
-    {
-      "Content-Type": "text/html; charset=utf-8",
-      "Cache-Control": "no-store",
-      Vary: "Cookie",
-    },
-  );
+  const headers = new Headers(asset.headers);
+  for (const [name, value] of Object.entries(SECURITY_HEADERS)) {
+    headers.set(name, value);
+  }
+  headers.set("Content-Type", "text/html; charset=utf-8");
+  headers.set("Cache-Control", "no-store");
+  headers.set("Vary", "Cookie");
+  return new Response(request.method === "HEAD" ? null : asset.body, {
+    status: 200,
+    headers,
+  });
 }
 
 function lockedAssetResponse() {
@@ -451,13 +420,13 @@ function lockedAssetResponse() {
 async function serveSite(request, env) {
   const url = new URL(request.url);
   if (url.pathname === AASA_PATH) {
-    return openAssetResponse(request, await env.ASSETS.fetch(request));
+    return env.ASSETS.fetch(request);
   }
   if (url.pathname === "/magsafe") {
-    return withSiteHeaders(Response.redirect(new URL("/magsafe/", request.url), 308));
+    return Response.redirect(new URL("/magsafe/", request.url), 308);
   }
   if (OPEN_PATHS.has(url.pathname) && url.pathname !== "/challenge.html") {
-    return openAssetResponse(request, await env.ASSETS.fetch(request));
+    return env.ASSETS.fetch(request);
   }
   const verified = await grantCookieValid(request, env);
   if (!verified) {
