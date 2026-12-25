@@ -16,8 +16,6 @@
   var ring = document.getElementById("demoRing");
   var start = document.getElementById("demoStart");
   var islandTime = document.getElementById("islandTime");
-  var islandName = document.getElementById("islandName");
-  var plan = document.getElementById("demoPlan");
   if (!clock || !start) return;
 
   var circumference = 2 * Math.PI * 52;
@@ -47,24 +45,16 @@
 
   function render() {
     var current = currentSegment();
-    var label = remaining <= 0 ? "Talk complete" : current.segment.title;
     clock.textContent = format(current.left);
     if (islandTime) islandTime.textContent = format(current.left);
-    if (islandName) islandName.textContent = remaining <= 0 ? "Done" : current.segment.title;
-    name.textContent = label;
+    name.textContent = remaining <= 0 ? "Talk complete" : current.segment.title;
     note.textContent = remaining <= 0 ? "Save the recap. The Island clears." : current.segment.note;
     status.textContent = remaining <= 0 ? "Finished" : running ? "Live" : remaining === total ? "Ready" : "Paused";
-    start.textContent = remaining <= 0 ? "Run it again" : running ? "Pause" : remaining === total ? "Start" : "Resume";
-    if (plan) {
-      var rows = plan.querySelectorAll("li");
-      for (var i = 0; i < rows.length; i += 1) {
-        rows[i].classList.toggle("current", remaining > 0 && i === current.index);
-      }
-    }
+    start.textContent = remaining <= 0 ? "Run it again" : running ? "Pause" : remaining === total ? "Start the minute" : "Resume";
     if (ring) {
-      var left = remaining <= 0 ? 0 : current.left;
-      var duration = current.segment.seconds || 1;
-      ring.style.strokeDashoffset = String(circumference * (1 - left / duration));
+      var progress = 1 - current.left / current.segment.seconds;
+      if (remaining <= 0) progress = 1;
+      ring.style.strokeDashoffset = String(circumference * (1 - progress));
     }
   }
 

@@ -5,13 +5,10 @@
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Shared plan — Takt</title>
   <meta name="description" content="Open this schedule in the Takt app on iPhone." />
-  <meta name="theme-color" content="#f2f2f7" media="(prefers-color-scheme: light)" />
-  <meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)" />
   <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
   <link rel="stylesheet" href="/styles.css" />
 </head>
 <body>
-  <a class="skip" href="#content">Skip to content</a>
   <div class="wrap">
     <header class="nav">
       <a class="brand" href="/">
@@ -23,29 +20,26 @@
         <a href="/privacy/">Privacy</a>
       </nav>
     </header>
-    <main class="page" id="content">
+    <main class="page">
+      <p class="kicker">Shared plan</p>
       <h1>This link opens in Takt.</h1>
       <p>A paid-team Takt build can open this schedule from the link. Personal-team Debug builds cannot use Universal Links. If Takt is not installed, keep the link.</p>
 
-      <section class="stack" id="storeCard">
-        <h2>Get Takt</h2>
+      <article class="card" id="storeCard">
+        <h3>Get Takt</h3>
         <p id="storeCopy">The App Store listing is not published yet. This page does not invent a download.</p>
         <p><a class="btn primary" id="storeLink" hidden href="https://apps.apple.com/app/idAPPSTORE_NUMERIC_ID">Download on the App Store</a></p>
-      </section>
+      </article>
 
-      <section class="stack">
-        <h2>Already have Takt?</h2>
+      <article class="card">
+        <h3>Already have Takt?</h3>
         <p>Open the same takt-it.com link again after a paid-team build with Associated Domains. Until then, keep this page and open Takt on the iPhone.</p>
         <p><a class="btn ghost" id="openLink" href="#">Open link again</a></p>
-      </section>
+      </article>
 
       <p>Schedule in this link: <span id="payloadHint">—</span></p>
       <p><a href="/">What Takt is</a></p>
     </main>
-    <footer class="site">
-      <span>Takt for iPhone</span>
-      <span><a href="/">Home</a> · <a href="/privacy/">Privacy</a></span>
-    </footer>
   </div>
   <script src="/import.js"></script>
 </body>

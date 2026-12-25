@@ -5,13 +5,10 @@
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Privacy — Takt</title>
   <meta name="description" content="Takt keeps talks and meetings on the iPhone. There is no Takt account and no cloud transcription." />
-  <meta name="theme-color" content="#f2f2f7" media="(prefers-color-scheme: light)" />
-  <meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)" />
   <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
   <link rel="stylesheet" href="/styles.css" />
 </head>
 <body>
-  <a class="skip" href="#content">Skip to content</a>
   <div class="wrap">
     <header class="nav">
       <a class="brand" href="/">
@@ -23,31 +20,24 @@
         <a href="/import/">Shared plans</a>
       </nav>
     </header>
-    <main class="page" id="content">
+    <main class="page">
+      <p class="kicker">Privacy</p>
       <h1>The meeting stays on the iPhone.</h1>
       <p>Takt is local-first. A talk timer does not need a network. A meeting recording starts only after you confirm the room knows it is being recorded.</p>
-
-      <section class="stack">
-        <h2>What stays on the iPhone</h2>
+      <article class="card">
+        <h3>What stays on device</h3>
         <p>Meeting audio, the verbatim transcript, interpretation, knowledge cards, and talk recaps remain on the iPhone until you delete them. Takt does not create an account and does not upload meeting audio for transcription.</p>
-      </section>
-
-      <section class="stack">
-        <h2>What may use the network</h2>
+      </article>
+      <article class="card">
+        <h3>What may use the network</h3>
         <p>First use of on-device speech may download model weights. Optional plan sync uses the person’s private iCloud database when iCloud is available. Share links are ordinary URLs; the plan payload is in the link itself.</p>
-      </section>
-
-      <section class="stack">
-        <h2>Interpretation</h2>
+      </article>
+      <article class="card">
+        <h3>Interpretation</h3>
         <p>Interpretation today is rooted on-device and quotes captured lines. A later local Grok child model may use the same tools. This site does not claim that model is installed.</p>
-      </section>
-
+      </article>
       <p><a href="/">Back to Takt</a></p>
     </main>
-    <footer class="site">
-      <span>Takt for iPhone</span>
-      <span><a href="/">Home</a> · <a href="/import/">Shared plans</a></span>
-    </footer>
   </div>
 </body>
 </html>

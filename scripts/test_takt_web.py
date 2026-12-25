@@ -66,17 +66,15 @@ class TaktWebTests(unittest.TestCase):
         self.assertIn("does not claim that model is installed", text)
         self.assertIn("takt-it.com", text)
         self.assertIn("paid Apple Developer team", text)
-        self.assertIn("not listed on the App Store yet", text)
-        self.assertIn("The meeting stays on the iPhone.", text)
-        self.assertIn('src="/images/talk-phone-timer.jpg"', text)
-        self.assertIn('src="/images/island-glance.jpg"', text)
-        self.assertIn('src="/images/meeting-table.jpg"', text)
-        self.assertIn("Until the MagSafe listener is in hand, the meeting uses the iPhone on the table.", text)
+        self.assertIn("Local-first iPhone instrument", text)
+        self.assertIn('class="card"', text)
+        self.assertIn("Start the minute", text)
         self.assertIn('src="/site.js"', text)
         self.assertNotIn("<script>", text)
-        self.assertNotIn("intelligence bet", text.lower())
-        self.assertNotIn("Local-first iPhone instrument", text)
-        self.assertNotIn('class="card"', text)
+        self.assertNotIn("/images/", text)
+        self.assertNotIn("talk-phone-timer.jpg", text)
+        self.assertNotIn("island-glance.jpg", text)
+        self.assertNotIn("meeting-table.jpg", text)
         self.assertNotIn("Universal Links need the domain live", text)
         self.assertNotIn("takt-app.org", text)
         lowered = text.lower()
@@ -92,13 +90,14 @@ class TaktWebTests(unittest.TestCase):
         self.assertIn("The meeting stays on the iPhone.", privacy_text)
         self.assertIn("does not upload meeting audio", privacy_text)
         self.assertIn("does not claim that model is installed", privacy_text)
-        self.assertNotIn('class="card"', privacy_text)
+        self.assertIn('class="card"', privacy_text)
         self.assertNotIn("<script>", privacy_text)
         imported_text = imported.decode("utf-8")
         self.assertIn("This link opens in Takt.", imported_text)
         self.assertIn("takt-it.com", imported_text)
         self.assertIn("Personal-team Debug builds cannot use Universal Links.", imported_text)
         self.assertIn("The App Store listing is not published yet.", imported_text)
+        self.assertIn('class="card"', imported_text)
         self.assertNotIn("takt-app.org", imported_text)
         self.assertNotIn("apple-itunes-app", imported_text)
         self.assertNotIn('content="app-id=APPSTORE_NUMERIC_ID"', imported_text)
@@ -141,21 +140,18 @@ class TaktWebTests(unittest.TestCase):
             "404.html",
             "favicon.svg",
             "import.js",
-            "images/talk-phone-timer.jpg",
-            "images/island-glance.jpg",
-            "images/meeting-table.jpg",
             "_headers",
             "_redirects",
         ]
         for relative in required:
             self.assertTrue((SITE_ROOT / relative).is_file(), relative)
+        self.assertFalse((SITE_ROOT / "images").exists())
 
     def test_hero_does_not_claim_an_installed_child_model(self) -> None:
         text = (SITE_ROOT / "index.html").read_text(encoding="utf-8").lower()
         self.assertNotIn("grok is installed", text)
         self.assertNotIn("child model is running", text)
-        self.assertIn("quotes captured lines", text)
-        self.assertNotIn("intelligence bet", text)
+        self.assertIn("rooted", text)
 
     def test_canonical_host_is_takt_it_com(self) -> None:
         sitemap = (SITE_ROOT / "sitemap.xml").read_text(encoding="utf-8")
@@ -187,29 +183,19 @@ class TaktWebTests(unittest.TestCase):
         self.assertIn("microphone=()", headers.get("permissions-policy", ""))
         self.assertIn("img-src 'self'", csp)
 
-    def test_human_use_images_are_same_origin_jpegs(self) -> None:
+    def test_generated_human_photos_are_not_public(self) -> None:
         home_status, _, home = self.fetch("/")
         self.assertEqual(home_status, 200)
         text = home.decode("utf-8")
-        self.assertNotIn("https://", text.split("<body>", 1)[-1])
-        images = [
+        self.assertNotIn("/images/", text)
+        for path in (
             "/images/talk-phone-timer.jpg",
             "/images/island-glance.jpg",
             "/images/meeting-table.jpg",
-        ]
-        total = 0
-        for path in images:
-            status, headers, body = self.fetch(path)
-            self.assertEqual(status, 200, path)
-            self.assertIn("image/jpeg", headers.get("content-type", ""), path)
-            self.assertGreater(len(body), 1000, path)
-            self.assertLess(len(body), 250_000, path)
-            self.assertTrue(body.startswith(b"\xff\xd8"), path)
-            total += len(body)
-            self.assertIn(f'src="{path}"', text)
-        self.assertLess(total, 700_000)
-        self.assertIn("Until the hardware is in hand, meetings use the iPhone microphone.", text)
-        self.assertNotIn("MagSafe listener in hand", text.lower())
+        ):
+            status, _, _ = self.fetch(path)
+            self.assertEqual(status, 404, path)
+        self.assertFalse((SITE_ROOT / "images").exists())
 
     def test_internal_deploy_notes_are_not_public(self) -> None:
         for path in ("/README.txt", "/CLOUDFLARE-PAGES.txt", "/_headers", "/_redirects"):
