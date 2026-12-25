@@ -151,9 +151,9 @@ xcodebuild \
 | `PresentationTimer/` | App source: `Engine/` timer core, `Views/`, `Services/`, `Models/`, `Theme/`, `AppIntents/` |
 | `PresentationTimerTests/` | XCTest unit tests (timer engine, preset share URLs) |
 | `TaktWidgetExtension/` | Widgets + Live Activity extension |
-| `WebHostingTemplate/` | Public site for `takt-it.com`: home, privacy, AASA file, `/import/` fallback, Cloudflare Pages config |
+| `WebHostingTemplate/` | Public site for `takt-it.com`: home, privacy, AASA file, `/import/` fallback, `_headers` / `_redirects` |
 | `scripts/` | Helper scripts (see below) |
-| `docs/` | `ARCHITECTURE.md`, `MagSafeListener.md`, `DomainHosting.md`, `preset.schema.json`, `OptionalCloud.md` |
+| `docs/` | `ARCHITECTURE.md`, `MagSafeListener.md`, `DomainHosting.md`, unpublished Cloudflare deploy notes, `preset.schema.json`, `OptionalCloud.md` |
 
 ## Sharing & universal links (takt-it.com)
 
@@ -172,8 +172,9 @@ python3 scripts/configure_web_template.py \
   --team-id ABCDE12345 --appstore-id 1234567890 --zip
 ```
 
-3. Deploy the output (`build/takt-web/`, or the generated zip) to Cloudflare Pages and
-   attach the domain — full click-path in `WebHostingTemplate/CLOUDFLARE-PAGES.txt`.
+3. Deploy the output (`build/takt-web/`, or the generated zip) to the existing
+   Cloudflare Worker and keep `takt-it.com` attached — click-path in
+   `docs/CLOUDFLARE-PAGES.txt`. Do not upload `docs/` notes with the public site.
 4. Verify AASA, then install the new iOS build so Universal Links match `takt-it.com`.
 
 The app's Associated Domains (`applinks:takt-it.com`, `applinks:www.takt-it.com`) are

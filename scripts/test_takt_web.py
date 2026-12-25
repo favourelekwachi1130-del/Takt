@@ -80,6 +80,13 @@ class TaktWebTests(unittest.TestCase):
         self.assertIn("This link opens in Takt.", imported_text)
         self.assertIn("takt-it.com", imported_text)
         self.assertNotIn("takt-app.org", imported_text)
+        self.assertIn('src="/import.js"', imported_text)
+        self.assertNotIn("<script>", imported_text)
+        script_status, _, script = self.fetch("/import.js")
+        self.assertEqual(script_status, 200)
+        script_text = script.decode("utf-8")
+        self.assertIn("textContent", script_text)
+        self.assertNotIn("innerHTML", script_text)
 
     def test_import_redirect_keeps_query(self) -> None:
         conn = HTTPConnection("127.0.0.1", self.port, timeout=5)
@@ -106,6 +113,9 @@ class TaktWebTests(unittest.TestCase):
             "import/index.html",
             "404.html",
             "favicon.svg",
+            "import.js",
+            "_headers",
+            "_redirects",
         ]
         for relative in required:
             self.assertTrue((SITE_ROOT / relative).is_file(), relative)
@@ -123,6 +133,34 @@ class TaktWebTests(unittest.TestCase):
         self.assertIn("https://takt-it.com/sitemap.xml", robots)
         self.assertNotIn("takt-app.org", sitemap)
         self.assertNotIn("takt-app.org", robots)
+
+    def test_security_headers_are_present(self) -> None:
+        status, headers, _ = self.fetch("/")
+        self.assertEqual(status, 200)
+        self.assertIn("max-age=31536000", headers.get("strict-transport-security", ""))
+        self.assertIn("includesubdomains", headers.get("strict-transport-security", "").lower())
+        csp = headers.get("content-security-policy", "")
+        self.assertIn("default-src 'none'", csp)
+        self.assertIn("script-src 'self'", csp)
+        self.assertIn("frame-ancestors 'none'", csp)
+        self.assertEqual(headers.get("x-content-type-options"), "nosniff")
+        self.assertEqual(headers.get("x-frame-options"), "DENY")
+        self.assertEqual(headers.get("referrer-policy"), "no-referrer")
+        self.assertIn("microphone=()", headers.get("permissions-policy", ""))
+
+    def test_internal_deploy_notes_are_not_public(self) -> None:
+        for path in ("/README.txt", "/CLOUDFLARE-PAGES.txt", "/_headers", "/_redirects"):
+            status, _, _ = self.fetch(path)
+            self.assertEqual(status, 404, path)
+        self.assertFalse((SITE_ROOT / "README.txt").exists())
+        self.assertFalse((SITE_ROOT / "CLOUDFLARE-PAGES.txt").exists())
+
+    def test_aasa_keeps_json_content_type_and_security_headers(self) -> None:
+        status, headers, _ = self.fetch(AASA_PATH)
+        self.assertEqual(status, 200)
+        self.assertIn("application/json", headers.get("content-type", ""))
+        self.assertEqual(headers.get("x-content-type-options"), "nosniff")
+        self.assertIn("frame-ancestors 'none'", headers.get("content-security-policy", ""))
 
 
 if __name__ == "__main__":

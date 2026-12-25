@@ -10,8 +10,9 @@ Example:
   python3 scripts/configure_web_template.py \
       --team-id ABCDE12345 --appstore-id 1234567890 --zip
 
-Then upload the output folder (or the zip) to Cloudflare Pages —
-see WebHostingTemplate/CLOUDFLARE-PAGES.txt.
+Then upload the output folder (or the zip) to Cloudflare —
+see docs/CLOUDFLARE-PAGES.txt. Deploy notes stay out of WebHostingTemplate
+so they are not published with the public site.
 """
 
 from __future__ import annotations
@@ -85,10 +86,9 @@ def verify(output: Path, team_id: str) -> None:
     if not app_id.startswith(f"{team_id}."):
         sys.exit(f"error: AASA appID looks wrong after substitution: {app_id!r}")
 
-    doc_files = {"README.txt", "CLOUDFLARE-PAGES.txt"}
     leftovers = []
     for path in output.rglob("*"):
-        if not path.is_file() or path.name in doc_files:
+        if not path.is_file():
             continue
         text = path.read_text(encoding="utf-8", errors="ignore")
         if TEAM_ID_PLACEHOLDER in text or APPSTORE_ID_PLACEHOLDER in text:
@@ -129,7 +129,7 @@ def main() -> None:
 
     print(
         "\nNext steps:\n"
-        "  1. Deploy the folder (or zip) per WebHostingTemplate/CLOUDFLARE-PAGES.txt.\n"
+        "  1. Deploy the folder (or zip) per docs/CLOUDFLARE-PAGES.txt.\n"
         "  2. Verify: curl -sI https://takt-it.com/.well-known/apple-app-site-association\n"
         "     → expect HTTP 200 and content-type: application/json\n"
         "  3. Open https://takt-it.com/ and https://takt-it.com/import/ and check the App Store button."

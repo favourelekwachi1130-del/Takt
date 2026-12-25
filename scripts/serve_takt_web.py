@@ -5,7 +5,8 @@
     python3 scripts/serve_takt_web.py --port 8080
 
 Serves WebHostingTemplate/ with directory indexes, Apple's AASA content type,
-and the same /import and /privacy trailing-slash redirects used on Cloudflare.
+the same /import and /privacy trailing-slash redirects used on Cloudflare,
+and the security headers from WebHostingTemplate/_headers.
 """
 
 from __future__ import annotations
@@ -19,6 +20,46 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 SITE_ROOT = REPO_ROOT / "WebHostingTemplate"
 AASA_PATH = "/.well-known/apple-app-site-association"
 SLASH_REDIRECTS = {"/import": "/import/", "/privacy": "/privacy/"}
+INTERNAL_NAMES = {"_headers", "_redirects"}
+
+
+def parse_headers_file(path: Path) -> list[tuple[str, list[tuple[str, str]]]]:
+    rules: list[tuple[str, list[tuple[str, str]]]] = []
+    current_pattern: str | None = None
+    current_headers: list[tuple[str, str]] = []
+
+    def flush() -> None:
+        nonlocal current_pattern, current_headers
+        if current_pattern is not None:
+            rules.append((current_pattern, current_headers))
+        current_pattern = None
+        current_headers = []
+
+    for raw in path.read_text(encoding="utf-8").splitlines():
+        if not raw.strip() or raw.lstrip().startswith("#"):
+            continue
+        if raw[0] not in " \t":
+            flush()
+            current_pattern = raw.strip()
+            continue
+        if current_pattern is None or ":" not in raw:
+            continue
+        name, value = raw.split(":", 1)
+        current_headers.append((name.strip(), value.strip()))
+    flush()
+    return rules
+
+
+HEADER_RULES = parse_headers_file(SITE_ROOT / "_headers") if (SITE_ROOT / "_headers").is_file() else []
+
+
+def headers_for(path: str) -> list[tuple[str, str]]:
+    applied: dict[str, str] = {}
+    for pattern, pairs in HEADER_RULES:
+        if pattern == "/*" or pattern == path:
+            for name, value in pairs:
+                applied[name] = value
+    return list(applied.items())
 
 
 class TaktSiteHandler(SimpleHTTPRequestHandler):
@@ -39,6 +80,9 @@ class TaktSiteHandler(SimpleHTTPRequestHandler):
         if path == AASA_PATH:
             self._send_aasa()
             return
+        if Path(path).name in INTERNAL_NAMES:
+            self.send_error(404)
+            return
         if path != "/" and not path.endswith("/") and (SITE_ROOT / path.lstrip("/")).is_dir():
             location = path + "/"
             if parsed.query:
@@ -55,14 +99,30 @@ class TaktSiteHandler(SimpleHTTPRequestHandler):
         if path == AASA_PATH:
             self._send_aasa(body=False)
             return
+        if Path(path).name in INTERNAL_NAMES:
+            self.send_error(404)
+            return
         super().do_HEAD()
+
+    def end_headers(self) -> None:
+        parsed = urlparse(self.path)
+        path = unquote(parsed.path)
+        if path != AASA_PATH:
+            self._send_security_headers(path)
+        super().end_headers()
+
+    def _send_security_headers(self, path: str) -> None:
+        for name, value in headers_for(path):
+            if name.lower() == "content-type":
+                continue
+            self.send_header(name, value)
 
     def _send_aasa(self, body: bool = True) -> None:
         payload = (SITE_ROOT / ".well-known" / "apple-app-site-association").read_bytes()
         self.send_response(200)
         self.send_header("Content-Type", "application/json")
-        self.send_header("Cache-Control", "public, max-age=3600")
         self.send_header("Content-Length", str(len(payload)))
+        self._send_security_headers(AASA_PATH)
         self.end_headers()
         if body:
             self.wfile.write(payload)

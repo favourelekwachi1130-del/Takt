@@ -3,9 +3,9 @@ Deploy takt-it.com on Cloudflare (Pages) — step by step
 
 The public host is takt-it.com. The domain is registered at GoDaddy and DNS
 is already on Cloudflare. https://takt-it.com and https://www.takt-it.com
-already serve the Takt site. Always Use HTTPS is on for the zone. Later
-deploys should keep those hosts attached. This file remains the Pages
-click-path for packaging and upload.
+already serve the Takt site from Worker shiny-dream-bdb6. Always Use HTTPS
+is on for the zone. Later deploys should keep those hosts attached. This
+file stays in docs/ so it is not published with the public site.
 
 You are only publishing static files (no server to buy).
 
@@ -105,6 +105,10 @@ E) iOS app checklist (already in your Xcode project)
 F) If AASA content-type is wrong
 ------------------------------------------------------------
 
-The _headers file in this folder sets Content-Type for the AASA path on Pages.
-If you ever host elsewhere, mirror that header or use Transform Rules in Cloudflare
-to set Content-Type: application/json for that exact path.
+The _headers file in WebHostingTemplate/ sets Content-Type for the AASA path
+and the site security headers (CSP, HSTS, nosniff, frame ancestors,
+Referrer-Policy, Permissions-Policy). Dashboard / Wrangler uploads parse
+_headers and _redirects. A raw API asset upload must also pass those file
+contents in assets.config, or the files can be published and the headers
+will not apply. If you ever host elsewhere, mirror those headers or use
+Transform Rules in Cloudflare.

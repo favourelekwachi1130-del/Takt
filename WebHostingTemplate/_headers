@@ -1,4 +1,16 @@
-# Cloudflare Pages — Apple expects application/json for the AASA file.
+# Cloudflare Workers static assets. Apple expects application/json for AASA.
+# Security headers apply to every public response. This file is not served.
+
+/*
+  Strict-Transport-Security: max-age=31536000; includeSubDomains
+  Content-Security-Policy: default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'; object-src 'none'; upgrade-insecure-requests
+  X-Content-Type-Options: nosniff
+  X-Frame-Options: DENY
+  Referrer-Policy: no-referrer
+  Permissions-Policy: accelerometer=(), camera=(), geolocation=(), gyroscope=(), magnetometer=(), microphone=(), payment=(), usb=()
+  Cross-Origin-Opener-Policy: same-origin
+  Cross-Origin-Resource-Policy: same-origin
+
 /.well-known/apple-app-site-association
   Content-Type: application/json
   Cache-Control: public, max-age=3600
@@ -7,4 +19,7 @@
   Cache-Control: public, max-age=3600
 
 /site.js
+  Cache-Control: public, max-age=3600
+
+/import.js
   Cache-Control: public, max-age=3600

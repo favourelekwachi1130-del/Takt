@@ -1,8 +1,9 @@
 Takt (PresentationTimer) — web hosting for takt-it.com
 ======================================================
 
-This folder is the public face of Takt: home, privacy, shared-plan fallback,
-and the Apple App Site Association file.
+WebHostingTemplate/ is the public face of Takt: home, privacy, shared-plan
+fallback, and the Apple App Site Association file. Keep this note and
+docs/CLOUDFLARE-PAGES.txt out of that folder so they are not published.
 
 The public host is takt-it.com. The domain is registered at GoDaddy and DNS
 is on Cloudflare. https://takt-it.com and https://www.takt-it.com already
@@ -18,7 +19,9 @@ Fast path for deploy: from the repo root, run
 It validates your IDs, fills every placeholder below into a copy of this folder, and
 produces a zip ready for Cloudflare upload. The steps below describe the manual route.
 
-Cloudflare: see CLOUDFLARE-PAGES.txt for a full click-path (Pages + custom domain + checks).
+Cloudflare: see docs/CLOUDFLARE-PAGES.txt for a full click-path (Pages + custom domain + checks).
+The live host is Worker shiny-dream-bdb6. _headers sets CSP, HSTS, nosniff,
+frame denial, referrer policy, and Permissions-Policy.
 
 1) Apple App Site Association (Universal Links)
    - Upload the file at:

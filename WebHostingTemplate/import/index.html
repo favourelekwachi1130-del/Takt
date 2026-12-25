@@ -43,20 +43,6 @@
       <p><a href="/">What Takt is</a></p>
     </main>
   </div>
-  <script>
-    (function () {
-      var q = new URLSearchParams(window.location.search);
-      var p = q.get("p");
-      document.getElementById("openLink").href = window.location.href;
-      document.getElementById("payloadHint").textContent = p
-        ? "present (" + p.slice(0, 24) + (p.length > 24 ? "…" : "") + ")"
-        : "none — use a shared Takt link";
-      var store = document.getElementById("storeLink");
-      if (store && store.href.indexOf("APPSTORE_NUMERIC_ID") === -1) {
-        store.hidden = false;
-        document.getElementById("storeCopy").textContent = "Install Takt from the App Store, then open this link again.";
-      }
-    })();
-  </script>
+  <script src="/import.js"></script>
 </body>
 </html>
