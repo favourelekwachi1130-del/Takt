@@ -6,14 +6,14 @@ The public host is `takt-it.com`. Share links use `https://takt-it.com/import?p=
 
 The repository contains a runnable public site in `WebHostingTemplate/`: home, privacy, shared-plan fallback, and the AASA file. Serve it locally with `python3 scripts/serve_takt_web.py`.
 
-`takt-it.com` is registered at GoDaddy. Public DNS currently points at GoDaddy parking addresses, so the live host is not the Takt site. Universal Links stay unverified until DNS points at the host, the public site and AASA file actually respond, and a paid-team iOS build with Associated Domains is installed.
+`takt-it.com` is registered at GoDaddy. Nameservers are Cloudflare (`cory.ns.cloudflare.com`, `harlee.ns.cloudflare.com`). The proxied origin is still the GoDaddy parking lander, so the live host is not the Takt site. Universal Links stay unverified until Pages serves the public site and AASA file, and a paid-team iOS build with Associated Domains is installed.
 
 This repository does not contain registrar or Cloudflare credentials and does not invent an Apple Team ID. Personal-team Debug builds omit Associated Domains, iCloud, and App Groups.
 
 ## Checklist before links open the app
 
 1. Confirm GoDaddy access for `takt-it.com`. The domain is already registered.
-2. Point DNS off GoDaddy parking to Cloudflare or the host you choose.
+2. DNS is already on Cloudflare. Deploy the site to Pages and attach `takt-it.com` so the origin is no longer the parking lander.
 3. Fill the real Apple Team ID and numeric App Store id:
 
 ```bash

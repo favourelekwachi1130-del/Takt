@@ -125,11 +125,11 @@ Then open [http://127.0.0.1:8080/](http://127.0.0.1:8080/). Site checks:
 python3 scripts/test_takt_web.py
 ```
 
-The public host is `takt-it.com`. The domain is already registered at GoDaddy.
-It currently points at GoDaddy parking, not the Takt site. Point DNS at the
-host and deploy `WebHostingTemplate/` before share links can open the app.
-This repository does not change DNS or claim the public host is serving until
-that deploy is verified.
+The public host is `takt-it.com`. The domain is registered at GoDaddy and DNS
+is on Cloudflare. The origin is still the GoDaddy parking page, not the Takt
+site. Deploy `WebHostingTemplate/` to Cloudflare Pages and attach the domain
+before share links can open the app. This repository does not change DNS or
+claim the public host is serving until that deploy is verified.
 
 ## Build & test
 
@@ -164,7 +164,7 @@ build after the domain is live.
 
 To publish the fallback/AASA site:
 
-1. Point `takt-it.com` DNS off GoDaddy parking and attach the domain on the host.
+1. Deploy `WebHostingTemplate/` to Cloudflare Pages and attach `takt-it.com` so the origin is no longer the GoDaddy parking page.
 2. Fill in your Apple Team ID and numeric App Store id and produce a deploy-ready folder:
 
 ```bash
