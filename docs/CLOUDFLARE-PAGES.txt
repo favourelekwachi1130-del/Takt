@@ -14,16 +14,16 @@ A) Edit files once (before upload)
 ------------------------------------------------------------
 
 Automated (recommended): run from the repo root —
-  python3 scripts/configure_web_template.py --team-id ABCDE12345 --appstore-id 1234567890 --zip
+  python3 scripts/configure_web_template.py --team-id 45X2FH2J64 --appstore-id 1234567890 --zip
 This writes build/takt-web/ (and build/takt-web.zip) with both replacements below done
 and validated. Skip to section B and upload that output instead of this raw folder.
 
 Manual route:
 
 1) .well-known/apple-app-site-association
-   - Replace TEAM_ID with your Apple Developer Team ID (10 characters).
-     Xcode: select the app target → Signing & Capabilities → Team (hover or Apple ID details).
-     Or: developer.apple.com → Account → Membership → Team ID.
+   - AASA appID is 45X2FH2J64.com.presentationtimer.PresentationTimer.
+     Team ID is the 10-character OU value from the Apple Development certificate.
+     Personal Team membership cannot provision Associated Domains.
 
 2) import/index.html
    - Replace APPSTORE_NUMERIC_ID in BOTH places (meta tag + href on the App Store button).

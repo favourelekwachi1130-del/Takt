@@ -101,6 +101,10 @@ class TaktWebTests(unittest.TestCase):
         self.assertEqual(status, 200)
         self.assertIn("application/json", headers.get("content-type", ""))
         payload = json.loads(body.decode("utf-8"))
+        self.assertEqual(
+            payload["applinks"]["details"][0]["appID"],
+            "45X2FH2J64.com.presentationtimer.PresentationTimer",
+        )
         paths = payload["applinks"]["details"][0]["paths"]
         self.assertIn("/import", paths)
 

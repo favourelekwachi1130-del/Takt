@@ -7,15 +7,16 @@ docs/CLOUDFLARE-PAGES.txt out of that folder so they are not published.
 
 The public host is takt-it.com. The domain is registered at GoDaddy and DNS
 is on Cloudflare. https://takt-it.com and https://www.takt-it.com already
-serve this site. HTTP redirects to HTTPS. Universal Links still need a real
-Apple Team ID in the AASA file. This repository does not invent that id.
+serve this site. HTTP redirects to HTTPS. AASA uses Team ID 45X2FH2J64.
+Universal Links still need a paid-team build with Associated Domains.
+A Personal Team cannot provision that capability.
 
 Run it locally from the repo root:
   python3 scripts/serve_takt_web.py
 Then open http://127.0.0.1:8080/
 
 Fast path for deploy: from the repo root, run
-  python3 scripts/configure_web_template.py --team-id ABCDE12345 --appstore-id 1234567890 --zip
+  python3 scripts/configure_web_template.py --team-id 45X2FH2J64 --appstore-id 1234567890 --zip
 It validates your IDs, fills every placeholder below into a copy of this folder, and
 produces a zip ready for Cloudflare upload. The steps below describe the manual route.
 
@@ -28,8 +29,8 @@ frame denial, referrer policy, and Permissions-Policy.
      .well-known/apple-app-site-association
    - It must be served at:
      https://takt-it.com/.well-known/apple-app-site-association
-   - Edit the JSON first: replace TEAM_ID with your Apple Developer Team ID (10 characters).
-     Find it in developer.apple.com → Membership, or Xcode → Signing & Capabilities.
+   - AASA appID is 45X2FH2J64.com.presentationtimer.PresentationTimer.
+     Team ID is the 10-character OU value from the Apple Development certificate.
    - Serve with Content-Type: application/json (many hosts do this by default for extensionless JSON).
    - No file extension on apple-app-site-association.
 

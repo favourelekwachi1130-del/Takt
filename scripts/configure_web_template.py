@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """Build a deploy-ready copy of WebHostingTemplate/ for takt-it.com.
 
-Fills the two placeholders the raw template ships with:
+Fills remaining placeholders the raw template ships with:
 
-  TEAM_ID              in .well-known/apple-app-site-association
+  TEAM_ID              in .well-known/apple-app-site-association, if still present
   APPSTORE_NUMERIC_ID  in import/index.html
 
 Example:
@@ -69,10 +69,12 @@ def copy_template(output: Path) -> None:
     shutil.copytree(TEMPLATE, output)
 
 
-def substitute(path: Path, placeholder: str, value: str) -> None:
+def substitute(path: Path, placeholder: str, value: str, *, required: bool = True) -> None:
     text = path.read_text(encoding="utf-8")
     if placeholder not in text:
-        sys.exit(f"error: placeholder {placeholder} not found in {path} — was the template already edited?")
+        if required:
+            sys.exit(f"error: placeholder {placeholder} not found in {path} — was the template already edited?")
+        return
     text = text.replace(placeholder, value)
     # Drop the editor-facing instruction comment once it no longer applies.
     text = re.sub(r"[ \t]*<!-- Replace [^\n]*?-->\n?", "", text)
@@ -116,7 +118,12 @@ def main() -> None:
     output = args.output
 
     copy_template(output)
-    substitute(output / ".well-known" / "apple-app-site-association", TEAM_ID_PLACEHOLDER, team_id)
+    substitute(
+        output / ".well-known" / "apple-app-site-association",
+        TEAM_ID_PLACEHOLDER,
+        team_id,
+        required=False,
+    )
     for html in output.rglob("*.html"):
         text = html.read_text(encoding="utf-8")
         if APPSTORE_ID_PLACEHOLDER in text:
