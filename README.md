@@ -61,8 +61,10 @@ stay on the iPhone and read back as Messages.
 - Xcode 16+ on macOS (project format uses iOS 17.0 deployment target, Swift 5).
 - A free personal team can install Debug builds on a device. Debug signing omits
   Associated Domains, iCloud, and App Groups, which personal teams cannot provision.
-  Release builds keep those capabilities and need a paid Apple Developer team.
-  Simulator builds run unsigned.
+  The project default configuration is Debug so Signing & Capabilities opens on
+  those personal-team entitlements. The PresentationTimer scheme still Runs Debug
+  and Archives Release. Release builds keep those capabilities and need a paid
+  Apple Developer team. Simulator builds run unsigned.
 
 ## Architecture
 

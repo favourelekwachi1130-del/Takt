@@ -1074,7 +1074,7 @@ objects = {
 				G10000000000000000000002 /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
-			defaultConfigurationName = Release;
+			defaultConfigurationName = Debug;
 		};
 		F20000000000000000000001 /* Build configuration list for PBXNativeTarget "PresentationTimer" */ = {
 			isa = XCConfigurationList;
@@ -1083,7 +1083,7 @@ objects = {
 				G10000000000000000000004 /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
-			defaultConfigurationName = Release;
+			defaultConfigurationName = Debug;
 		};
 		F20000000000000000000002 /* Build configuration list for PBXNativeTarget "PresentationTimerTests" */ = {
 			isa = XCConfigurationList;
@@ -1092,7 +1092,7 @@ objects = {
 				G10000000000000000000006 /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
-			defaultConfigurationName = Release;
+			defaultConfigurationName = Debug;
 		};
 		F20000000000000000000004 /* Build configuration list for PBXNativeTarget "TaktWidgetExtension" */ = {
 			isa = XCConfigurationList;
@@ -1101,7 +1101,7 @@ objects = {
 				G10000000000000000000008 /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
-			defaultConfigurationName = Release;
+			defaultConfigurationName = Debug;
 		};
 /* End XCConfigurationList section */
 
