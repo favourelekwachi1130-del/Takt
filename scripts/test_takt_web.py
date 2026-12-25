@@ -77,22 +77,16 @@ class TaktWebTests(unittest.TestCase):
         self.assertIn("local-first", text.lower())
         self.assertIn("Messages", text)
         self.assertIn("Dynamic Island", text)
+        self.assertIn('href="/magsafe/"', text)
         self.assertIn("MagSafe", text)
-        self.assertIn("Coming soon", text)
-        self.assertIn('id="magsafe"', text)
-        self.assertIn('href="#magsafe"', text)
-        self.assertIn('class="magsafe-chapter"', text)
-        self.assertIn('aria-labelledby="magsafe-heading"', text)
-        self.assertIn('id="magsafe-heading">MagSafe</h2>', text)
-        self.assertIn("Coming soon for iPhone. The hardware is not in hand yet.", text)
-        self.assertIn('id="magsafeStage"', text)
-        self.assertIn('class="magsafe-phone"', text)
-        self.assertIn("Replay the MagSafe alignment", text)
+        self.assertNotIn('id="magsafe"', text)
+        self.assertNotIn('id="magsafeStage"', text)
+        self.assertNotIn('class="magsafe-chapter"', text)
+        self.assertNotIn("Coming soon for iPhone. The hardware is not in hand yet.", text)
         self.assertNotIn("A microphone for the table.", text)
         self.assertNotIn("hear a meeting from the table", text)
         meetings = text.split('id="meetings"', 1)[1].split('id="local"', 1)[0]
         self.assertNotIn("MagSafe", meetings)
-        self.assertLess(text.index('id="local"'), text.index('id="magsafe"'))
         self.assertNotIn("magsafe-light.png", text)
         self.assertNotIn("magsafe-dark.png", text)
         self.assertIn("Grok", text)
@@ -126,6 +120,37 @@ class TaktWebTests(unittest.TestCase):
         lowered = text.lower()
         for needle in FORBIDDEN_HERO:
             self.assertNotIn(needle, lowered)
+
+    def test_magsafe_is_its_own_page(self) -> None:
+        status, headers, body = self.fetch("/magsafe/")
+        text = body.decode("utf-8")
+        self.assertEqual(status, 200)
+        self.assertIn("text/html", headers.get("content-type", ""))
+        self.assertIn("max-age=60", headers.get("cache-control", ""))
+        self.assertIn("<title>MagSafe — Takt</title>", text)
+        self.assertIn('class="magsafe-page"', text)
+        self.assertIn('id="magsafe-heading">MagSafe</h1>', text)
+        self.assertIn("Coming soon for iPhone. The hardware is not in hand yet.", text)
+        self.assertIn('id="magsafeStage"', text)
+        self.assertIn('class="magsafe-stage is-away"', text)
+        self.assertIn('class="magsafe-phone"', text)
+        self.assertIn("Replay the MagSafe alignment", text)
+        self.assertIn('href="/"', text)
+        self.assertIn('src="/mark/takt-mark-light.png"', text)
+        self.assertIn('src="/site.js"', text)
+        self.assertIn('data-appearance="light"', text)
+        self.assertNotIn("A microphone for the table.", text)
+        self.assertNotIn("hear a meeting from the table", text)
+        self.assertNotIn("<script>", text)
+        self.assertNotIn("magsafe-light.png", text)
+        self.assertNotIn("magsafe-dark.png", text)
+
+        conn = HTTPConnection("127.0.0.1", self.port, timeout=5)
+        conn.request("GET", "/magsafe")
+        response = conn.getresponse()
+        self.assertEqual(response.status, 308)
+        self.assertEqual(response.getheader("Location"), "/magsafe/")
+        conn.close()
 
     def test_privacy_and_import_pages_exist(self) -> None:
         privacy_status, _, privacy = self.fetch("/privacy/")
@@ -189,6 +214,7 @@ class TaktWebTests(unittest.TestCase):
             "styles.css",
             "site.js",
             "privacy/index.html",
+            "magsafe/index.html",
             "import/index.html",
             "404.html",
             "favicon.svg",
@@ -221,7 +247,7 @@ class TaktWebTests(unittest.TestCase):
         self.assertIn("--bg: #f5f5f7;", css)
         self.assertIn('html[data-appearance="dark"]', css)
         self.assertIn(".soon {", css)
-        self.assertIn(".magsafe-chapter {", css)
+        self.assertIn(".magsafe-page {", css)
         self.assertIn("@keyframes magsafe-snap", css)
         self.assertIn("@keyframes magsafe-find", css)
         self.assertIn("prefers-reduced-motion: reduce", css)
@@ -230,13 +256,17 @@ class TaktWebTests(unittest.TestCase):
         self.assertIn('stored === "dark" ? "dark" : "light"', script)
         self.assertIn('getElementById("magsafeStage")', script)
         self.assertIn("prefers-reduced-motion: reduce", script)
-        self.assertIn("IntersectionObserver", script)
+        self.assertIn("playOnLoad", script)
+        self.assertIn('window.addEventListener("load", playOnLoad)', script)
+        self.assertNotIn("IntersectionObserver", script)
         self.assertNotIn("prefers-color-scheme", script)
+        self.assertLess(script.index("alignMagSafe"), script.index('if (!clock || !start) return;'))
 
     def test_canonical_host_is_takt_it_com(self) -> None:
         sitemap = (SITE_ROOT / "sitemap.xml").read_text(encoding="utf-8")
         robots = (SITE_ROOT / "robots.txt").read_text(encoding="utf-8")
         self.assertIn("https://takt-it.com/", sitemap)
+        self.assertIn("https://takt-it.com/magsafe/", sitemap)
         self.assertIn("https://takt-it.com/sitemap.xml", robots)
         self.assertNotIn("takt-app.org", sitemap)
         self.assertNotIn("takt-app.org", robots)
@@ -322,6 +352,7 @@ class TaktWebTests(unittest.TestCase):
             SITE_ROOT / "index.html",
             SITE_ROOT / "site.js",
             SITE_ROOT / "privacy" / "index.html",
+            SITE_ROOT / "magsafe" / "index.html",
             SITE_ROOT / "import" / "index.html",
         ]
         for path in public_files:

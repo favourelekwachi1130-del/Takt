@@ -33,7 +33,7 @@ from turnstile_gate import (
 REPO_ROOT = Path(__file__).resolve().parent.parent
 SITE_ROOT = REPO_ROOT / "WebHostingTemplate"
 AASA_PATH = "/.well-known/apple-app-site-association"
-SLASH_REDIRECTS = {"/import": "/import/", "/privacy": "/privacy/"}
+SLASH_REDIRECTS = {"/import": "/import/", "/privacy": "/privacy/", "/magsafe": "/magsafe/"}
 INTERNAL_NAMES = {"_headers", "_redirects"}
 API_CONFIG_PATH = "/api/turnstile/config"
 API_START_PATH = "/api/demo/start"

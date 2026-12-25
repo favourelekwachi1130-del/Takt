@@ -118,10 +118,10 @@ the iPhone.
 
 ## Public site
 
-The public face of Takt lives in `WebHostingTemplate/`: home, privacy, shared-plan
-fallback, and the Apple App Site Association file. The home page shows the Talks,
-timer, and Meetings screens in light and dark. MagSafe is its own coming-soon
-chapter, and the hardware is not in hand yet. Run it locally:
+The public face of Takt lives in `WebHostingTemplate/`: home, MagSafe, privacy,
+shared-plan fallback, and the Apple App Site Association file. The home page
+shows the Talks, timer, and Meetings screens in light and dark. MagSafe is its
+own coming-soon page, and the hardware is not in hand yet. Run it locally:
 
 ```bash
 python3 scripts/serve_takt_web.py

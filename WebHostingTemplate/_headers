@@ -26,6 +26,10 @@
   Content-Type: text/html; charset=utf-8
   Cache-Control: public, max-age=60, stale-while-revalidate=300
 
+/magsafe/
+  Content-Type: text/html; charset=utf-8
+  Cache-Control: public, max-age=60, stale-while-revalidate=300
+
 /import/
   Content-Type: text/html; charset=utf-8
   Cache-Control: public, max-age=60, stale-while-revalidate=300
