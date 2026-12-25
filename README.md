@@ -100,6 +100,8 @@ decisions, and open questions without adding a line that was not spoken. You can
 copy a bubble, tap for the time, hide timestamps or speaker labels, correct or
 drop notes, name a speaker, and delete a meeting. The MagSafe path stays
 fail-closed. See [`docs/MagSafeListener.md`](docs/MagSafeListener.md).
+The EVT-0 factory prototype pack is in
+[`hardware/MagSafeListener/`](hardware/MagSafeListener/README.md).
 Settings can pick the listening engine. First use may download model weights; meeting
 audio is never uploaded. Open-source notices are in [`docs/ThirdPartyNotices.md`](docs/ThirdPartyNotices.md).
 
@@ -170,6 +172,7 @@ xcodebuild \
 | `WebHostingTemplate/` | Public site for `takt-it.com`: home, privacy, AASA file, `/import/` fallback, `_headers` / `_redirects` |
 | `scripts/` | Helper scripts (see below) |
 | `docs/` | `ARCHITECTURE.md`, `MagSafeListener.md`, `MacCheckout.md`, `DomainHosting.md`, unpublished Cloudflare deploy notes, `preset.schema.json`, `OptionalCloud.md` |
+| `hardware/MagSafeListener/` | EVT-0 MagSafe listener prototype design, drawings, and factory RFQ |
 
 ## Sharing & universal links (takt-it.com)
 

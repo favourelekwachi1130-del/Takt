@@ -1,0 +1,62 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="1120" height="760" viewBox="0 0 1120 760" role="img" aria-labelledby="title desc">
+  <title id="title">Takt MagSafe Listener EVT-0 general arrangement</title>
+  <desc id="desc">Top and side views of the 92 mm by 24 mm desk puck with MagSafe pad, recording ring, four microphones, and USB-C.</desc>
+  <rect width="1120" height="760" fill="#f7f7f5"/>
+  <text x="40" y="42" font-family="Inter, Helvetica, Arial, sans-serif" font-size="22" fill="#1d1d1f">Takt MagSafe Listener — EVT-0 general arrangement</text>
+  <text x="40" y="66" font-family="Inter, Helvetica, Arial, sans-serif" font-size="13" fill="#6e6e73">Revision A · millimetres · third angle · do not scale from a screenshot</text>
+
+  <!-- Top view -->
+  <text x="250" y="108" text-anchor="middle" font-family="Inter, Helvetica, Arial, sans-serif" font-size="14" fill="#1d1d1f">Top</text>
+  <circle cx="250" cy="310" r="184" fill="#3a3a3c" stroke="#1d1d1f" stroke-width="1.5"/>
+  <circle cx="250" cy="310" r="120" fill="none" stroke="#fa8514" stroke-width="5"/>
+  <circle cx="250" cy="310" r="112" fill="#2c2c2e" stroke="#1d1d1f" stroke-width="1"/>
+  <g fill="#d2d2d7">
+    <rect x="214" y="292" width="72" height="8" rx="4"/>
+    <rect x="226" y="306" width="48" height="8" rx="4"/>
+    <rect x="236" y="320" width="28" height="8" rx="4"/>
+  </g>
+  <circle cx="250" cy="126" r="4.5" fill="#f7f7f5" stroke="#1d1d1f"/>
+  <circle cx="434" cy="310" r="4.5" fill="#f7f7f5" stroke="#1d1d1f"/>
+  <circle cx="250" cy="494" r="4.5" fill="#f7f7f5" stroke="#1d1d1f"/>
+  <circle cx="66" cy="310" r="4.5" fill="#f7f7f5" stroke="#1d1d1f"/>
+  <text x="250" y="118" text-anchor="middle" font-family="Inter, Helvetica, Arial, sans-serif" font-size="11" fill="#1d1d1f">MIC 1</text>
+  <text x="448" y="314" font-family="Inter, Helvetica, Arial, sans-serif" font-size="11" fill="#1d1d1f">MIC 2</text>
+  <text x="250" y="516" text-anchor="middle" font-family="Inter, Helvetica, Arial, sans-serif" font-size="11" fill="#1d1d1f">MIC 3</text>
+  <text x="28" y="314" font-family="Inter, Helvetica, Arial, sans-serif" font-size="11" fill="#1d1d1f">MIC 4</text>
+
+  <!-- diameter -->
+  <line x1="66" y1="548" x2="434" y2="548" stroke="#1d1d1f"/>
+  <line x1="66" y1="542" x2="66" y2="554" stroke="#1d1d1f"/>
+  <line x1="434" y1="542" x2="434" y2="554" stroke="#1d1d1f"/>
+  <text x="250" y="568" text-anchor="middle" font-family="Inter, Helvetica, Arial, sans-serif" font-size="13" fill="#1d1d1f">Ø 92.0</text>
+  <text x="250" y="590" text-anchor="middle" font-family="Inter, Helvetica, Arial, sans-serif" font-size="12" fill="#6e6e73">Pad Ø 56.0 · ring OD Ø 60.0</text>
+
+  <!-- Side view -->
+  <text x="760" y="108" text-anchor="middle" font-family="Inter, Helvetica, Arial, sans-serif" font-size="14" fill="#1d1d1f">Side</text>
+  <rect x="576" y="286" width="368" height="96" rx="8" fill="#3a3a3c" stroke="#1d1d1f" stroke-width="1.5"/>
+  <rect x="688" y="274" width="144" height="16" rx="3" fill="#2c2c2e" stroke="#1d1d1f"/>
+  <rect x="680" y="270" width="8" height="8" fill="#fa8514"/>
+  <rect x="832" y="270" width="8" height="8" fill="#fa8514"/>
+  <rect x="928" y="326" width="16" height="18" rx="2" fill="#1d1d1f"/>
+  <circle cx="620" cy="350" r="4.5" fill="#f7f7f5" stroke="#1d1d1f"/>
+  <text x="948" y="340" font-family="Inter, Helvetica, Arial, sans-serif" font-size="12" fill="#1d1d1f">USB-C</text>
+  <text x="760" y="258" text-anchor="middle" font-family="Inter, Helvetica, Arial, sans-serif" font-size="12" fill="#1d1d1f">Pad +0.40</text>
+
+  <line x1="560" y1="286" x2="560" y2="382" stroke="#1d1d1f"/>
+  <line x1="554" y1="286" x2="566" y2="286" stroke="#1d1d1f"/>
+  <line x1="554" y1="382" x2="566" y2="382" stroke="#1d1d1f"/>
+  <text x="548" y="340" text-anchor="end" font-family="Inter, Helvetica, Arial, sans-serif" font-size="13" fill="#1d1d1f">24.0</text>
+
+  <line x1="576" y1="410" x2="944" y2="410" stroke="#1d1d1f"/>
+  <line x1="576" y1="404" x2="576" y2="416" stroke="#1d1d1f"/>
+  <line x1="944" y1="404" x2="944" y2="416" stroke="#1d1d1f"/>
+  <text x="760" y="430" text-anchor="middle" font-family="Inter, Helvetica, Arial, sans-serif" font-size="13" fill="#1d1d1f">Ø 92.0</text>
+
+  <!-- notes -->
+  <rect x="40" y="620" width="1040" height="110" fill="#ffffff" stroke="#d2d2d7"/>
+  <text x="56" y="646" font-family="Inter, Helvetica, Arial, sans-serif" font-size="13" fill="#1d1d1f">Notes</text>
+  <text x="56" y="668" font-family="Inter, Helvetica, Arial, sans-serif" font-size="12" fill="#1d1d1f">1. USB product string: Takt MagSafe Listener. Manufacturer: Takt. USB Audio Class 2.0, 48 kHz mono.</text>
+  <text x="56" y="688" font-family="Inter, Helvetica, Arial, sans-serif" font-size="12" fill="#1d1d1f">2. Magnet ring OD 54.10 / ID 46.00, centred on the pad within ±0.30. Surface flux ≤ 0.215 T.</text>
+  <text x="56" y="708" font-family="Inter, Helvetica, Arial, sans-serif" font-size="12" fill="#1d1d1f">3. Recording ring is tangerine #FA8514 and lit only while USB audio is streaming. Body graphite #3A3A3C.</text>
+</svg>
