@@ -14,7 +14,7 @@ form, a Bluetooth link, or a generic USB microphone name.
 
 ## Build
 
-- Graphite desk puck, Ø 92.0 mm × 24.0 mm
+- Matte desk puck, Ø 92.0 mm × 24.0 mm, in one of the finishes in Finishes.md
 - MagSafe magnet ring under a Ø 56.0 mm pad
 - Four far-field MEMS microphones on the rim
 - Tangerine recording ring, on only while USB audio is streaming

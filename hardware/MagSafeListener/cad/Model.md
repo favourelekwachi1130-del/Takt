@@ -10,7 +10,7 @@ the share pack. The accessory is still unbuilt.
 | [`Takt-MagSafe-Listener-EVT-0.step`](Takt-MagSafe-Listener-EVT-0.step) | Factory CAD. Open in Fusion, SolidWorks, FreeCAD, or Onshape. |
 | [`Takt-MagSafe-Listener-EVT-0.stl`](Takt-MagSafe-Listener-EVT-0.stl) | Mesh for a dummy print or a viewer. |
 | [`build_evt0.py`](build_evt0.py) | Rebuilds both files from the locked millimetre design. |
-| [`previews/`](previews/) | Iso, top, and rear renders of the same model. The tangerine ring, darker mark, and pale port rings in those images are preview colour only. |
+| [`previews/`](previews/) | Iso, top, and rear renders of the same model, plus matte colour finishes. The tangerine ring, mark, port rings, and finish pigments in those images are preview colour only. |
 
 ## What the model is
 

@@ -288,6 +288,13 @@ class TaktWebTests(unittest.TestCase):
         self.assertIn('window.addEventListener("load", playOnLoad)', script)
         self.assertIn('stage.classList.add("is-seated", "is-linked")', script)
         self.assertIn('stage.classList.add("is-live")', script)
+        self.assertIn("visit-locked", script)
+        self.assertIn("playWhenVisible", script)
+        self.assertIn("window.taktMagSafe", script)
+        unlock = script[script.index("function unlockVisit()") : script.index("function checkSession()")]
+        self.assertIn("playWhenVisible", unlock)
+        lock = script[script.index("function lockVisit()") : script.index("function unlockVisit()")]
+        self.assertIn("taktMagSafe.hold", lock)
         self.assertNotIn("IntersectionObserver", script)
         self.assertNotIn("prefers-color-scheme", script)
         self.assertLess(script.index("alignMagSafe"), script.index('if (!clock || !start) return;'))

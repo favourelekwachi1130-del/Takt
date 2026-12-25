@@ -33,4 +33,5 @@ The locked factory design for the first physical unit is in
 [`hardware/MagSafeListener/`](../hardware/MagSafeListener/README.md).
 That pack specifies a USB-C desk puck named `Takt MagSafe Listener`, with a
 STEP enclosure in [`hardware/MagSafeListener/cad/`](../hardware/MagSafeListener/cad/Model.md).
-The hardware is still unbuilt.
+The hardware is still unbuilt. The same Ø 92.0 mm × 24.0 mm puck is specified
+in matte Black, Silver, Glacier, Burgundy, Night Sky, and Star White finishes.

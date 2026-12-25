@@ -19,6 +19,7 @@ factories wait. See [`Producers.md`](Producers.md).
 | [`FactoryRFQ.md`](FactoryRFQ.md) | English quote request for five EVT-0 units |
 | [`FactoryRFQ.zh.md`](FactoryRFQ.zh.md) | Same quote request in Chinese |
 | [`AcceptanceTests.md`](AcceptanceTests.md) | Pass/fail checks before a unit is accepted |
+| [`Finishes.md`](Finishes.md) | Matte colour models for the same puck |
 | [`drawings/`](drawings/) | Dimensioned SVG drawings |
 | [`cad/Takt-MagSafe-Listener-EVT-0.step`](cad/Takt-MagSafe-Listener-EVT-0.step) | 3D enclosure the factory can open |
 | [`cad/Model.md`](cad/Model.md) | How to open and rebuild the 3D model |

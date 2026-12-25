@@ -20,6 +20,10 @@
     th, td { text-align: left; padding: 10px 12px; border-bottom: 1px solid #d2d2d7; vertical-align: top; }
     th { width: 34%; color: #6e6e73; font-weight: 600; }
     figure { margin: 16px 0 0; background: #fff; padding: 12px; }
+    .finishes { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+    .finishes figure { margin: 0; }
+    .finishes figcaption { padding: 8px 4px 2px; text-align: center; font-size: 14px; }
+    @media (max-width: 720px) { .finishes { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
     figure svg, figure img { width: 100%; height: auto; display: block; }
     .note { color: #6e6e73; font-size: 14px; }
     @media print {
@@ -46,7 +50,8 @@
       <tr><th>3D model</th><td><code>cad/Takt-MagSafe-Listener-EVT-0.step</code></td></tr>
       <tr><th>Recording ring</th><td>Tangerine <code>#FA8514</code>, on only while USB audio is streaming</td></tr>
       <tr><th>Power</th><td>Protected internal battery, 800–1200 mAh</td></tr>
-      <tr><th>Finish</th><td>Satin graphite <code>#3A3A3C</code>, Takt mark on the pad</td></tr>
+      <tr><th>Height</th><td>24.0 mm, about the 24.26 mm diameter of a US quarter</td></tr>
+      <tr><th>Finish</th><td>Matte, one mechanical design in Black, Silver, Glacier, Burgundy, Night Sky, or Star White. Preview colour only.</td></tr>
       <tr><th>Quantity</th><td>Five working EVT-0 units, each with a 300 mm USB-C cable</td></tr>
     </table>
 
@@ -116,7 +121,7 @@
   <text x="56" y="646" font-family="Inter, Helvetica, Arial, sans-serif" font-size="13" fill="#1d1d1f">Notes</text>
   <text x="56" y="668" font-family="Inter, Helvetica, Arial, sans-serif" font-size="12" fill="#1d1d1f">1. USB product string: Takt MagSafe Listener. Manufacturer: Takt. USB Audio Class 2.0, 48 kHz mono.</text>
   <text x="56" y="688" font-family="Inter, Helvetica, Arial, sans-serif" font-size="12" fill="#1d1d1f">2. Magnet ring OD 54.10 / ID 46.00, centred on the pad within ±0.30. Surface flux ≤ 0.215 T.</text>
-  <text x="56" y="708" font-family="Inter, Helvetica, Arial, sans-serif" font-size="12" fill="#1d1d1f">3. Recording ring is tangerine #FA8514 and lit only while USB audio is streaming. Body graphite #3A3A3C.</text>
+  <text x="56" y="708" font-family="Inter, Helvetica, Arial, sans-serif" font-size="12" fill="#1d1d1f">3. Recording ring is tangerine #FA8514 and lit only while USB audio is streaming. Body is a matte finish. See the finish sheet.</text>
 </svg>
     </figure>
     <figure aria-label="Top view with pad, recording ring, magnet ring, and four microphone locations.">
@@ -256,6 +261,21 @@
 </svg>
     </figure>
 
+
+
+    <h2>Matte finishes</h2>
+    <p>The mechanical design stays Ø 92.0 mm × 24.0 mm. These are matte finish models of that same puck, named for the latest iPhone 18 Pro, iPhone 18 Pro Max, and iPhone Duo colours. Preview colour only. This is not an Apple or ZAGG partnership. The hardware is still unbuilt.</p>
+    <figure aria-label="Matte finish sheet for the EVT-0 puck.">
+      <img alt="Six matte finishes: Black, Silver, Glacier, Burgundy, Night Sky, and Star White." src="../drawings/05-matte-finishes.svg" />
+    </figure>
+    <div class="finishes">
+      <figure><img alt="Matte Black puck." src="../cad/previews/matte-black.png" /><figcaption>Black · matte</figcaption></figure>
+      <figure><img alt="Matte Silver puck." src="../cad/previews/matte-silver.png" /><figcaption>Silver · matte</figcaption></figure>
+      <figure><img alt="Matte Glacier puck." src="../cad/previews/matte-glacier.png" /><figcaption>Glacier · matte</figcaption></figure>
+      <figure><img alt="Matte Burgundy puck." src="../cad/previews/matte-burgundy.png" /><figcaption>Burgundy · matte</figcaption></figure>
+      <figure><img alt="Matte Night Sky puck." src="../cad/previews/matte-night-sky.png" /><figcaption>Night Sky · matte</figcaption></figure>
+      <figure><img alt="Matte Star White puck." src="../cad/previews/matte-star-white.png" /><figcaption>Star White · matte</figcaption></figure>
+    </div>
 
     <h2>3D model</h2>
     <p>The factory STEP file is <code>cad/Takt-MagSafe-Listener-EVT-0.step</code>. These renders are the same enclosure. The tangerine ring is the recording light. Pale rings mark the Ø 1.20 mm microphone ports. The model is the outer form, not the mould, PCB, cell, or magnet steel.</p>
