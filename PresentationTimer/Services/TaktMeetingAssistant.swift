@@ -60,7 +60,9 @@ final class TaktMeetingAssistant: ObservableObject {
     private let diarizer: any TaktMeetingDiarizing
     private let liveListenStore: TaktLiveListenStore
     private let microphoneGranted: () -> Bool
+    private let magSafeStatus: () -> TaktMagSafeListenerStatus
     private let magSafeCurrentInput: () -> Bool
+    private let magSafePreferInput: () -> Void
     private let now: () -> Date
 
     private var listenTask: Task<Void, Never>?
@@ -88,8 +90,14 @@ final class TaktMeetingAssistant: ObservableObject {
         microphoneGranted: @escaping () -> Bool = {
             AVAudioApplication.shared.recordPermission == .granted
         },
+        magSafeStatus: @escaping () -> TaktMagSafeListenerStatus = {
+            TaktMagSafeListener.status()
+        },
         magSafeCurrentInput: @escaping () -> Bool = {
             TaktMagSafeListener.listenerIsCurrentInput()
+        },
+        magSafePreferInput: @escaping () -> Void = {
+            try? TaktMagSafeListener.preferListenerInput()
         },
         now: @escaping () -> Date = Date.init
     ) {
@@ -107,7 +115,9 @@ final class TaktMeetingAssistant: ObservableObject {
         self.diarizer = diarizer
         self.liveListenStore = liveListenStore ?? TaktLiveListenStore(directory: store.directory)
         self.microphoneGranted = microphoneGranted
+        self.magSafeStatus = magSafeStatus
         self.magSafeCurrentInput = magSafeCurrentInput
+        self.magSafePreferInput = magSafePreferInput
         self.now = now
         self.interpreterCapability = self.interpreterSlot?.capability ?? .rootedFallback
     }
@@ -129,7 +139,23 @@ final class TaktMeetingAssistant: ObservableObject {
     }
 
     func refreshHardware() {
-        hardware = TaktMagSafeListener.status()
+        hardware = magSafeStatus()
+    }
+
+    /// MagSafe capture is valid only when the accessory is the current input.
+    /// A listed-but-not-current port is not treated as the active microphone.
+    private func magSafeIsActiveInput(for source: TaktListenSource) -> Bool {
+        source != .magSafeListener || magSafeCurrentInput()
+    }
+
+    /// If the listener is still attached but iOS moved the route, ask for it
+    /// again. Capture continues only when that accessory is actually current.
+    private func restoreMagSafeInputIfNeeded(for source: TaktListenSource) {
+        guard source == .magSafeListener else { return }
+        refreshHardware()
+        guard hardware.connected, !magSafeCurrentInput() else { return }
+        magSafePreferInput()
+        refreshHardware()
     }
 
     /// Menu action under Meeting Actions. Always reports a real hardware result.
@@ -234,6 +260,9 @@ final class TaktMeetingAssistant: ObservableObject {
                 microphoneGranted: microphoneGranted(),
                 source: meeting.source,
                 magSafeConnected: hardware.connected,
+                // Launch has no live record session yet, so current-route is
+                // not meaningful. Capture still fail-closes unless MagSafe
+                // becomes the current input after the session starts.
                 magSafeIsCurrentInput: meeting.source != .magSafeListener || hardware.connected,
                 lastScenePhase: snapshot?.lastScenePhase ?? .background,
                 lastHeartbeatAt: snapshot?.lastHeartbeatAt ?? meeting.lastLiveCaptureAt,
@@ -289,6 +318,9 @@ final class TaktMeetingAssistant: ObservableObject {
         live.lastLiveCaptureAt = now()
         activeMeeting = live
         store.upsert(live)
+        if let name = live.audioFileName {
+            store.protectRecordingAudio(named: name)
+        }
         persistListenSnapshot(listeningActive: true, userStopped: false, interruptionPaused: false)
         watchAudioSession(source: source)
         TaktMeetingSampleStore.shared.start()
@@ -413,9 +445,10 @@ final class TaktMeetingAssistant: ObservableObject {
             kind: .ended,
             source: meeting.source,
             magSafeConnected: hardware.connected,
-            magSafeIsCurrentInput: meeting.source != .magSafeListener
-                || magSafeCurrentInput()
-                || hardware.connected,
+            // After a call the record session is down, so listed MagSafe is
+            // enough to attempt resume. Capture then fail-closes unless that
+            // accessory is the current input.
+            magSafeIsCurrentInput: meeting.source != .magSafeListener || hardware.connected,
             hasAudioInput: true
         )
         switch action {
@@ -473,6 +506,7 @@ final class TaktMeetingAssistant: ObservableObject {
         finishing?.cancel()
         if let name = activeMeeting?.audioFileName {
             TaktMeetingAudioLoader.mergeResumeSidecarIfNeeded(onto: store.audioFileURL(named: name))
+            store.protectRecordingAudio(named: name)
         }
         TaktMeetingSampleStore.shared.stop()
     }
@@ -552,6 +586,7 @@ final class TaktMeetingAssistant: ObservableObject {
         }
         if let name = activeMeeting?.audioFileName {
             TaktMeetingAudioLoader.mergeResumeSidecarIfNeeded(onto: store.audioFileURL(named: name))
+            store.protectStoredAudio(named: name)
         }
 
         guard var meeting = activeMeeting else {
@@ -620,6 +655,9 @@ final class TaktMeetingAssistant: ObservableObject {
         store.upsert(recovered)
         stopPhase = .interpreting
         recovered = await interpretAndLearn(recovered)
+        if let name = recovered.audioFileName {
+            store.protectStoredAudio(named: name)
+        }
         lastFinishedMeeting = recovered
         liveListenStore.clear()
         finishStopProgress()
@@ -744,6 +782,9 @@ final class TaktMeetingAssistant: ObservableObject {
             interpreted.interpretation = interpreter.interpret(meeting: interpreted, knowledge: store.knowledge)
         }
         store.upsert(interpreted)
+        if let name = interpreted.audioFileName {
+            store.protectStoredAudio(named: name)
+        }
         if let interpretation = interpreted.interpretation {
             store.learn(
                 from: interpreted,
@@ -975,14 +1016,22 @@ final class TaktMeetingAssistant: ObservableObject {
     }
 
     private func handleRouteChange() {
+        applyRouteChange(
+            hasAudioInput: !(AVAudioSession.sharedInstance().currentRoute.inputs.isEmpty)
+        )
+    }
+
+    /// Route-change policy used while a meeting is capturing. Tests pass the
+    /// input flag so they do not need a live `AVAudioSession`.
+    func applyRouteChange(hasAudioInput: Bool) {
         refreshHardware()
         guard isListening || isPausedForInterruption, let source = activeSource else { return }
-        let hasInput = !(AVAudioSession.sharedInstance().currentRoute.inputs.isEmpty)
+        restoreMagSafeInputIfNeeded(for: source)
         let action = TaktListenInterruptionPolicy.routeChangeAction(
             source: source,
             magSafeConnected: hardware.connected,
-            magSafeIsCurrentInput: source != .magSafeListener || magSafeCurrentInput() || hardware.connected,
-            hasAudioInput: hasInput
+            magSafeIsCurrentInput: magSafeIsActiveInput(for: source),
+            hasAudioInput: hasAudioInput
         )
         if case .halt(let reason) = action {
             Task { await haltListening(reason: reason) }
@@ -997,11 +1046,18 @@ final class TaktMeetingAssistant: ObservableObject {
         refreshHardware()
         let hasInput = !(AVAudioSession.sharedInstance().currentRoute.inputs.isEmpty)
         let reasonHint = interruptionReason(from: note)
+        let magSafeCurrent: Bool
+        if kind == .ended, source == .magSafeListener {
+            // Session may still be down; capture verifies current input on resume.
+            magSafeCurrent = hardware.connected
+        } else {
+            magSafeCurrent = magSafeIsActiveInput(for: source)
+        }
         let action = TaktListenInterruptionPolicy.interruptionAction(
             kind: kind,
             source: source,
             magSafeConnected: hardware.connected,
-            magSafeIsCurrentInput: source != .magSafeListener || magSafeCurrentInput() || hardware.connected,
+            magSafeIsCurrentInput: magSafeCurrent,
             hasAudioInput: hasInput || kind == .began
         )
         Task {

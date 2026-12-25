@@ -17,14 +17,18 @@ final class TaktMeetingAudioWriter: @unchecked Sendable {
            TaktMeetingAudioLoader.duration(of: url) > 0 {
             if Self.openForAppend(url: url, format: format, into: &extFile) {
                 sidecarURL = nil
+                TaktMeetingFileProtection.protectRecordingAudio(at: url)
             } else {
                 let sidecar = url.deletingPathExtension().appendingPathExtension("resume.caf")
                 sidecarURL = sidecar
                 file = try AVAudioFile(forWriting: sidecar, settings: format.settings)
+                TaktMeetingFileProtection.protectRecordingAudio(at: url)
+                TaktMeetingFileProtection.protectRecordingAudio(at: sidecar)
             }
         } else {
             sidecarURL = nil
             file = try AVAudioFile(forWriting: url, settings: format.settings)
+            TaktMeetingFileProtection.protectRecordingAudio(at: url)
         }
     }
 

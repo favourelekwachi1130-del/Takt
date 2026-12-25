@@ -31,13 +31,16 @@ final class TaktLiveListenStore {
 
     init(directory: URL? = nil) {
         let root = directory ?? Self.defaultDirectory()
-        try? FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        TaktMeetingFileProtection.prepareDirectory(root)
         url = root.appendingPathComponent("live-listen.json")
+        if FileManager.default.fileExists(atPath: url.path) {
+            TaktMeetingFileProtection.applyExistingMetadataProtection(at: url)
+        }
     }
 
     func save(_ snapshot: TaktLiveListenSnapshot) {
         guard let data = try? encoder.encode(snapshot) else { return }
-        try? data.write(to: url, options: .atomic)
+        TaktMeetingFileProtection.writeMetadata(data, to: url)
     }
 
     func load() -> TaktLiveListenSnapshot? {

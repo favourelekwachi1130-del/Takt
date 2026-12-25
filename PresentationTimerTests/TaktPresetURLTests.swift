@@ -98,6 +98,18 @@ final class TaktPresetURLTests: XCTestCase {
 
     // MARK: - Rejection
 
+    func testHTTPImportURLIsRejected() throws {
+        let preset = makePreset()
+        let url = try TaktPresetURL.shareURL(for: preset)
+        var components = try XCTUnwrap(URLComponents(url: url, resolvingAgainstBaseURL: false))
+        components.scheme = "http"
+        XCTAssertThrowsError(try TaktPresetURL.importPreset(from: try XCTUnwrap(components.url)))
+        components.host = "www.takt-it.com"
+        XCTAssertThrowsError(try TaktPresetURL.importPreset(from: try XCTUnwrap(components.url)))
+        components.host = "takt-app.org"
+        XCTAssertThrowsError(try TaktPresetURL.importPreset(from: try XCTUnwrap(components.url)))
+    }
+
     func testUnrelatedHostIsRejected() throws {
         let url = try TaktPresetURL.shareURL(for: makePreset())
         var components = try XCTUnwrap(URLComponents(url: url, resolvingAgainstBaseURL: false))

@@ -158,6 +158,7 @@ enum TaktMeetingAudioLoader {
         do {
             try appendRecording(from: sidecar, onto: url)
             try FileManager.default.removeItem(at: sidecar)
+            TaktMeetingFileProtection.protectRecordingAudio(at: url)
         } catch {
             // Keep the sidecar so a later Stop can try the merge again.
         }

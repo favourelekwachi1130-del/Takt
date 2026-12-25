@@ -74,7 +74,7 @@ enum TaktPresetURL {
             return queryItemP(from: url)
         }
 
-        if scheme == "https" || scheme == "http" {
+        if scheme == "https" {
             guard isApprovedWebHost(url.host) else { return nil }
             guard pathMatchesImport(url.path) else { return nil }
             return queryItemP(from: url)

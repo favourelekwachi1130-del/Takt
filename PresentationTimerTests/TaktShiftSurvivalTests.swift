@@ -368,6 +368,52 @@ final class TaktShiftSurvivalTests: XCTestCase {
         )
     }
 
+    func testListedButNotCurrentMagSafeIsNotTreatedAsTheActiveMic() {
+        XCTAssertFalse(
+            TaktMagSafeListener.captureAllowed(connected: true, isCurrentInput: false)
+        )
+        XCTAssertTrue(
+            TaktMagSafeListener.captureAllowed(connected: true, isCurrentInput: true)
+        )
+        XCTAssertEqual(
+            TaktListenInterruptionPolicy.routeChangeAction(
+                source: .magSafeListener,
+                magSafeConnected: true,
+                magSafeIsCurrentInput: false,
+                hasAudioInput: true
+            ),
+            .halt(.magSafeDisconnected)
+        )
+        XCTAssertEqual(
+            TaktListenInterruptionPolicy.interruptionAction(
+                kind: .ended,
+                source: .magSafeListener,
+                magSafeConnected: true,
+                magSafeIsCurrentInput: false,
+                hasAudioInput: true
+            ),
+            .halt(.magSafeDisconnected)
+        )
+        XCTAssertEqual(
+            TaktListenResumePolicy.decision(
+                TaktListenResumePolicy.Inputs(
+                    listeningWasActive: true,
+                    unfinishedMeeting: true,
+                    consentRecorded: true,
+                    microphoneGranted: true,
+                    source: .magSafeListener,
+                    magSafeConnected: true,
+                    magSafeIsCurrentInput: false,
+                    lastScenePhase: .background,
+                    lastHeartbeatAt: Date(timeIntervalSince1970: 70_000),
+                    now: Date(timeIntervalSince1970: 70_000),
+                    userStopped: false
+                )
+            ),
+            .blockedMagSafe
+        )
+    }
+
     func testMagSafeDisconnectNeverFallsBackToThePhoneMic() {
         XCTAssertEqual(
             TaktListenInterruptionPolicy.magSafeRouteHalt(source: .magSafeListener, magSafeConnected: false),
@@ -413,6 +459,63 @@ final class TaktShiftSurvivalTests: XCTestCase {
         let reloaded = TaktMeetingStore(directory: directory)
         XCTAssertEqual(reloaded.unfinishedMeetings.count, 1)
         XCTAssertEqual(reloaded.unfinishedMeetings.first?.lines.first?.text, "We opened with the tape.")
+        XCTAssertNotNil(reloaded.audioURL(for: reloaded.unfinishedMeetings[0]))
+
+        let meetingsURL = directory.appendingPathComponent("meetings.json")
+        XCTAssertTrue(FileManager.default.fileExists(atPath: meetingsURL.path))
+        XCTAssertFalse((try? Data(contentsOf: meetingsURL))?.isEmpty ?? true)
+        #if os(iOS)
+        if let protection = try? FileManager.default.attributesOfItem(atPath: meetingsURL.path)[.protectionKey] as? FileProtectionType {
+            XCTAssertNotEqual(protection, .none)
+            XCTAssertTrue(
+                protection == .complete
+                    || protection == .completeUntilFirstUserAuthentication
+                    || protection == .completeUnlessOpen
+            )
+        }
+        #endif
+    }
+
+    func testProtectedMeetingMetadataRemainsReadableForResume() throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        let store = TaktMeetingStore(directory: directory)
+        let started = Date(timeIntervalSince1970: 1_800_100_050)
+        store.upsert(
+            TaktMeetingRecord(
+                id: UUID(),
+                title: "Protected standup",
+                startedAt: started,
+                endedAt: nil,
+                source: .iPhoneMicrophone,
+                lines: [
+                    TaktTranscriptLine(spokenAt: started, text: "Keep this line.", isFinal: true)
+                ],
+                interpretation: nil,
+                consentGrantedAt: started,
+                audioFileName: "protected.caf",
+                speakerSense: .pause,
+                listeningWasActive: true
+            )
+        )
+        try Data("caf".utf8).write(to: store.audioFileURL(named: "protected.caf"))
+        store.protectRecordingAudio(named: "protected.caf")
+
+        let listenStore = TaktLiveListenStore(directory: directory)
+        listenStore.save(
+            TaktLiveListenSnapshot(
+                meetingID: store.unfinishedMeetings[0].id,
+                listeningActive: true,
+                userStopped: false,
+                source: .iPhoneMicrophone,
+                lastHeartbeatAt: started,
+                lastScenePhase: .background,
+                interruptionPaused: false
+            )
+        )
+
+        let reloaded = TaktMeetingStore(directory: directory)
+        XCTAssertEqual(reloaded.unfinishedMeetings.first?.lines.first?.text, "Keep this line.")
+        XCTAssertEqual(TaktLiveListenStore(directory: directory).load()?.listeningActive, true)
         XCTAssertNotNil(reloaded.audioURL(for: reloaded.unfinishedMeetings[0]))
     }
 

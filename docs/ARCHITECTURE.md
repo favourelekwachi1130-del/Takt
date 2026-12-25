@@ -191,7 +191,9 @@ TaktMeetingStore.knowledge  ◄──  TaktKnowledgeLearner
 
 - **Hardware seam** (`TaktMagSafeListener`): the accessory is an audio input whose
   name contains `Takt` and a listener/MagSafe token. Status is read from the route;
-  the app does not invent a connection.
+  the app does not invent a connection. MagSafe capture stays fail-closed unless
+  that accessory is the current input; a listed-but-not-current port never counts
+  as the active microphone, and the phone mic is never a fallback.
 - **Verbatim lines** (`TaktTranscriptLine`): each finished line keeps `id`, `spokenAt`,
   the spoken words, optional language, anonymous `speakerIndex`, display label, and
   `turnIndex`. CAF re-reads that replace a truncated live window keep the full

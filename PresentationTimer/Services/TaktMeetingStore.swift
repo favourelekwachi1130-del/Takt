@@ -25,12 +25,17 @@ final class TaktMeetingStore: ObservableObject {
     init(directory: URL? = nil) {
         let root = directory ?? Self.defaultDirectory()
         self.directory = root
-        try? FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        TaktMeetingFileProtection.prepareDirectory(root)
         meetingsURL = root.appendingPathComponent("meetings.json")
         knowledgeURL = root.appendingPathComponent("knowledge.json")
         audioDirectory = root.appendingPathComponent("audio", isDirectory: true)
-        try? FileManager.default.createDirectory(at: audioDirectory, withIntermediateDirectories: true)
+        TaktMeetingFileProtection.prepareDirectory(audioDirectory)
         load()
+        TaktMeetingFileProtection.protectExistingMeetingFiles(
+            meetingsURL: meetingsURL,
+            knowledgeURL: knowledgeURL,
+            audioDirectory: audioDirectory
+        )
     }
 
     var unfinishedMeetings: [TaktMeetingRecord] {
@@ -118,19 +123,105 @@ final class TaktMeetingStore: ObservableObject {
         }
     }
 
+    func protectRecordingAudio(named name: String) {
+        TaktMeetingFileProtection.protectRecordingAudio(at: audioFileURL(named: name))
+        TaktMeetingFileProtection.protectRecordingAudio(
+            at: TaktMeetingAudioLoader.resumeSidecarURL(for: audioFileURL(named: name))
+        )
+    }
+
+    func protectStoredAudio(named name: String) {
+        TaktMeetingFileProtection.protectStoredAudio(at: audioFileURL(named: name))
+        TaktMeetingFileProtection.protectStoredAudio(
+            at: TaktMeetingAudioLoader.resumeSidecarURL(for: audioFileURL(named: name))
+        )
+    }
+
     private func saveMeetings() {
         guard let data = try? encoder.encode(meetings) else { return }
-        try? data.write(to: meetingsURL, options: .atomic)
+        TaktMeetingFileProtection.writeMetadata(data, to: meetingsURL)
     }
 
     private func saveKnowledge() {
         guard let data = try? encoder.encode(knowledge) else { return }
-        try? data.write(to: knowledgeURL, options: .atomic)
+        TaktMeetingFileProtection.writeMetadata(data, to: knowledgeURL)
     }
 
     private static func defaultDirectory() -> URL {
         let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first
             ?? FileManager.default.temporaryDirectory
         return base.appendingPathComponent("TaktMeetings", isDirectory: true)
+    }
+}
+
+/// iOS Data Protection for meeting audio, transcripts, and metadata.
+/// Live CAF files stay `completeUnlessOpen` so a locked phone can keep writing.
+/// Metadata prefers complete protection and falls back only when a locked-phone
+/// persist must still succeed so resume can recover the meeting.
+enum TaktMeetingFileProtection {
+    static func prepareDirectory(_ url: URL) {
+        try? FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
+        apply(.completeUntilFirstUserAuthentication, to: url)
+    }
+
+    static func writeMetadata(_ data: Data, to url: URL) {
+        do {
+            try data.write(to: url, options: [.atomic, .completeFileProtection])
+            apply(.complete, to: url)
+        } catch {
+            try? data.write(
+                to: url,
+                options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication]
+            )
+            apply(.completeUntilFirstUserAuthentication, to: url)
+        }
+    }
+
+    static func protectRecordingAudio(at url: URL) {
+        apply(.completeUnlessOpen, to: url)
+    }
+
+    static func protectStoredAudio(at url: URL) {
+        guard FileManager.default.fileExists(atPath: url.path) else { return }
+        do {
+            try FileManager.default.setAttributes(
+                [.protectionKey: FileProtectionType.complete],
+                ofItemAtPath: url.path
+            )
+        } catch {
+            apply(.completeUnlessOpen, to: url)
+        }
+    }
+
+    static func applyExistingMetadataProtection(at url: URL) {
+        apply(.complete, to: url)
+    }
+
+    static func protectExistingMeetingFiles(
+        meetingsURL: URL,
+        knowledgeURL: URL,
+        audioDirectory: URL
+    ) {
+        if FileManager.default.fileExists(atPath: meetingsURL.path) {
+            apply(.complete, to: meetingsURL)
+        }
+        if FileManager.default.fileExists(atPath: knowledgeURL.path) {
+            apply(.complete, to: knowledgeURL)
+        }
+        let audioFiles = (try? FileManager.default.contentsOfDirectory(
+            at: audioDirectory,
+            includingPropertiesForKeys: nil
+        )) ?? []
+        for file in audioFiles {
+            protectStoredAudio(at: file)
+        }
+    }
+
+    private static func apply(_ protection: FileProtectionType, to url: URL) {
+        guard FileManager.default.fileExists(atPath: url.path) else { return }
+        try? FileManager.default.setAttributes(
+            [.protectionKey: protection],
+            ofItemAtPath: url.path
+        )
     }
 }

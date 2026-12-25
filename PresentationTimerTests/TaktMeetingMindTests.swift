@@ -215,6 +215,34 @@ final class TaktMeetingMindTests: XCTestCase {
         )
     }
 
+    func testListedButNotCurrentMagSafeRouteHaltsInsteadOfUsingThePhoneMic() async {
+        let store = TaktMeetingStore(directory: FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true))
+        let hardware = MagSafeHardwareProbe(connected: true, currentInput: true)
+        let assistant = TaktMeetingAssistant(
+            store: store,
+            transcriber: ScriptedMeetingTranscriber(chunks: [
+                TaktTranscriptChunk(text: "Keep the MagSafe opening.", isFinal: true)
+            ]),
+            diarizer: TaktNoOpMeetingDiarizer(),
+            magSafeStatus: { hardware.status },
+            magSafeCurrentInput: { hardware.currentInput },
+            magSafePreferInput: { hardware.preferCount += 1 }
+        )
+
+        assistant.startListening(title: "MagSafe standup", source: .magSafeListener, consentGranted: true)
+        try? await Task.sleep(for: .milliseconds(50))
+        XCTAssertTrue(assistant.isListening)
+
+        hardware.currentInput = false
+        assistant.applyRouteChange(hasAudioInput: true)
+        try? await Task.sleep(for: .milliseconds(50))
+
+        XCTAssertFalse(assistant.isListening)
+        XCTAssertEqual(assistant.lastError, TaktListenHaltReason.magSafeDisconnected.userMessage)
+        XCTAssertEqual(store.unfinishedMeetings.first?.lines.first?.text, "Keep the MagSafe opening.")
+        XCTAssertGreaterThan(hardware.preferCount, 0)
+    }
+
     func testAssistantLearnsFromAFinishedIPhoneRecording() async {
         let store = TaktMeetingStore(directory: FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true))
         let transcriber = ScriptedMeetingTranscriber(chunks: [
@@ -668,6 +696,24 @@ final class TaktMeetingMindTests: XCTestCase {
                 )
             },
             interpretation: nil
+        )
+    }
+}
+
+private final class MagSafeHardwareProbe: @unchecked Sendable {
+    var connected: Bool
+    var currentInput: Bool
+    var preferCount = 0
+
+    init(connected: Bool, currentInput: Bool) {
+        self.connected = connected
+        self.currentInput = currentInput
+    }
+
+    var status: TaktMagSafeListenerStatus {
+        TaktMagSafeListenerStatus(
+            connected: connected,
+            inputName: connected ? "Takt MagSafe Listener" : nil
         )
     }
 }

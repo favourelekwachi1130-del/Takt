@@ -31,11 +31,20 @@ enum TaktMagSafeListener {
 
     /// Prefer the MagSafe input when the user chose that source and it is connected.
     /// Call after the audio session is active so the category change cannot drop it.
+    /// Capture stays off unless that accessory is the current input afterwards.
     static func preferListenerInput(session: AVAudioSession = .sharedInstance()) throws {
         guard let port = (session.availableInputs ?? []).first(where: { isListenerPort($0) }) else {
             throw TaktListenError.magSafeListenerUnavailable
         }
         try session.setPreferredInput(port)
+        guard listenerIsCurrentInput(session: session) else {
+            throw TaktListenError.magSafeListenerUnavailable
+        }
+    }
+
+    /// Listed hardware is not enough. MagSafe capture requires the current input.
+    static func captureAllowed(connected: Bool, isCurrentInput: Bool) -> Bool {
+        connected && isCurrentInput
     }
 
     static func isListenerPort(_ port: AVAudioSessionPortDescription) -> Bool {
