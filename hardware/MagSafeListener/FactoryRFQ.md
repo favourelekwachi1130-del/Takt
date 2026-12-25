@@ -7,7 +7,8 @@ that you can build the microphone array and USB Audio Class 2.0 identity, or
 name the audio partner who will.
 
 This is a specified desk puck, not an open design brief. Build to
-[`PrototypeDesign.md`](PrototypeDesign.md) and the drawings in [`drawings/`](drawings/).
+[`PrototypeDesign.md`](PrototypeDesign.md), the drawings in [`drawings/`](drawings/),
+and the STEP model [`cad/Takt-MagSafe-Listener-EVT-0.step`](cad/Takt-MagSafe-Listener-EVT-0.step).
 If a locked dimension cannot be met, stop and ask. Do not substitute a different
 form, a Bluetooth link, or a generic USB microphone name.
 

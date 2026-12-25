@@ -16,14 +16,16 @@
     <rect x="226" y="306" width="48" height="8" rx="4"/>
     <rect x="236" y="320" width="28" height="8" rx="4"/>
   </g>
-  <circle cx="250" cy="126" r="4.5" fill="#f7f7f5" stroke="#1d1d1f"/>
-  <circle cx="434" cy="310" r="4.5" fill="#f7f7f5" stroke="#1d1d1f"/>
-  <circle cx="250" cy="494" r="4.5" fill="#f7f7f5" stroke="#1d1d1f"/>
-  <circle cx="66" cy="310" r="4.5" fill="#f7f7f5" stroke="#1d1d1f"/>
-  <text x="250" y="118" text-anchor="middle" font-family="Inter, Helvetica, Arial, sans-serif" font-size="11" fill="#1d1d1f">MIC 1</text>
-  <text x="448" y="314" font-family="Inter, Helvetica, Arial, sans-serif" font-size="11" fill="#1d1d1f">MIC 2</text>
-  <text x="250" y="516" text-anchor="middle" font-family="Inter, Helvetica, Arial, sans-serif" font-size="11" fill="#1d1d1f">MIC 3</text>
-  <text x="28" y="314" font-family="Inter, Helvetica, Arial, sans-serif" font-size="11" fill="#1d1d1f">MIC 4</text>
+  <circle cx="380" cy="180" r="4.5" fill="#f7f7f5" stroke="#1d1d1f"/>
+  <circle cx="120" cy="180" r="4.5" fill="#f7f7f5" stroke="#1d1d1f"/>
+  <circle cx="120" cy="440" r="4.5" fill="#f7f7f5" stroke="#1d1d1f"/>
+  <circle cx="380" cy="440" r="4.5" fill="#f7f7f5" stroke="#1d1d1f"/>
+  <rect x="238" y="488" width="24" height="8" rx="4" fill="#1d1d1f"/>
+  <text x="392" y="118" font-family="Inter, Helvetica, Arial, sans-serif" font-size="11" fill="#1d1d1f">MIC 1 · 45°</text>
+  <text x="48" y="118" font-family="Inter, Helvetica, Arial, sans-serif" font-size="11" fill="#1d1d1f">MIC 2 · 135°</text>
+  <text x="48" y="508" font-family="Inter, Helvetica, Arial, sans-serif" font-size="11" fill="#1d1d1f">MIC 3 · 225°</text>
+  <text x="392" y="508" font-family="Inter, Helvetica, Arial, sans-serif" font-size="11" fill="#1d1d1f">MIC 4 · 315°</text>
+  <text x="250" y="528" text-anchor="middle" font-family="Inter, Helvetica, Arial, sans-serif" font-size="11" fill="#1d1d1f">USB-C rear</text>
 
   <!-- diameter -->
   <line x1="66" y1="548" x2="434" y2="548" stroke="#1d1d1f"/>
@@ -33,14 +35,17 @@
   <text x="250" y="590" text-anchor="middle" font-family="Inter, Helvetica, Arial, sans-serif" font-size="12" fill="#6e6e73">Pad Ø 56.0 · ring OD Ø 60.0</text>
 
   <!-- Side view -->
-  <text x="760" y="108" text-anchor="middle" font-family="Inter, Helvetica, Arial, sans-serif" font-size="14" fill="#1d1d1f">Side</text>
+  <text x="760" y="108" text-anchor="middle" font-family="Inter, Helvetica, Arial, sans-serif" font-size="14" fill="#1d1d1f">Rear</text>
   <rect x="576" y="286" width="368" height="96" rx="8" fill="#3a3a3c" stroke="#1d1d1f" stroke-width="1.5"/>
   <rect x="688" y="274" width="144" height="16" rx="3" fill="#2c2c2e" stroke="#1d1d1f"/>
   <rect x="680" y="270" width="8" height="8" fill="#fa8514"/>
   <rect x="832" y="270" width="8" height="8" fill="#fa8514"/>
-  <rect x="928" y="326" width="16" height="18" rx="2" fill="#1d1d1f"/>
+  <rect x="744" y="326" width="32" height="16" rx="8" fill="#1d1d1f"/>
   <circle cx="620" cy="350" r="4.5" fill="#f7f7f5" stroke="#1d1d1f"/>
-  <text x="948" y="340" font-family="Inter, Helvetica, Arial, sans-serif" font-size="12" fill="#1d1d1f">USB-C</text>
+  <circle cx="900" cy="350" r="4.5" fill="#f7f7f5" stroke="#1d1d1f"/>
+  <text x="760" y="322" text-anchor="middle" font-family="Inter, Helvetica, Arial, sans-serif" font-size="12" fill="#f7f7f5">USB-C</text>
+  <text x="608" y="368" font-family="Inter, Helvetica, Arial, sans-serif" font-size="11" fill="#f7f7f5">MIC</text>
+  <text x="888" y="368" font-family="Inter, Helvetica, Arial, sans-serif" font-size="11" fill="#f7f7f5">MIC</text>
   <text x="760" y="258" text-anchor="middle" font-family="Inter, Helvetica, Arial, sans-serif" font-size="12" fill="#1d1d1f">Pad +0.40</text>
 
   <line x1="560" y1="286" x2="560" y2="382" stroke="#1d1d1f"/>

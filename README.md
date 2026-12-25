@@ -172,7 +172,7 @@ xcodebuild \
 | `WebHostingTemplate/` | Public site for `takt-it.com`: home, privacy, AASA file, `/import/` fallback, `_headers` / `_redirects` |
 | `scripts/` | Helper scripts (see below) |
 | `docs/` | `ARCHITECTURE.md`, `MagSafeListener.md`, `MacCheckout.md`, `DomainHosting.md`, unpublished Cloudflare deploy notes, `preset.schema.json`, `OptionalCloud.md` |
-| `hardware/MagSafeListener/` | EVT-0 MagSafe listener prototype design, drawings, and factory RFQ |
+| `hardware/MagSafeListener/` | EVT-0 MagSafe listener prototype design, drawings, 3D model, and factory RFQ |
 
 ## Sharing & universal links (takt-it.com)
 

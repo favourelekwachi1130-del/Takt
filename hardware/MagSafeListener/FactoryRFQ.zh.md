@@ -6,7 +6,8 @@
 USB Audio Class 2.0 身份，或指出负责音频的合作方。
 
 这是已锁定的桌面圆盘设计，不是开放式外观需求。请按
-[`PrototypeDesign.md`](PrototypeDesign.md) 与 [`drawings/`](drawings/) 图纸制作。
+[`PrototypeDesign.md`](PrototypeDesign.md)、[`drawings/`](drawings/) 图纸，以及
+[`cad/Takt-MagSafe-Listener-EVT-0.step`](cad/Takt-MagSafe-Listener-EVT-0.step) 三维模型制作。
 如果无法满足锁定尺寸，请先确认，不要改成其他外形、蓝牙连接，或通用 USB
 麦克风名称。
 

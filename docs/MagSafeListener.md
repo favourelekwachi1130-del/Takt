@@ -31,5 +31,6 @@ Until that piece exists, meetings use the iPhone microphone.
 
 The locked factory design for the first physical unit is in
 [`hardware/MagSafeListener/`](../hardware/MagSafeListener/README.md).
-That pack specifies a USB-C desk puck named `Takt MagSafe Listener`.
+That pack specifies a USB-C desk puck named `Takt MagSafe Listener`, with a
+STEP enclosure in [`hardware/MagSafeListener/cad/`](../hardware/MagSafeListener/cad/Model.md).
 The hardware is still unbuilt.

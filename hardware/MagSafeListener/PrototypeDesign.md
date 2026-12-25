@@ -58,6 +58,9 @@ Drawings: [`drawings/01-general-arrangement.svg`](drawings/01-general-arrangemen
 [`drawings/02-top.svg`](drawings/02-top.svg),
 [`drawings/03-side.svg`](drawings/03-side.svg).
 
+3D enclosure: [`cad/Takt-MagSafe-Listener-EVT-0.step`](cad/Takt-MagSafe-Listener-EVT-0.step).
+How to open and rebuild it: [`cad/Model.md`](cad/Model.md).
+
 ## 4. Magnets and phone alignment
 
 The pad uses a MagSafe accessory magnet ring so a MagSafe-capable iPhone
@@ -82,7 +85,7 @@ chip. Retail use of MagSafe marks needs a separate licensing review.
 | --- | --- |
 | Count | 4 |
 | Type | Far-field MEMS, PDM or analog |
-| Placement | 90° spacing on the side wall, 8.0 mm above the base |
+| Placement | 90° spacing on the side wall, 8.0 mm above the base, clocked at 45°, 135°, 225°, and 315° so no port shares the USB-C rear station |
 | Port | Ø 1.20 acoustic hole, hydrophobic mesh behind the wall |
 | Axis | Port centre on a Ø 92.0 circle, facing outward |
 | Mix | On-puck mix to one mono channel before USB |
@@ -121,7 +124,7 @@ its only power source.
 
 | Feature | Requirement |
 | --- | --- |
-| Receptacle | USB-C, rear centre, 8.0 mm above the base |
+| Receptacle | USB-C, rear centre, 8.0 mm above the base. Rear is the 270° station. Microphone ports sit 45° off that axis. |
 | Cable in the kit | USB-C to USB-C, 300 mm, graphite |
 | Class | USB Audio Class 2.0, class-compliant, no custom driver |
 | Sample format | 48 kHz, 16-bit or 24-bit, mono |

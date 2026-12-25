@@ -20,7 +20,9 @@ factories wait. See [`Producers.md`](Producers.md).
 | [`FactoryRFQ.zh.md`](FactoryRFQ.zh.md) | Same quote request in Chinese |
 | [`AcceptanceTests.md`](AcceptanceTests.md) | Pass/fail checks before a unit is accepted |
 | [`drawings/`](drawings/) | Dimensioned SVG drawings |
-| [`share/Takt-MagSafe-Listener-EVT-0.html`](share/Takt-MagSafe-Listener-EVT-0.html) | One printable page with the design, drawings, and RFQ |
+| [`cad/Takt-MagSafe-Listener-EVT-0.step`](cad/Takt-MagSafe-Listener-EVT-0.step) | 3D enclosure the factory can open |
+| [`cad/Model.md`](cad/Model.md) | How to open and rebuild the 3D model |
+| [`share/Takt-MagSafe-Listener-EVT-0.html`](share/Takt-MagSafe-Listener-EVT-0.html) | One printable page with the design, drawings, 3D previews, and RFQ |
 
 ## Identity the app already requires
 
