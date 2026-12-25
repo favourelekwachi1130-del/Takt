@@ -64,11 +64,20 @@
     ring.style.strokeDashoffset = "0";
   }
 
+  var IDLE_TTL_MS = 300000;
+  var RAPID_WINDOW_MS = 8000;
+  var RAPID_LIMIT = 3;
+  var FAIL_LIMIT = 3;
   var turnstileToken = "";
   var widgetId = null;
   var grantExpiresAt = 0;
+  var idleTtlMs = IDLE_TTL_MS;
+  var lastActivityAt = Date.now();
   var turnstileReady = false;
   var turnstileFailed = false;
+  var failedStarts = 0;
+  var recentStarts = [];
+  var idleWatch = null;
 
   function format(seconds) {
     var whole = Math.max(0, Math.ceil(seconds));
@@ -116,32 +125,16 @@
     }
   }
 
-  function tick() {
-    remaining = Math.max(0, remaining - 1);
-    if (remaining === 0) {
-      running = false;
-      clearInterval(timer);
-      timer = null;
-      grantExpiresAt = 0;
-    }
-    render();
+  function noteActivity() {
+    lastActivityAt = Date.now();
   }
 
-  function beginClock() {
-    if (remaining <= 0) remaining = total;
-    running = true;
-    if (!timer) timer = setInterval(tick, 1000);
-    starting = false;
-    setTurnstileMessage("");
-    render();
-  }
-
-  function needsFreshCheck() {
-    return remaining === total || remaining <= 0;
+  function idleExpired() {
+    return Date.now() - lastActivityAt > idleTtlMs;
   }
 
   function grantIsFresh() {
-    return grantExpiresAt > Date.now();
+    return grantExpiresAt > Date.now() && !idleExpired();
   }
 
   function resetTurnstile() {
@@ -153,6 +146,41 @@
         /* The widget can be gone after a failed load. */
       }
     }
+  }
+
+  function rearmCheck(message) {
+    grantExpiresAt = 0;
+    turnstileToken = "";
+    resetTurnstile();
+    if (message) setTurnstileMessage(message);
+  }
+
+  function rapidRetry() {
+    var now = Date.now();
+    recentStarts = recentStarts.filter(function (stamp) { return now - stamp < RAPID_WINDOW_MS; });
+    recentStarts.push(now);
+    return recentStarts.length >= RAPID_LIMIT;
+  }
+
+  function tick() {
+    remaining = Math.max(0, remaining - 1);
+    noteActivity();
+    if (remaining === 0) {
+      running = false;
+      clearInterval(timer);
+      timer = null;
+    }
+    render();
+  }
+
+  function beginClock() {
+    if (remaining <= 0) remaining = total;
+    running = true;
+    noteActivity();
+    if (!timer) timer = setInterval(tick, 1000);
+    starting = false;
+    setTurnstileMessage("");
+    render();
   }
 
   function loadTurnstileScript() {
@@ -200,9 +228,7 @@
         setTurnstileMessage("");
       },
       "expired-callback": function () {
-        turnstileToken = "";
-        grantExpiresAt = 0;
-        setTurnstileMessage("The check expired. Start again.");
+        rearmCheck("The check expired. Start again.");
       },
       "error-callback": function () {
         turnstileToken = "";
@@ -220,18 +246,28 @@
   function prepareTurnstile() {
     if (!turnstileSlot) return Promise.resolve();
     return fetch("/api/turnstile/config", { credentials: "same-origin" })
-      .then(function (response) { return response.json().then(function (body) { return { ok: response.ok, body: body }; }); })
+      .then(function (response) { return response.json().then(function (body) { return { ok: response.ok, status: response.status, body: body }; }); })
       .then(function (result) {
+        if (result.status === 429) {
+          throw new Error("rate-limited");
+        }
         if (!result.ok || !result.body || !result.body.sitekey) {
           throw new Error("config");
+        }
+        if (result.body.idleTtlSeconds) {
+          idleTtlMs = Number(result.body.idleTtlSeconds) * 1000;
         }
         return loadTurnstileScript().then(function () {
           renderWidget(result.body.sitekey);
           turnstileReady = true;
         });
       })
-      .catch(function () {
+      .catch(function (error) {
         turnstileReady = false;
+        if (error && error.message === "rate-limited") {
+          setTurnstileMessage("Too many checks. Wait a minute, then start again.");
+          return;
+        }
         setTurnstileMessage("The check could not load. Try again.");
       });
   }
@@ -258,6 +294,18 @@
     });
   }
 
+  function noteFailedStart(message) {
+    failedStarts += 1;
+    resetTurnstile();
+    if (failedStarts >= FAIL_LIMIT) {
+      rearmCheck("Several checks failed. Complete a new check, then start.");
+    } else {
+      setTurnstileMessage(message);
+    }
+    starting = false;
+    render();
+  }
+
   function verifyAndStart() {
     starting = true;
     turnstileFailed = false;
@@ -275,40 +323,50 @@
           body: JSON.stringify({ token: token })
         }).then(function (response) {
           return response.json().then(function (body) {
-            return { ok: response.ok, body: body };
+            return { ok: response.ok, status: response.status, body: body };
           });
         });
       })
       .then(function (result) {
         resetTurnstile();
+        if (result.status === 429) {
+          noteFailedStart("Too many starts. Wait a minute, then try again.");
+          return;
+        }
         if (!result.ok || !result.body || !result.body.ok) {
           var reason = result.body && result.body.error;
           if (reason === "expired" || reason === "expired-or-duplicate") {
-            setTurnstileMessage("The check expired. Start again.");
+            noteFailedStart("The check expired. Start again.");
           } else if (reason === "missing-token") {
-            setTurnstileMessage("Complete the check, then start.");
+            noteFailedStart("Complete the check, then start.");
           } else {
-            setTurnstileMessage("The check did not pass. Try again.");
+            noteFailedStart("The check did not pass. Try again.");
           }
-          starting = false;
-          render();
           return;
         }
-        grantExpiresAt = Number(result.body.expiresAt) || (Date.now() + 120000);
+        failedStarts = 0;
+        recentStarts = [];
+        if (result.body.idleTtlSeconds) {
+          idleTtlMs = Number(result.body.idleTtlSeconds) * 1000;
+        }
+        grantExpiresAt = Number(result.body.expiresAt) || (Date.now() + idleTtlMs);
         if (!grantIsFresh()) {
-          setTurnstileMessage("The check expired. Start again.");
-          starting = false;
-          render();
+          noteFailedStart("The check expired. Start again.");
           return;
         }
         beginClock();
       })
       .catch(function () {
-        resetTurnstile();
-        setTurnstileMessage("The check did not pass. Try again.");
-        starting = false;
-        render();
+        noteFailedStart("The check did not pass. Try again.");
       });
+  }
+
+  function watchIdle() {
+    if (running || starting) return;
+    if (grantExpiresAt && idleExpired()) {
+      rearmCheck("This visit went idle. Start again.");
+      render();
+    }
   }
 
   window.taktTurnstile = {
@@ -320,6 +378,7 @@
 
   start.addEventListener("click", function () {
     if (starting) return;
+    noteActivity();
     if (running) {
       running = false;
       if (timer) {
@@ -329,19 +388,33 @@
       render();
       return;
     }
-    if (!needsFreshCheck()) {
-      running = true;
-      if (!timer) timer = setInterval(tick, 1000);
-      render();
+    if (remaining > 0 && remaining < total) {
+      if (grantIsFresh()) {
+        running = true;
+        if (!timer) timer = setInterval(tick, 1000);
+        render();
+        return;
+      }
+      rearmCheck("This visit went idle. Start again.");
+      verifyAndStart();
       return;
     }
-    if (grantIsFresh()) {
+    if (grantIsFresh() && !rapidRetry()) {
       beginClock();
       return;
+    }
+    if (rapidRetry()) {
+      rearmCheck("Too many starts. Complete the check again.");
     }
     verifyAndStart();
   });
 
-  prepareTurnstile();
+  document.addEventListener("pointerdown", noteActivity, { passive: true });
+  document.addEventListener("keydown", noteActivity);
+  document.addEventListener("visibilitychange", function () {
+    if (document.visibilityState === "visible") watchIdle();
+  });
+  idleWatch = window.setInterval(watchIdle, 15000);
+
   render();
 })();

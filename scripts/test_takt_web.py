@@ -17,7 +17,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from serve_takt_web import AASA_PATH, SITE_ROOT, TaktSiteHandler
-from turnstile_gate import DUMMY_TOKEN, reset_used_tokens
+from turnstile_gate import DUMMY_TOKEN, START_RATE_LIMIT, reset_rate_limits, reset_used_tokens
 
 FORBIDDEN_HERO = (
     "whisperkit",
@@ -42,6 +42,10 @@ class TaktWebTests(unittest.TestCase):
     def tearDownClass(cls) -> None:
         cls.server.shutdown()
         cls.server.server_close()
+
+    def setUp(self) -> None:
+        reset_used_tokens()
+        reset_rate_limits()
 
     def fetch(self, path: str) -> tuple[int, dict[str, str], bytes]:
         conn = HTTPConnection("127.0.0.1", self.port, timeout=5)
@@ -240,6 +244,11 @@ class TaktWebTests(unittest.TestCase):
         self.assertEqual(headers.get("referrer-policy"), "no-referrer")
         self.assertIn("microphone=()", headers.get("permissions-policy", ""))
         self.assertIn("img-src 'self'", csp)
+        self.assertIn("max-age=60", headers.get("cache-control", ""))
+        self.assertIn("max-age=86400", css_headers.get("cache-control", ""))
+        self.assertIn("max-age=86400", js_headers.get("cache-control", ""))
+        self.assertIn("max-age=604800", shot_headers.get("cache-control", ""))
+        self.assertIn("max-age=604800", mark_headers.get("cache-control", ""))
 
     def test_generated_human_photos_are_not_public(self) -> None:
         home_status, _, home = self.fetch("/")
@@ -278,7 +287,8 @@ class TaktWebTests(unittest.TestCase):
         self.assertTrue(payload["ok"])
         self.assertTrue(payload["sitekey"])
         self.assertEqual(payload["tokenTtlSeconds"], 300)
-        self.assertEqual(payload["grantTtlSeconds"], 120)
+        self.assertEqual(payload["grantTtlSeconds"], 300)
+        self.assertEqual(payload["idleTtlSeconds"], 300)
         public_files = [
             SITE_ROOT / "index.html",
             SITE_ROOT / "site.js",
@@ -311,7 +321,8 @@ class TaktWebTests(unittest.TestCase):
         ok_status, ok_headers, granted = self.post_json("/api/demo/start", {"token": "local-pass:once"})
         self.assertEqual(ok_status, 200)
         self.assertTrue(granted["ok"])
-        self.assertEqual(granted["grantTtlSeconds"], 120)
+        self.assertEqual(granted["grantTtlSeconds"], 300)
+        self.assertEqual(granted["idleTtlSeconds"], 300)
         self.assertGreater(granted["expiresAt"], 0)
         self.assertIn("no-store", ok_headers.get("cache-control", ""))
 
@@ -327,6 +338,42 @@ class TaktWebTests(unittest.TestCase):
         self.assertIn("/api/demo/start", home)
         self.assertIn("The check expired. Start again.", home)
         self.assertIn("The check did not pass. Try again.", home)
+        self.assertIn("This visit went idle. Start again.", home)
+        self.assertIn("idleTtlSeconds", home)
+        self.assertNotIn("prepareTurnstile();\n  render();", home)
+        self.assertTrue(home.rstrip().endswith("render();\n})();") or "  render();\n})();" in home)
+
+    def test_demo_start_is_rate_limited(self) -> None:
+        last_status = 0
+        last_body: dict = {}
+        last_headers: dict[str, str] = {}
+        for index in range(START_RATE_LIMIT):
+            last_status, last_headers, last_body = self.post_json(
+                "/api/demo/start",
+                {"token": DUMMY_TOKEN},
+            )
+            self.assertEqual(last_status, 200, index)
+            self.assertTrue(last_body["ok"])
+        limited_status, limited_headers, limited = self.post_json(
+            "/api/demo/start",
+            {"token": DUMMY_TOKEN},
+        )
+        self.assertEqual(limited_status, 429)
+        self.assertEqual(limited["error"], "rate-limited")
+        self.assertEqual(limited_headers.get("retry-after"), "60")
+        self.assertIn("no-store", limited_headers.get("cache-control", ""))
+
+    def test_homepage_does_not_load_turnstile_until_start(self) -> None:
+        script = (SITE_ROOT / "site.js").read_text(encoding="utf-8")
+        self.assertIn("verifyAndStart()", script)
+        self.assertIn("watchIdle", script)
+        self.assertIn("rapidRetry", script)
+        self.assertIn("failedStarts >= FAIL_LIMIT", script)
+        self.assertNotRegex(script, r"prepareTurnstile\(\);\s*render\(\);")
+        worker = (SITE_ROOT.parent / "workers" / "site.js").read_text(encoding="utf-8")
+        self.assertIn("START_RATE_LIMIT", worker)
+        self.assertIn("idleTtlSeconds", worker)
+        self.assertIn("rate-limited", worker)
 
 
 if __name__ == "__main__":

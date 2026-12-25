@@ -20,7 +20,15 @@ from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, unquote, urlparse
 
-from turnstile_gate import config_payload, grant_payload, verify_token
+from turnstile_gate import (
+    CONFIG_RATE_LIMIT,
+    RATE_WINDOW_SECONDS,
+    START_RATE_LIMIT,
+    config_payload,
+    grant_payload,
+    rate_limited,
+    verify_token,
+)
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 SITE_ROOT = REPO_ROOT / "WebHostingTemplate"
@@ -67,6 +75,8 @@ def headers_for(path: str) -> list[tuple[str, str]]:
         matches = pattern == "/*" or pattern == path
         if pattern.startswith("/*."):
             matches = path.endswith(pattern[2:])
+        elif pattern.endswith("/*"):
+            matches = path.startswith(pattern[:-1])
         if matches:
             for name, value in pairs:
                 applied[name] = value
@@ -95,7 +105,7 @@ class TaktSiteHandler(SimpleHTTPRequestHandler):
             self.send_error(404)
             return
         if path == API_CONFIG_PATH:
-            self._send_json(200, config_payload())
+            self._send_config()
             return
         if path.startswith("/api/"):
             self._send_json(404, {"ok": False, "error": "not-found"})
@@ -116,6 +126,13 @@ class TaktSiteHandler(SimpleHTTPRequestHandler):
         if path != API_START_PATH:
             self._send_json(404, {"ok": False, "error": "not-found"})
             return
+        if rate_limited("start", self.client_address[0], START_RATE_LIMIT):
+            self._send_json(
+                429,
+                {"ok": False, "error": "rate-limited"},
+                extra_headers={"Retry-After": str(RATE_WINDOW_SECONDS)},
+            )
+            return
         length = int(self.headers.get("Content-Length") or "0")
         raw = self.rfile.read(length) if length > 0 else b""
         token = self._token_from_body(raw)
@@ -135,7 +152,7 @@ class TaktSiteHandler(SimpleHTTPRequestHandler):
             self.send_error(404)
             return
         if path == API_CONFIG_PATH:
-            self._send_json(200, config_payload())
+            self._send_config()
             return
         if path.startswith("/api/"):
             self._send_json(404, {"ok": False, "error": "not-found"})
@@ -171,12 +188,24 @@ class TaktSiteHandler(SimpleHTTPRequestHandler):
         values = fields.get("token") or fields.get("cf-turnstile-response") or [""]
         return values[0].strip()
 
-    def _send_json(self, status: int, payload: dict) -> None:
+    def _send_config(self) -> None:
+        if rate_limited("config", self.client_address[0], CONFIG_RATE_LIMIT):
+            self._send_json(
+                429,
+                {"ok": False, "error": "rate-limited"},
+                extra_headers={"Retry-After": str(RATE_WINDOW_SECONDS)},
+            )
+            return
+        self._send_json(200, config_payload())
+
+    def _send_json(self, status: int, payload: dict, extra_headers: dict[str, str] | None = None) -> None:
         body = json.dumps(payload).encode("utf-8")
         self.send_response(status)
         self.send_header("Content-Type", "application/json; charset=utf-8")
         self.send_header("Cache-Control", "no-store")
         self.send_header("Content-Length", str(len(body)))
+        for name, value in (extra_headers or {}).items():
+            self.send_header(name, value)
         self.end_headers()
         if self.command != "HEAD":
             self.wfile.write(body)

@@ -23,11 +23,17 @@ DUMMY_FAIL_SECRET = "2x0000000000000000000000000000000AA"
 DUMMY_DUPLICATE_SECRET = "3x0000000000000000000000000000000AA"
 DUMMY_TOKEN = "XXXX.DUMMY.TOKEN.XXXX"
 TOKEN_TTL_SECONDS = 300
-GRANT_TTL_SECONDS = 120
+GRANT_TTL_SECONDS = 300
+IDLE_TTL_SECONDS = 300
+RATE_WINDOW_SECONDS = 60
+START_RATE_LIMIT = 12
+CONFIG_RATE_LIMIT = 40
 SITEVERIFY_URL = "https://challenges.cloudflare.com/turnstile/v0/siteverify"
 
 _used_tokens: dict[str, float] = {}
 _used_lock = threading.Lock()
+_rate_hits: dict[str, list[float]] = {}
+_rate_lock = threading.Lock()
 
 
 def public_sitekey() -> str:
@@ -41,6 +47,24 @@ def secret_key() -> str:
 def reset_used_tokens() -> None:
     with _used_lock:
         _used_tokens.clear()
+
+
+def reset_rate_limits() -> None:
+    with _rate_lock:
+        _rate_hits.clear()
+
+
+def rate_limited(kind: str, ip: str, limit: int) -> bool:
+    now = time.time()
+    key = f"{kind}:{ip or 'unknown'}"
+    with _rate_lock:
+        hits = [stamp for stamp in _rate_hits.get(key, []) if now - stamp < RATE_WINDOW_SECONDS]
+        if len(hits) >= limit:
+            _rate_hits[key] = hits
+            return True
+        hits.append(now)
+        _rate_hits[key] = hits
+        return False
 
 
 def _purge_used(now: float) -> None:
@@ -138,6 +162,7 @@ def config_payload() -> dict[str, Any]:
         "mode": "managed",
         "tokenTtlSeconds": TOKEN_TTL_SECONDS,
         "grantTtlSeconds": GRANT_TTL_SECONDS,
+        "idleTtlSeconds": IDLE_TTL_SECONDS,
     }
 
 
@@ -145,5 +170,6 @@ def grant_payload() -> dict[str, Any]:
     return {
         "ok": True,
         "grantTtlSeconds": GRANT_TTL_SECONDS,
+        "idleTtlSeconds": IDLE_TTL_SECONDS,
         "expiresAt": int((time.time() + GRANT_TTL_SECONDS) * 1000),
     }

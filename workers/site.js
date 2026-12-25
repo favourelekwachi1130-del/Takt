@@ -1,5 +1,9 @@
 const TOKEN_TTL_MS = 300_000;
-const GRANT_TTL_SECONDS = 120;
+const GRANT_TTL_SECONDS = 300;
+const IDLE_TTL_SECONDS = 300;
+const RATE_WINDOW_SECONDS = 60;
+const START_RATE_LIMIT = 12;
+const CONFIG_RATE_LIMIT = 40;
 const ALLOWED_HOSTNAMES = new Set(["takt-it.com", "www.takt-it.com"]);
 const SITEVERIFY_URL = "https://challenges.cloudflare.com/turnstile/v0/siteverify";
 
@@ -14,19 +18,24 @@ const SECURITY_HEADERS = {
   "Cross-Origin-Resource-Policy": "same-origin",
 };
 
-function json(body, status) {
+function json(body, status, extraHeaders) {
   return new Response(JSON.stringify(body), {
     status,
     headers: {
       "Content-Type": "application/json; charset=utf-8",
       "Cache-Control": "no-store",
       ...SECURITY_HEADERS,
+      ...(extraHeaders || {}),
     },
   });
 }
 
 function allowedHostname(hostname) {
   return ALLOWED_HOSTNAMES.has(String(hostname || "").toLowerCase());
+}
+
+function clientIp(request) {
+  return request.headers.get("CF-Connecting-IP") || "unknown";
 }
 
 async function sha256Hex(value) {
@@ -43,6 +52,29 @@ async function tokenAlreadyUsed(token) {
     key,
     new Response("used", {
       headers: { "Cache-Control": "max-age=300" },
+    }),
+  );
+  return false;
+}
+
+async function rateLimited(kind, ip, limit, env) {
+  const binding = kind === "start" ? env.START_LIMITER : env.CONFIG_LIMITER;
+  if (binding && typeof binding.limit === "function") {
+    const outcome = await binding.limit({ key: kind + ":" + ip });
+    return !outcome.success;
+  }
+  const cache = caches.default;
+  const bucket = Math.floor(Date.now() / (RATE_WINDOW_SECONDS * 1000));
+  const key = new Request(
+    "https://takt-it.com/_internal/rate/" + kind + "/" + (await sha256Hex(ip)) + "/" + bucket,
+  );
+  const hit = await cache.match(key);
+  const count = hit ? Number(await hit.text()) || 0 : 0;
+  if (count >= limit) return true;
+  await cache.put(
+    key,
+    new Response(String(count + 1), {
+      headers: { "Cache-Control": "max-age=" + RATE_WINDOW_SECONDS },
     }),
   );
   return false;
@@ -126,8 +158,12 @@ async function verifyTurnstile(token, request, env) {
 
 async function handleApi(request, env) {
   const url = new URL(request.url);
+  const ip = clientIp(request);
 
   if (url.pathname === "/api/turnstile/config" && (request.method === "GET" || request.method === "HEAD")) {
+    if (await rateLimited("config", ip, CONFIG_RATE_LIMIT, env)) {
+      return json({ ok: false, error: "rate-limited" }, 429, { "Retry-After": String(RATE_WINDOW_SECONDS) });
+    }
     const sitekey = env.TURNSTILE_SITEKEY || "";
     if (!sitekey) {
       return json({ ok: false, error: "verification-unavailable" }, 503);
@@ -139,12 +175,16 @@ async function handleApi(request, env) {
         mode: "managed",
         tokenTtlSeconds: 300,
         grantTtlSeconds: GRANT_TTL_SECONDS,
+        idleTtlSeconds: IDLE_TTL_SECONDS,
       },
       200,
     );
   }
 
   if (url.pathname === "/api/demo/start" && request.method === "POST") {
+    if (await rateLimited("start", ip, START_RATE_LIMIT, env)) {
+      return json({ ok: false, error: "rate-limited" }, 429, { "Retry-After": String(RATE_WINDOW_SECONDS) });
+    }
     const token = await readToken(request);
     const result = await verifyTurnstile(token, request, env);
     if (!result.ok) {
@@ -155,6 +195,7 @@ async function handleApi(request, env) {
       {
         ok: true,
         grantTtlSeconds: GRANT_TTL_SECONDS,
+        idleTtlSeconds: IDLE_TTL_SECONDS,
         expiresAt,
       },
       200,

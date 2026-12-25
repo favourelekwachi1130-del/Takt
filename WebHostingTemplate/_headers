@@ -1,6 +1,8 @@
 # Cloudflare Workers static assets. Apple expects application/json for AASA.
 # Security headers apply to every public response. This file is not served.
 # Content-Type is set explicitly so nosniff cannot turn pages into plain text.
+# Static files are cached so repeat visits stay cheap. HTML stays briefly
+# cacheable and revalidates. API responses are never stored.
 
 /*
   Strict-Transport-Security: max-age=31536000; includeSubDomains
@@ -14,47 +16,54 @@
 
 /
   Content-Type: text/html; charset=utf-8
+  Cache-Control: public, max-age=60, stale-while-revalidate=300
 
 /*.html
   Content-Type: text/html; charset=utf-8
+  Cache-Control: public, max-age=60, stale-while-revalidate=300
 
 /privacy/
   Content-Type: text/html; charset=utf-8
+  Cache-Control: public, max-age=60, stale-while-revalidate=300
 
 /import/
   Content-Type: text/html; charset=utf-8
+  Cache-Control: public, max-age=60, stale-while-revalidate=300
 
 /styles.css
   Content-Type: text/css; charset=utf-8
-  Cache-Control: public, max-age=3600
+  Cache-Control: public, max-age=86400, stale-while-revalidate=604800
 
 /site.js
   Content-Type: text/javascript; charset=utf-8
-  Cache-Control: public, max-age=3600
+  Cache-Control: public, max-age=86400, stale-while-revalidate=604800
 
 /api/*
   Cache-Control: no-store
 
 /import.js
   Content-Type: text/javascript; charset=utf-8
-  Cache-Control: public, max-age=3600
+  Cache-Control: public, max-age=86400, stale-while-revalidate=604800
 
 /favicon.svg
   Content-Type: image/svg+xml
+  Cache-Control: public, max-age=86400, stale-while-revalidate=604800
 
 /screens/*
   Content-Type: image/png
-  Cache-Control: public, max-age=3600
+  Cache-Control: public, max-age=604800, stale-while-revalidate=86400
 
 /mark/*
   Content-Type: image/png
-  Cache-Control: public, max-age=3600
+  Cache-Control: public, max-age=604800, stale-while-revalidate=86400
 
 /robots.txt
   Content-Type: text/plain; charset=utf-8
+  Cache-Control: public, max-age=3600
 
 /sitemap.xml
   Content-Type: application/xml
+  Cache-Control: public, max-age=3600
 
 /.well-known/apple-app-site-association
   Content-Type: application/json
