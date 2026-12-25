@@ -151,7 +151,7 @@ class TaktWebTests(unittest.TestCase):
         self.assertIn('class="magsafe-logo"', text)
         self.assertIn('class="magsafe-logo-wrap"', text)
         self.assertIn('class="magsafe-shine"', text)
-        self.assertIn('src="/mark/takt-mark-light.png"', text)
+        self.assertIn('src="/mark/takt-mark-dark.png"', text)
         self.assertIn('class="magsafe-wave"', text)
         self.assertIn('class="magsafe-wave magsafe-wave-later"', text)
         self.assertIn("Replay the MagSafe alignment", text)

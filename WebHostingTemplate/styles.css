@@ -479,8 +479,8 @@ html[data-appearance="dark"] .magsafe-stage {
     rgba(255, 214, 160, 0.55) 56%,
     transparent 70%
   );
-  -webkit-mask: url("/mark/takt-mark-light.png") center / contain no-repeat;
-  mask: url("/mark/takt-mark-light.png") center / contain no-repeat;
+  -webkit-mask: url("/mark/takt-mark-dark.png") center / contain no-repeat;
+  mask: url("/mark/takt-mark-dark.png") center / contain no-repeat;
   transform: translateX(-70%);
 }
 .magsafe-wave {
