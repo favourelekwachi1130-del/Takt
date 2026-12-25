@@ -204,7 +204,8 @@
     return gate;
   }
 
-  var visitGate = ensureVisitGate();
+  var magSafePublic = !!document.getElementById("magsafeStage");
+  var visitGate = magSafePublic ? null : ensureVisitGate();
   var turnstileSlot = document.getElementById("turnstileWidget");
   var turnstileStatus = document.getElementById("turnstileStatus");
 
@@ -473,15 +474,17 @@
   });
   window.setInterval(watchIdle, 15000);
 
-  if (visitChallengePage()) {
-    lockVisit();
-  } else if (visitGate) {
-    visitGate.hidden = true;
-    document.body.classList.remove("visit-locked");
+  if (!magSafePublic) {
+    if (visitChallengePage()) {
+      lockVisit();
+    } else if (visitGate) {
+      visitGate.hidden = true;
+      document.body.classList.remove("visit-locked");
+    }
+    checkSession().then(function (verified) {
+      if (!verified) prepareTurnstile();
+    });
   }
-  checkSession().then(function (verified) {
-    if (!verified) prepareTurnstile();
-  });
 
   var clock = document.getElementById("demoClock");
   var name = document.getElementById("demoSegment");
