@@ -68,6 +68,10 @@ class TaktWebTests(unittest.TestCase):
         self.assertIn("paid Apple Developer team", text)
         self.assertIn("not listed on the App Store yet", text)
         self.assertIn("The meeting stays on the iPhone.", text)
+        self.assertIn('src="/images/talk-phone-timer.jpg"', text)
+        self.assertIn('src="/images/island-glance.jpg"', text)
+        self.assertIn('src="/images/meeting-table.jpg"', text)
+        self.assertIn("Until the MagSafe listener is in hand, the meeting uses the iPhone on the table.", text)
         self.assertIn('src="/site.js"', text)
         self.assertNotIn("<script>", text)
         self.assertNotIn("intelligence bet", text.lower())
@@ -137,6 +141,9 @@ class TaktWebTests(unittest.TestCase):
             "404.html",
             "favicon.svg",
             "import.js",
+            "images/talk-phone-timer.jpg",
+            "images/island-glance.jpg",
+            "images/meeting-table.jpg",
             "_headers",
             "_redirects",
         ]
@@ -178,6 +185,31 @@ class TaktWebTests(unittest.TestCase):
         self.assertEqual(headers.get("x-frame-options"), "DENY")
         self.assertEqual(headers.get("referrer-policy"), "no-referrer")
         self.assertIn("microphone=()", headers.get("permissions-policy", ""))
+        self.assertIn("img-src 'self'", csp)
+
+    def test_human_use_images_are_same_origin_jpegs(self) -> None:
+        home_status, _, home = self.fetch("/")
+        self.assertEqual(home_status, 200)
+        text = home.decode("utf-8")
+        self.assertNotIn("https://", text.split("<body>", 1)[-1])
+        images = [
+            "/images/talk-phone-timer.jpg",
+            "/images/island-glance.jpg",
+            "/images/meeting-table.jpg",
+        ]
+        total = 0
+        for path in images:
+            status, headers, body = self.fetch(path)
+            self.assertEqual(status, 200, path)
+            self.assertIn("image/jpeg", headers.get("content-type", ""), path)
+            self.assertGreater(len(body), 1000, path)
+            self.assertLess(len(body), 250_000, path)
+            self.assertTrue(body.startswith(b"\xff\xd8"), path)
+            total += len(body)
+            self.assertIn(f'src="{path}"', text)
+        self.assertLess(total, 700_000)
+        self.assertIn("Until the hardware is in hand, meetings use the iPhone microphone.", text)
+        self.assertNotIn("MagSafe listener in hand", text.lower())
 
     def test_internal_deploy_notes_are_not_public(self) -> None:
         for path in ("/README.txt", "/CLOUDFLARE-PAGES.txt", "/_headers", "/_redirects"):

@@ -259,6 +259,32 @@ h1 {
 }
 .band.split .thread { margin-top: 0; max-width: none; }
 
+.shot {
+  margin: 0 0 var(--space-7);
+}
+.shot img {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: var(--radius);
+  border: 1px solid var(--line);
+  background: var(--bg-elev);
+}
+.shot figcaption {
+  margin-top: var(--space-3);
+  color: var(--muted);
+  font-size: 0.92rem;
+}
+.talk-side,
+.meeting-side {
+  display: grid;
+  gap: var(--space-5);
+}
+.talk-side .shot,
+.meeting-side .shot {
+  margin: 0;
+}
+
 .island {
   display: flex;
   justify-content: flex-end;

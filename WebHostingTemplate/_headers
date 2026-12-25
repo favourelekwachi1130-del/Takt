@@ -39,6 +39,10 @@
 /favicon.svg
   Content-Type: image/svg+xml
 
+/*.jpg
+  Content-Type: image/jpeg
+  Cache-Control: public, max-age=86400
+
 /robots.txt
   Content-Type: text/plain; charset=utf-8
 
