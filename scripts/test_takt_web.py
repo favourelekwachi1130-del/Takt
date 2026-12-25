@@ -137,11 +137,12 @@ class TaktWebTests(unittest.TestCase):
             self.assertNotIn(needle, lowered)
 
     def test_magsafe_is_its_own_page(self) -> None:
-        status, headers, body = self.fetch_granted("/magsafe/")
+        status, headers, body = self.fetch("/magsafe/")
         text = body.decode("utf-8")
         self.assertEqual(status, 200)
         self.assertIn("text/html", headers.get("content-type", ""))
         self.assertIn("no-store", headers.get("cache-control", ""))
+        self.assertNotIn("private", headers.get("cache-control", ""))
         self.assertIn("<title>TaktDock — Takt</title>", text)
         self.assertIn('class="magsafe-page"', text)
         self.assertIn('id="magsafe-heading">TaktDock</h1>', text)
@@ -165,8 +166,9 @@ class TaktWebTests(unittest.TestCase):
         self.assertIn('src="/mark/takt-mark-light.png"', text)
         self.assertIn('src="/site.js"', text)
         self.assertIn('data-appearance="light"', text)
-        self.assertIn('id="visitGate"', text)
-        self.assertIn('id="turnstileWidget"', text)
+        self.assertNotIn('id="visitGate"', text)
+        self.assertNotIn('id="turnstileWidget"', text)
+        self.assertNotIn("Confirm this visit", text)
         self.assertNotIn("A microphone for the table.", text)
         self.assertNotIn("hear a meeting from the table", text)
         self.assertNotIn("<script>", text)
@@ -189,7 +191,7 @@ class TaktWebTests(unittest.TestCase):
         self.assertIn("The meeting stays on the iPhone.", privacy_text)
         self.assertIn("does not upload meeting audio", privacy_text)
         self.assertIn("Cloudflare Turnstile", privacy_text)
-        self.assertIn("Every visit to this site uses Cloudflare Turnstile", privacy_text)
+        self.assertIn("The main Takt pages use Cloudflare Turnstile. TaktDock does not.", privacy_text)
         self.assertIn('id="visitGate"', privacy_text)
         self.assertIn("does not claim that model is installed", privacy_text)
         self.assertIn('class="group"', privacy_text)
@@ -502,7 +504,6 @@ class TaktWebTests(unittest.TestCase):
         self.assertLess(script.index("if (!verified) prepareTurnstile();"), script.index('if (!clock || !start) return;'))
         for relative in (
             "index.html",
-            "magsafe/index.html",
             "privacy/index.html",
             "import/index.html",
             "404.html",
@@ -524,6 +525,10 @@ class TaktWebTests(unittest.TestCase):
         self.assertIn("challengeResponse", worker)
         self.assertIn("serveSite", worker)
         self.assertIn("lockedAssetResponse", worker)
+        self.assertIn('"/magsafe/"', worker)
+        magsafe_page = (SITE_ROOT / "magsafe" / "index.html").read_text(encoding="utf-8")
+        self.assertNotIn('id="visitGate"', magsafe_page)
+        self.assertNotIn('id="turnstileWidget"', magsafe_page)
         self.assertNotIn("1x00000000000000000000AA", worker)
 
     def test_fresh_visit_is_unverified_until_turnstile_passes(self) -> None:
@@ -572,7 +577,15 @@ class TaktWebTests(unittest.TestCase):
         start_conn.close()
 
     def test_unverified_visit_cannot_read_the_site(self) -> None:
-        for path in ("/", "/magsafe/", "/privacy/", "/import/", "/missing-page"):
+        magsafe_status, magsafe_headers, magsafe_body = self.fetch("/magsafe/")
+        magsafe_text = magsafe_body.decode("utf-8")
+        self.assertEqual(magsafe_status, 200)
+        self.assertIn("Coming soon for iPhone. We're still waiting to hold the hardware.", magsafe_text)
+        self.assertNotIn("Confirm this visit", magsafe_text)
+        self.assertNotIn('id="turnstileWidget"', magsafe_text)
+        self.assertIn("no-store", magsafe_headers.get("cache-control", ""))
+
+        for path in ("/", "/privacy/", "/import/", "/missing-page"):
             status, headers, body = self.fetch(path)
             text = body.decode("utf-8")
             self.assertEqual(status, 200, path)
