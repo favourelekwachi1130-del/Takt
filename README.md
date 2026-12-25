@@ -158,7 +158,7 @@ from the command line (same as CI in `.github/workflows/ios.yml`):
 xcodebuild \
   -project PresentationTimer.xcodeproj \
   -scheme PresentationTimer \
-  -destination 'platform=iOS Simulator,name=iPhone 16' \
+  -destination 'platform=iOS Simulator,name=iPhone 17' \
   test
 ```
 
