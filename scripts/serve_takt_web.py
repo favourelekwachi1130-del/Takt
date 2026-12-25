@@ -56,7 +56,10 @@ HEADER_RULES = parse_headers_file(SITE_ROOT / "_headers") if (SITE_ROOT / "_head
 def headers_for(path: str) -> list[tuple[str, str]]:
     applied: dict[str, str] = {}
     for pattern, pairs in HEADER_RULES:
-        if pattern == "/*" or pattern == path:
+        matches = pattern == "/*" or pattern == path
+        if pattern.startswith("/*."):
+            matches = path.endswith(pattern[2:])
+        if matches:
             for name, value in pairs:
                 applied[name] = value
     return list(applied.items())

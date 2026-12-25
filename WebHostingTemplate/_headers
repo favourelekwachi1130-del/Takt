@@ -1,5 +1,6 @@
 # Cloudflare Workers static assets. Apple expects application/json for AASA.
 # Security headers apply to every public response. This file is not served.
+# Content-Type is set explicitly so nosniff cannot turn pages into plain text.
 
 /*
   Strict-Transport-Security: max-age=31536000; includeSubDomains
@@ -11,15 +12,39 @@
   Cross-Origin-Opener-Policy: same-origin
   Cross-Origin-Resource-Policy: same-origin
 
-/.well-known/apple-app-site-association
-  Content-Type: application/json
-  Cache-Control: public, max-age=3600
+/
+  Content-Type: text/html; charset=utf-8
+
+/*.html
+  Content-Type: text/html; charset=utf-8
+
+/privacy/
+  Content-Type: text/html; charset=utf-8
+
+/import/
+  Content-Type: text/html; charset=utf-8
 
 /styles.css
+  Content-Type: text/css; charset=utf-8
   Cache-Control: public, max-age=3600
 
 /site.js
+  Content-Type: text/javascript; charset=utf-8
   Cache-Control: public, max-age=3600
 
 /import.js
+  Content-Type: text/javascript; charset=utf-8
+  Cache-Control: public, max-age=3600
+
+/favicon.svg
+  Content-Type: image/svg+xml
+
+/robots.txt
+  Content-Type: text/plain; charset=utf-8
+
+/sitemap.xml
+  Content-Type: application/xml
+
+/.well-known/apple-app-site-association
+  Content-Type: application/json
   Cache-Control: public, max-age=3600
