@@ -50,17 +50,23 @@ from moondream/parakeet-ultra and NVIDIA parakeet-tdt-0.6b-v3, licensed under
 [Creative Commons Attribution 4.0](https://creativecommons.org/licenses/by/4.0/).
 The license text is in [`licenses/CC-BY-4.0.txt`](licenses/CC-BY-4.0.txt).
 
-## Duo Web Simulator and three.js
+## iPhone Duo viewer and three.js
 
-The public site’s iPhone Duo stage uses a procedural foldable model ported from
-[watreesir/duo-web-simulator](https://github.com/watreesir/duo-web-simulator)
-and three.js 0.186.0. Both are MIT. Screen artwork is Takt’s own captures.
-Apple tour binaries, scene files, and wallpapers are not included.
+The public site’s iPhone Duo stage uses the fold viewer from
+[chuspeeism/iphone-duo](https://github.com/chuspeeism/iphone-duo)
+(MIT, copyright 2026 jadon7) and three.js 0.186.0. Screen artwork is Takt’s
+own captures. Apple lock-screen and launcher images are not included.
 
-- Duo Web Simulator copyright (c) 2026 watreesir. License text:
-  [`licenses/duo-web-simulator-MIT.txt`](licenses/duo-web-simulator-MIT.txt)
+The fold mesh and body textures are Apple’s iPhone Duo Star White reference
+model, prepared for the browser from Apple’s public USDZ. Those assets are
+not covered by the MIT license.
+
+- iPhone Duo viewer copyright (c) 2026 jadon7. License text:
+  [`licenses/iphone-duo-MIT.txt`](licenses/iphone-duo-MIT.txt)
 - three.js copyright © 2010-2026 three.js authors. License text:
   [`licenses/three-MIT.txt`](licenses/three-MIT.txt)
+- fflate copyright Arjun Barrett. License text:
+  [`licenses/fflate-MIT.txt`](licenses/fflate-MIT.txt)
 
 ## Apple Speech
 

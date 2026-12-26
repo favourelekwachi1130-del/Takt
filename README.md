@@ -128,10 +128,9 @@ The public face of Takt lives in `WebHostingTemplate/`: home, TaktDock, privacy,
 shared-plan fallback, and the Apple App Site Association file. The home page
 shows the Talks, timer, and Meetings screens in light and dark, Takt on the
 iPhone Duo home screen under Productivity, and the app open on Duo. The Duo
-section folds a procedural 3D model: one panel rotates, the silhouette stays
-centred, and Takt’s captures stay continuous across the inner display.
-Rebuild that viewer with `python3 scripts/build_duo_viewer.py` after editing
-`scripts/duo-viewer/`. TaktDock is its own coming-soon page at `/taktdock/`.
+section uses the iPhone Duo fold viewer: the cover half rotates, the flexible
+inner display bends, and Takt’s captures stay on the screens. TaktDock is its
+own coming-soon page at `/taktdock/`.
 We're still waiting to hold the hardware. Run it locally:
 
 ```bash
@@ -228,7 +227,7 @@ already configured in `PresentationTimer/PresentationTimer.entitlements`. See
 | `scripts/configure_web_template.py` | Fill `TEAM_ID` / `APPSTORE_NUMERIC_ID` placeholders and package the web template for upload |
 | `scripts/build_alternate_app_icons.py` | Regenerate alternate app icon PNGs from the master `AppIcon.png` |
 | `scripts/generate_app_icon.py` | Thin wrapper that runs the alternate-icon builder |
-| `scripts/build_duo_viewer.py` | Bundle the procedural Duo viewer and three.js into `WebHostingTemplate/duo-viewer.js` |
+| `scripts/prepare_duo_assets.py` | Prepare the iPhone Duo USD model and body textures for the public fold viewer |
 
 ## Privacy & architecture
 

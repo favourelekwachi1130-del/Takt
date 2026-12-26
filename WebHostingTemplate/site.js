@@ -660,6 +660,8 @@
       if (window.taktDuoViewer && typeof window.taktDuoViewer.setMode === "function") {
         window.taktDuoViewer.setMode(mode);
       }
+      var hint = stage.querySelector("[data-duo-hint]");
+      if (hint) hint.classList.add("interacted");
       if (focusTab) next.focus();
     }
 

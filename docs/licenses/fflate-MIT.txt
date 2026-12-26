@@ -1,7 +1,6 @@
 MIT License
 
-Copyright (c) 2026 watreesir — Duo Web Simulator
-https://github.com/watreesir/duo-web-simulator
+Copyright (c) 2023 Arjun Barrett
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal
