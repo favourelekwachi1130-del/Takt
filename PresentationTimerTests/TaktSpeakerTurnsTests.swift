@@ -155,6 +155,32 @@ final class TaktSpeakerTurnsTests: XCTestCase {
         XCTAssertTrue(meeting.lines.allSatisfy { $0.speakerLabel == nil })
     }
 
+    func testOverlappingWindowsKeepTheSameAnonymousSpeaker() {
+        let first = TaktSpeakerTurns.stitch(
+            existing: [],
+            incoming: [
+                TaktTimedSpeaker(clusterID: "a", start: 0, end: 12),
+                TaktTimedSpeaker(clusterID: "b", start: 12.4, end: 18)
+            ],
+            windowStart: 0
+        )
+        let second = TaktSpeakerTurns.stitch(
+            existing: first,
+            incoming: [
+                TaktTimedSpeaker(clusterID: "x", start: 0, end: 3.2),
+                TaktTimedSpeaker(clusterID: "y", start: 8, end: 14)
+            ],
+            windowStart: 16
+        )
+
+        XCTAssertEqual(first.map(\.clusterID), ["0-a", "0-b"])
+        XCTAssertEqual(second[0].clusterID, "0-b")
+        XCTAssertNotEqual(second[1].clusterID, "0-a")
+        XCTAssertNotEqual(second[1].clusterID, "0-b")
+        XCTAssertEqual(second[0].start, 16, accuracy: 0.001)
+        XCTAssertTrue(second.allSatisfy { !$0.clusterID.localizedCaseInsensitiveContains("Alice") })
+    }
+
     func testAnonymousMapNeverKeepsAPersonNameAsTheLabel() {
         var map: [String: Int] = [:]
         XCTAssertEqual(TaktSpeakerTurns.anonymousIndex(for: "Jordan", map: &map), 1)

@@ -21,6 +21,10 @@ final class TaktSpeechEngineTests: XCTestCase {
         )
     }
 
+    func testAlternateEngineUsesCompressedLargeTurbo() {
+        XCTAssertEqual(TaktWhisperKitTranscriber.modelName, "large-v3-v20240930_turbo_632MB")
+    }
+
     func testExplicitWhisperKitFallsBackToFluidAudioThenApple() {
         XCTAssertEqual(
             TaktSpeechEngineSelector.candidateOrder(for: .whisperKit),

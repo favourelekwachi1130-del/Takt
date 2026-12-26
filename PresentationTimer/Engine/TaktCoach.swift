@@ -17,11 +17,19 @@ struct TaktTranscriptChunk: Equatable, Sendable {
     var text: String
     var isFinal: Bool
     var language: String?
+    /// Seconds from the start of the captured audio, when the engine knows them.
+    var audioOffset: TimeInterval?
 
-    init(text: String, isFinal: Bool, language: String? = nil) {
+    init(
+        text: String,
+        isFinal: Bool,
+        language: String? = nil,
+        audioOffset: TimeInterval? = nil
+    ) {
         self.text = text
         self.isFinal = isFinal
         self.language = TaktTranscriptLanguage.normalized(language)
+        self.audioOffset = audioOffset
     }
 }
 
