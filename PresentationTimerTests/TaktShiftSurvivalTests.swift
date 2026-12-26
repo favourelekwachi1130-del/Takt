@@ -628,7 +628,7 @@ final class TaktShiftSurvivalTests: XCTestCase {
         XCTAssertEqual(assistant.liveLines.first?.text, "We opened with the tape.")
     }
 
-    func testStopUsesTheLiveTranscriptWithoutRereadingACompleteCapture() async {
+    func testStopRereadsTheRecordingAndKeepsACompleteLiveTranscript() async {
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
         let store = TaktMeetingStore(directory: directory)
         let transcriber = ShiftCountingTranscriber(chunks: [
@@ -645,7 +645,7 @@ final class TaktShiftSurvivalTests: XCTestCase {
         try? await Task.sleep(for: .milliseconds(50))
         assistant.persistLiveCapture()
         let finished = await assistant.stopAndInterpret()
-        XCTAssertEqual(transcriber.recordingReadCount, 0)
+        XCTAssertGreaterThan(transcriber.recordingReadCount, 0)
         XCTAssertEqual(finished?.lines.first?.text, "Opening stays.")
         XCTAssertEqual(finished?.lines.last?.text, "Closing stays.")
     }
