@@ -70,8 +70,8 @@ struct TaktSettingsView: View {
 
     private var speechEngineBinding: Binding<TaktSpeechEngineKind> {
         Binding(
-            get: { TaktSpeechEngineKind(rawValue: speechEngineRaw) ?? .automatic },
-            set: { speechEngineRaw = $0.rawValue }
+            get: { (TaktSpeechEngineKind(rawValue: speechEngineRaw) ?? .automatic).pickerValue },
+            set: { speechEngineRaw = $0.pickerValue.rawValue }
         )
     }
 
@@ -125,14 +125,14 @@ struct TaktSettingsView: View {
 
     private var speechEngineStatusLabel: String {
         let availability = TaktSpeechEngineAvailability.current()
-        let preference = TaktSpeechEngineKind(rawValue: speechEngineRaw) ?? .automatic
-        if let engine = TaktSpeechEngineSelector.preferredLinkedEngine(
-            preference: preference,
-            availability: availability
-        ) {
-            return engine.displayName
+        let preference = (TaktSpeechEngineKind(rawValue: speechEngineRaw) ?? .automatic).pickerValue
+        if preference == .appleOnDevice {
+            return availability.appleOnDeviceAvailable ? "Apple on-device" : "Unavailable"
         }
-        return "Unavailable"
+        if availability.whisperKitLinked || availability.fluidAudioLinked {
+            return "Enhanced"
+        }
+        return availability.appleOnDeviceAvailable ? "Apple on-device" : "Unavailable"
     }
 
     var body: some View {
@@ -155,7 +155,7 @@ struct TaktSettingsView: View {
 
                 Section {
                     Picker("Listening engine", selection: speechEngineBinding) {
-                        ForEach(TaktSpeechEngineKind.allCases) { engine in
+                        ForEach(TaktSpeechEngineKind.pickerCases) { engine in
                             Text(engine.displayName).tag(engine)
                         }
                     }

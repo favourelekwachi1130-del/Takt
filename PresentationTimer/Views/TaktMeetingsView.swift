@@ -238,7 +238,16 @@ struct TaktMeetingsView: View {
     private var listeningHeadline: String {
         if assistant.isFinishing { return "Finishing" }
         if assistant.isPausedForInterruption { return "Paused" }
+        if assistant.listenStatus == "Preparing listening…" { return "Preparing" }
         return "Listening"
+    }
+
+    private var listeningPlaceholder: String {
+        if assistant.isFinishing { return "Finishing the transcript…" }
+        if let status = assistant.listenStatus, !status.isEmpty {
+            return status
+        }
+        return "Waiting for speech…"
     }
 
     private func recoveryCopy(for meeting: TaktMeetingRecord) -> String {
@@ -294,7 +303,7 @@ struct TaktMeetingsView: View {
                     .foregroundStyle(.red)
             }
             if assistant.liveLines.isEmpty && assistant.partialText.isEmpty {
-                Text(assistant.isFinishing ? "Finishing the transcript…" : "Waiting for speech…")
+                Text(listeningPlaceholder)
                     .foregroundStyle(.secondary)
             } else {
                 TaktMeetingChatTranscript(

@@ -31,14 +31,11 @@ final class TaktRoutedSpeechTranscriber: TaktSpeechTranscribing, @unchecked Send
         AsyncThrowingStream { continuation in
             let task = Task {
                 do {
-                    let engine = try await self.resolveEngine()
-                    self.cache.store(engine, preference: self.preferenceProvider())
-                    for try await chunk in engine.transcriptStream(
+                    try await self.runStream(
                         preferMagSafeListener: preferMagSafeListener,
-                        recordingURL: recordingURL
-                    ) {
-                        continuation.yield(chunk)
-                    }
+                        recordingURL: recordingURL,
+                        continuation: continuation
+                    )
                     continuation.finish()
                 } catch {
                     continuation.finish(throwing: error)
@@ -46,6 +43,7 @@ final class TaktRoutedSpeechTranscriber: TaktSpeechTranscribing, @unchecked Send
             }
             continuation.onTermination = { _ in
                 self.requestStop()
+                task.cancel()
             }
         }
     }
@@ -55,21 +53,37 @@ final class TaktRoutedSpeechTranscriber: TaktSpeechTranscribing, @unchecked Send
     }
 
     func transcribeRecording(at url: URL) async throws -> String {
-        let engine = try await resolveEngine()
-        return try await engine.transcribeRecording(at: url)
+        let lines = try await transcribeRecordingLines(at: url)
+        return lines.map(\.text).joined(separator: " ")
+            .trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
     func transcribeRecordingLines(at url: URL) async throws -> [TaktTranscriptChunk] {
-        let engine = try await resolveEngine()
-        return try await engine.transcribeRecordingLines(at: url)
+        try await transcribeRecordingLines(at: url, progress: nil)
     }
 
     func transcribeRecordingLines(
         at url: URL,
         progress: (@Sendable (Double) -> Void)?
     ) async throws -> [TaktTranscriptChunk] {
-        let engine = try await resolveEngine()
-        return try await engine.transcribeRecordingLines(at: url, progress: progress)
+        let engines = try enginesForFileReread()
+        var lastError: Error?
+        for (index, engine) in engines.enumerated() {
+            do {
+                try await prepareIfNeeded(engine.preparing)
+                cache.store(engine.transcriber, preference: preferenceProvider())
+                let lines = try await engine.transcriber.transcribeRecordingLines(at: url, progress: progress)
+                if !lines.isEmpty || index == engines.count - 1 {
+                    return lines
+                }
+            } catch {
+                lastError = error
+            }
+        }
+        if let lastError {
+            throw lastError
+        }
+        return []
     }
 
     /// Tries linked engines in preference order. A failed model download moves
@@ -92,27 +106,10 @@ final class TaktRoutedSpeechTranscriber: TaktSpeechTranscribing, @unchecked Send
         var skippedLocal = false
         for candidate in candidates {
             do {
-                switch candidate {
-                case .automatic:
-                    continue
-                case .fluidAudio:
-                    try await fluidAudio.prepareModels()
-                    cache.store(fluidAudio, preference: preference)
-                    return fluidAudio
-                case .whisperKit:
-                    try await whisperKit.prepareModels()
-                    cache.store(whisperKit, preference: preference)
-                    return whisperKit
-                case .appleOnDevice:
-                    guard availability.appleOnDeviceAvailable else {
-                        throw TaktTranscriberError.onDeviceRecognitionUnsupported
-                    }
-                    if skippedLocal {
-                        TaktListenStatusRelay.post("Using Apple on-device speech.")
-                    }
-                    cache.store(apple, preference: preference)
-                    return apple
-                }
+                let engine = try engine(for: candidate, availability: availability, skippedLocal: skippedLocal)
+                try await prepareIfNeeded(engine.preparing)
+                cache.store(engine.transcriber, preference: preference)
+                return engine.transcriber
             } catch {
                 if candidate != .appleOnDevice { skippedLocal = true }
                 lastError = error
@@ -123,6 +120,91 @@ final class TaktRoutedSpeechTranscriber: TaktSpeechTranscribing, @unchecked Send
             throw lastError
         }
         throw TaktTranscriberError.noOnDeviceEngineAvailable
+    }
+
+    private func runStream(
+        preferMagSafeListener: Bool,
+        recordingURL: URL?,
+        continuation: AsyncThrowingStream<TaktTranscriptChunk, Error>.Continuation
+    ) async throws {
+        let preference = preferenceProvider()
+        let availability = availabilityProvider()
+        let candidates = TaktSpeechEngineSelector.linkedCandidates(
+            preference: preference,
+            availability: availability
+        )
+        guard !candidates.isEmpty else {
+            throw TaktTranscriberError.noOnDeviceEngineAvailable
+        }
+
+        var lastError: Error?
+        var skippedLocal = false
+        for candidate in candidates {
+            if Task.isCancelled { throw CancellationError() }
+            var heardSpeech = false
+            do {
+                let engine = try engine(for: candidate, availability: availability, skippedLocal: skippedLocal)
+                cache.store(engine.transcriber, preference: preference)
+                for try await chunk in engine.transcriber.transcriptStream(
+                    preferMagSafeListener: preferMagSafeListener,
+                    recordingURL: recordingURL
+                ) {
+                    heardSpeech = true
+                    continuation.yield(chunk)
+                }
+                return
+            } catch is CancellationError {
+                throw CancellationError()
+            } catch {
+                lastError = error
+                if heardSpeech { throw error }
+                if candidate != .appleOnDevice {
+                    skippedLocal = true
+                    TaktListenStatusRelay.post("Trying another listening path on this iPhone.")
+                }
+            }
+        }
+
+        if let lastError {
+            throw lastError
+        }
+        throw TaktTranscriberError.noOnDeviceEngineAvailable
+    }
+
+    private func enginesForFileReread() throws -> [(transcriber: any TaktSpeechTranscribing, preparing: (any TaktSpeechModelPreparing)?)] {
+        TaktSpeechEngineSelector.linkedCandidates(
+            preference: preferenceProvider(),
+            availability: availabilityProvider()
+        ).compactMap { candidate in
+            try? engine(for: candidate, availability: availabilityProvider(), skippedLocal: false)
+        }.map { ($0.transcriber, $0.preparing) }
+    }
+
+    private func engine(
+        for candidate: TaktSpeechEngineKind,
+        availability: TaktSpeechEngineAvailability,
+        skippedLocal: Bool
+    ) throws -> (transcriber: any TaktSpeechTranscribing, preparing: (any TaktSpeechModelPreparing)?) {
+        switch candidate {
+        case .automatic:
+            throw TaktTranscriberError.noOnDeviceEngineAvailable
+        case .fluidAudio:
+            return (fluidAudio, fluidAudio)
+        case .whisperKit:
+            return (whisperKit, whisperKit)
+        case .appleOnDevice:
+            guard availability.appleOnDeviceAvailable else {
+                throw TaktTranscriberError.onDeviceRecognitionUnsupported
+            }
+            if skippedLocal {
+                TaktListenStatusRelay.post("Using Apple on-device speech.")
+            }
+            return (apple, nil)
+        }
+    }
+
+    private func prepareIfNeeded(_ preparing: (any TaktSpeechModelPreparing)?) async throws {
+        try await preparing?.prepareModels()
     }
 }
 
