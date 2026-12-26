@@ -1,13 +1,13 @@
 #!/usr/bin/env bash
-# Boot the iPhone Duo simulator on CI, build and launch Takt, and save a
-# screenshot. Unit tests already ran on iPhone 17. Fails if Duo is unavailable.
+# Boot the iPhone Duo simulator on CI, install the app already built by the
+# iPhone 17 test step, launch Takt, and save a screenshot.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$ROOT"
 
 OUT="${TAKT_DUO_ARTIFACT_DIR:-ci-artifacts/duo}"
-DERIVED="${TAKT_DUO_DERIVED_DATA:-$ROOT/build/duo}"
+APP="${TAKT_CI_APP:-$ROOT/build/ci/Build/Products/Debug-iphonesimulator/PresentationTimer.app}"
 BUNDLE_ID="com.presentationtimer.PresentationTimer"
 mkdir -p "$OUT"
 
@@ -20,15 +20,21 @@ find_duo_udid() {
   xcrun simctl list devices available -j | python3 -c '
 import json, sys
 data = json.load(sys.stdin)
+best = None
+best_version = ()
 for runtime, devices in data.get("devices", {}).items():
     runtime_name = runtime.lower()
     if "ios" not in runtime_name:
         continue
+    version = tuple(int(part) for part in runtime.replace("com.apple.CoreSimulator.SimRuntime.iOS-", "").split("-") if part.isdigit())
     for device in devices:
         name = device.get("name", "")
         if "duo" in name.lower() and device.get("isAvailable", True):
-            print(device["udid"])
-            raise SystemExit(0)
+            if best is None or version > best_version:
+                best = device["udid"]
+                best_version = version
+if best:
+    print(best)
 '
 }
 
@@ -85,23 +91,15 @@ if [[ -z "$duo_udid" ]]; then
   exit 1
 fi
 
+if [[ ! -d "$APP" ]]; then
+  echo "The iPhone 17 test step did not produce ${APP}" >&2
+  exit 1
+fi
+
 echo "Using iPhone Duo simulator ${duo_udid}"
 echo "$duo_udid" > "$OUT/duo-udid.txt"
 xcrun simctl boot "$duo_udid" >/dev/null 2>&1 || true
 xcrun simctl bootstatus "$duo_udid" -b
-
-xcodebuild \
-  -project PresentationTimer.xcodeproj \
-  -scheme PresentationTimer \
-  -destination "platform=iOS Simulator,id=${duo_udid}" \
-  -derivedDataPath "$DERIVED" \
-  build
-
-APP="$DERIVED/Build/Products/Debug-iphonesimulator/PresentationTimer.app"
-if [[ ! -d "$APP" ]]; then
-  echo "Duo build did not produce ${APP}" >&2
-  exit 1
-fi
 
 xcrun simctl install "$duo_udid" "$APP"
 xcrun simctl launch "$duo_udid" "$BUNDLE_ID"
