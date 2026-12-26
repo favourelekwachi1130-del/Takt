@@ -830,6 +830,8 @@ struct TaktMeetingChatTranscript: View {
                 }
                 renamingSpeaker = nil
             }
+        } message: {
+            Text("This name applies to every turn from that speaker. Leave it blank to keep Speaker \(renamingSpeaker ?? 1).")
         }
         .alert("Correct Line", isPresented: Binding(
             get: { correctingLine != nil },
@@ -847,8 +849,6 @@ struct TaktMeetingChatTranscript: View {
             }
         } message: {
             Text("Keep the words that were spoken. Interpretation runs again from this transcript.")
-        } message: {
-            Text("This name applies to every turn from that speaker. Leave it blank to keep Speaker \(renamingSpeaker ?? 1).")
         }
     }
 
