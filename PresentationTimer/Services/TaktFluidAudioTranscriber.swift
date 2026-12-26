@@ -25,7 +25,13 @@ final class TaktFluidAudioTranscriber: TaktSpeechTranscribing, @unchecked Sendab
     ) async throws -> [TaktTranscriptChunk] {
         let text = try await transcribeRecording(at: url, progress: progress)
         guard !text.isEmpty else { return [] }
-        return [TaktTranscriptChunk(text: text, isFinal: true, language: nil)]
+        return [
+            TaktTranscriptChunk(
+                text: text,
+                isFinal: true,
+                language: TaktSpokenLanguage.tagged(engineLanguage: nil, text: text, previous: nil)
+            )
+        ]
     }
 
     private func transcribeRecording(
@@ -122,6 +128,7 @@ final class TaktFluidAudioTranscriber: TaktSpeechTranscribing, @unchecked Sendab
 
         // Subscribe before audio so the opening windows are not missed.
         var lastConfirmed = ""
+        var lastLanguage: String?
         var session = TaktSessionTranscript()
         let updates = await manager.transcriptionUpdates
         let consume = Task {
@@ -132,13 +139,24 @@ final class TaktFluidAudioTranscriber: TaktSpeechTranscribing, @unchecked Sendab
                     lastConfirmed: &lastConfirmed
                 ) {
                     session.appendFinal(delta)
-                    continuation.yield(TaktTranscriptChunk(text: delta, isFinal: true, language: nil))
+                    let language = TaktSpokenLanguage.tagged(
+                        engineLanguage: nil,
+                        text: delta,
+                        previous: lastLanguage
+                    )
+                    lastLanguage = language ?? lastLanguage
+                    continuation.yield(TaktTranscriptChunk(text: delta, isFinal: true, language: language))
                 }
 
                 let volatile = update.volatileTranscript.trimmingCharacters(in: .whitespacesAndNewlines)
                 if !volatile.isEmpty {
                     session.setPartial(volatile)
-                    continuation.yield(TaktTranscriptChunk(text: volatile, isFinal: false, language: nil))
+                    let language = TaktSpokenLanguage.tagged(
+                        engineLanguage: nil,
+                        text: volatile,
+                        previous: lastLanguage
+                    )
+                    continuation.yield(TaktTranscriptChunk(text: volatile, isFinal: false, language: language))
                 }
             }
         }
@@ -176,7 +194,17 @@ final class TaktFluidAudioTranscriber: TaktSpeechTranscribing, @unchecked Sendab
             lastConfirmed: lastConfirmed,
             liveText: session.liveText
         ) {
-            continuation.yield(TaktTranscriptChunk(text: delta, isFinal: true, language: nil))
+            continuation.yield(
+                TaktTranscriptChunk(
+                    text: delta,
+                    isFinal: true,
+                    language: TaktSpokenLanguage.tagged(
+                        engineLanguage: nil,
+                        text: delta,
+                        previous: lastLanguage
+                    )
+                )
+            )
         }
         await manager.cleanup()
         #else

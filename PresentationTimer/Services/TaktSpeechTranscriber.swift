@@ -134,7 +134,13 @@ final class TaktSpeechTranscriber: TaktSpeechTranscribing, @unchecked Sendable {
             .trimmingCharacters(in: .whitespacesAndNewlines)
         progress?(1)
         guard !text.isEmpty else { return [] }
-        return [TaktTranscriptChunk(text: text, isFinal: true, language: nil)]
+        return [
+            TaktTranscriptChunk(
+                text: text,
+                isFinal: true,
+                language: TaktSpokenLanguage.tagged(engineLanguage: nil, text: text, previous: nil)
+            )
+        ]
     }
 
     func transcriptStream(
@@ -227,7 +233,11 @@ final class TaktSpeechTranscriber: TaktSpeechTranscribing, @unchecked Sendable {
                                         TaktTranscriptChunk(
                                             text: text,
                                             isFinal: result.isFinal,
-                                            language: nil
+                                            language: TaktSpokenLanguage.tagged(
+                                                engineLanguage: nil,
+                                                text: text,
+                                                previous: nil
+                                            )
                                         )
                                     )
                                 }
@@ -242,7 +252,15 @@ final class TaktSpeechTranscriber: TaktSpeechTranscribing, @unchecked Sendable {
                             let leftover = box.lastPartial.trimmingCharacters(in: .whitespacesAndNewlines)
                             if !leftover.isEmpty {
                                 continuation.yield(
-                                    TaktTranscriptChunk(text: leftover, isFinal: true, language: nil)
+                                    TaktTranscriptChunk(
+                                        text: leftover,
+                                        isFinal: true,
+                                        language: TaktSpokenLanguage.tagged(
+                                            engineLanguage: nil,
+                                            text: leftover,
+                                            previous: nil
+                                        )
+                                    )
                                 )
                             }
                         }

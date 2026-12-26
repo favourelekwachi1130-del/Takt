@@ -716,13 +716,11 @@ final class TaktMeetingAssistant: ObservableObject {
                 let window = TaktMeetingSampleStore.shared.snapshotSuffix(seconds: 20)
                 guard window.samples.count >= Int(TaktAudioResampler.whisperSampleRate * 1.2) else { continue }
                 let spans = await diarizer.diarize(samples: window.samples)
-                let shifted = spans.map {
-                    TaktTimedSpeaker(
-                        clusterID: $0.clusterID,
-                        start: $0.start + window.startOffset,
-                        end: $0.end + window.startOffset
-                    )
-                }
+                let shifted = TaktSpeakerTurns.stitch(
+                    existing: self.liveSegments,
+                    incoming: spans,
+                    windowStart: window.startOffset
+                )
                 self.applyLiveSegments(shifted, windowStart: window.startOffset)
             }
         }
@@ -968,13 +966,11 @@ final class TaktMeetingAssistant: ObservableObject {
             let samples = TaktMeetingAudioLoader.mono16kSamples(from: url, start: start, duration: window)
             if samples.isEmpty { break }
             let local = await diarizer.diarize(samples: samples)
-            spans.append(contentsOf: local.map {
-                TaktTimedSpeaker(
-                    clusterID: $0.clusterID,
-                    start: $0.start + start,
-                    end: $0.end + start
-                )
-            })
+            spans.append(contentsOf: TaktSpeakerTurns.stitch(
+                existing: spans,
+                incoming: local,
+                windowStart: start
+            ))
             if start + window >= total { break }
             start += hop
         }
@@ -1103,8 +1099,14 @@ final class TaktMeetingAssistant: ObservableObject {
         let text = chunk.text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !text.isEmpty else { return }
         if chunk.isFinal {
+            let spokenAt: Date
+            if let offset = chunk.audioOffset, let startedAt {
+                spokenAt = startedAt.addingTimeInterval(max(0, offset))
+            } else {
+                spokenAt = now()
+            }
             var line = TaktTranscriptLine(
-                spokenAt: now(),
+                spokenAt: spokenAt,
                 text: text,
                 isFinal: true,
                 language: chunk.language

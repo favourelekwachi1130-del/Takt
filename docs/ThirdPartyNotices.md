@@ -23,6 +23,8 @@ load. Takt uses those clusters only as anonymous turn labels.
 
 WhisperKit downloads Core ML Whisper weights from
 [argmaxinc/whisperkit-coreml](https://huggingface.co/argmaxinc/whisperkit-coreml).
+Alternate listening requests the compressed large-v3-turbo weights
+(`large-v3-v20240930_turbo_632MB`) when the device can load them.
 OpenAI Whisper weights are MIT-licensed. See [`licenses/Whisper-MIT.txt`](licenses/Whisper-MIT.txt).
 
 ## FluidAudio

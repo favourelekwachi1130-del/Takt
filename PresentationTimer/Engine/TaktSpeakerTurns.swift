@@ -180,6 +180,45 @@ enum TaktSpeakerTurns {
         return result
     }
 
+    /// Remaps a later diarization window onto earlier cluster ids when the same
+    /// voice occupies the overlap. Unmatched voices keep a window-local id.
+    static func stitch(
+        existing: [TaktTimedSpeaker],
+        incoming: [TaktTimedSpeaker],
+        windowStart: TimeInterval
+    ) -> [TaktTimedSpeaker] {
+        guard !incoming.isEmpty else { return [] }
+        var remap: [String: String] = [:]
+        let overlapEnd = existing.map(\.end).max() ?? windowStart
+        for span in incoming {
+            let absoluteStart = span.start + windowStart
+            let absoluteEnd = span.end + windowStart
+            guard absoluteStart < overlapEnd else { continue }
+            var bestID: String?
+            var bestOverlap: TimeInterval = 0
+            for prior in existing {
+                let start = max(absoluteStart, prior.start)
+                let end = min(absoluteEnd, prior.end, overlapEnd)
+                let overlap = end - start
+                if overlap > bestOverlap {
+                    bestOverlap = overlap
+                    bestID = prior.clusterID
+                }
+            }
+            if let bestID, bestOverlap >= 0.35 {
+                remap[span.clusterID] = bestID
+            }
+        }
+        return incoming.map { span in
+            let cluster = remap[span.clusterID] ?? "\(Int((windowStart * 10).rounded()))-\(span.clusterID)"
+            return TaktTimedSpeaker(
+                clusterID: cluster,
+                start: span.start + windowStart,
+                end: span.end + windowStart
+            )
+        }
+    }
+
     private static func normalize(_ text: String) -> String {
         text.lowercased()
             .replacingOccurrences(of: "\u{2019}", with: "'")
