@@ -50,6 +50,18 @@ from moondream/parakeet-ultra and NVIDIA parakeet-tdt-0.6b-v3, licensed under
 [Creative Commons Attribution 4.0](https://creativecommons.org/licenses/by/4.0/).
 The license text is in [`licenses/CC-BY-4.0.txt`](licenses/CC-BY-4.0.txt).
 
+## Duo Web Simulator and three.js
+
+The public site’s iPhone Duo stage uses a procedural foldable model ported from
+[watreesir/duo-web-simulator](https://github.com/watreesir/duo-web-simulator)
+and three.js 0.186.0. Both are MIT. Screen artwork is Takt’s own captures.
+Apple tour binaries, scene files, and wallpapers are not included.
+
+- Duo Web Simulator copyright (c) 2026 watreesir. License text:
+  [`licenses/duo-web-simulator-MIT.txt`](licenses/duo-web-simulator-MIT.txt)
+- three.js copyright © 2010-2026 three.js authors. License text:
+  [`licenses/three-MIT.txt`](licenses/three-MIT.txt)
+
 ## Apple Speech
 
 Apple's on-device `SFSpeechRecognizer` remains the fallback when local models
