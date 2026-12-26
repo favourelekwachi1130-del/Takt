@@ -19,6 +19,11 @@ final class TaktWindowLayoutTests: XCTestCase {
         XCTAssertFalse(TaktWindowLayout.usesTalkPanes(width: 466, height: 678))
     }
 
+    func testBookFoldIsVerticalAndLaptopFoldIsHorizontal() {
+        XCTAssertTrue(TaktWindowLayout.foldIsVertical(CGRect(x: 455.5, y: 0, width: 40, height: 669)))
+        XCTAssertFalse(TaktWindowLayout.foldIsVertical(CGRect(x: 0, y: 455.5, width: 669, height: 40)))
+    }
+
     func testRingShrinksOnTheOuterDisplay() {
         let diameter = TaktWindowLayout.ringDiameter(preferred: 236, availableWidth: 320, availableHeight: 420)
         XCTAssertLessThan(diameter, 236)

@@ -18,13 +18,20 @@ struct TaktMeetingsView: View {
 
     var body: some View {
         NavigationStack {
-            List {
-                recoverySection
-                listenSection
-                if !store.knowledge.isEmpty {
-                    knowledgeSection
+            TaktFoldSplit {
+                meetingsList(includeListen: true, includeHistory: true)
+            } primary: { fold in
+                if TaktWindowLayout.foldIsVertical(fold) {
+                    meetingsList(includeListen: true, includeHistory: false)
+                } else {
+                    meetingsList(includeListen: assistant.isCapturingMeeting || assistant.isFinishing, includeHistory: false, watchOnly: true)
                 }
-                meetingsSection
+            } secondary: { fold in
+                if TaktWindowLayout.foldIsVertical(fold) {
+                    meetingsList(includeListen: false, includeHistory: true)
+                } else {
+                    meetingsList(includeListen: !(assistant.isCapturingMeeting || assistant.isFinishing), includeHistory: true)
+                }
             }
             .navigationTitle("Meetings")
             .toolbar {
@@ -57,6 +64,37 @@ struct TaktMeetingsView: View {
                 TaktKnowledgeEditorView(card: nil)
             }
             .onAppear { assistant.refreshHardware() }
+        }
+    }
+
+    private func meetingsList(includeListen: Bool, includeHistory: Bool, watchOnly: Bool = false) -> some View {
+        List {
+            if includeListen {
+                recoverySection
+                listenSection
+            } else if watchOnly {
+                Section("Listen") {
+                    if let latest = store.meetings.first(where: { !$0.isUnfinished }) {
+                        Text(latest.title)
+                            .font(.title2.weight(.semibold))
+                        Text(meetingLine(latest))
+                            .font(.subheadline)
+                            .foregroundStyle(.secondary)
+                    } else {
+                        Text("Listen when the room knows.")
+                            .font(.title3.weight(.semibold))
+                        Text("Start stays on the lower half.")
+                            .font(.subheadline)
+                            .foregroundStyle(.secondary)
+                    }
+                }
+            }
+            if includeHistory {
+                if !store.knowledge.isEmpty {
+                    knowledgeSection
+                }
+                meetingsSection
+            }
         }
     }
 

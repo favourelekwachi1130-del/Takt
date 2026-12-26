@@ -62,6 +62,11 @@ enum TaktWindowLayout {
         return chrome
     }
 
+    /// A vertical fold splits the display into left and right pages. A horizontal fold splits it into top and bottom.
+    static func foldIsVertical(_ division: CGRect) -> Bool {
+        division.height >= division.width
+    }
+
     /// Move a floating control off a fold or camera without jumping it across the window.
     static func frameAvoidingReservedRegions(
         _ frame: CGRect,

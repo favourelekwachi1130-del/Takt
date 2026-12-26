@@ -11,6 +11,7 @@ struct PresetListView: View {
     @State private var showImportError = false
     @State private var isImporting = false
     @State private var showPitchBrief = false
+    @State private var selectedPlanID: UUID?
 
     var body: some View {
         NavigationStack {
@@ -18,38 +19,20 @@ struct PresetListView: View {
                 if presetStore.presets.isEmpty {
                     emptyState
                 } else {
-                    List {
-                        ForEach(presetStore.presets) { preset in
-                            HStack(alignment: .center, spacing: 12) {
-                                NavigationLink {
-                                    PresetEditorView(preset: preset)
-                                } label: {
-                                    VStack(alignment: .leading, spacing: 4) {
-                                        Text(preset.name)
-                                            .font(.body.weight(.semibold))
-                                            .foregroundStyle(.primary)
-                                        Text(planCaption(preset))
-                                            .font(.subheadline)
-                                            .foregroundStyle(TaktTheme.secondaryLabel(for: colorScheme))
-                                    }
-                                    .padding(.vertical, 4)
-                                }
-                                Button("Start") {
-                                    beginRunIfAllowed(with: preset)
-                                }
-                                .font(.subheadline.weight(.semibold))
-                                .buttonStyle(.bordered)
-                                .tint(TaktTheme.accent)
-                                .disabled(preset.segments.isEmpty)
-                                .accessibilityLabel("Start \(preset.name)")
-                            }
-                            .contextMenu {
-                                Button("Start") {
-                                    beginRunIfAllowed(with: preset)
-                                }
-                            }
+                    TaktFoldSplit {
+                        plansList(showsStart: true, selectable: false)
+                    } primary: { fold in
+                        if TaktWindowLayout.foldIsVertical(fold) {
+                            plansList(showsStart: false, selectable: true)
+                        } else {
+                            selectedPlanPane(showsActions: false)
                         }
-                        .onDelete(perform: presetStore.delete)
+                    } secondary: { fold in
+                        if TaktWindowLayout.foldIsVertical(fold) {
+                            selectedPlanPane(showsActions: true)
+                        } else {
+                            plansList(showsStart: true, selectable: true)
+                        }
                     }
                 }
             }
@@ -107,6 +90,105 @@ struct PresetListView: View {
             Button("OK", role: .cancel) {}
         } message: { msg in
             Text(msg)
+        }
+    }
+
+    private var selectedPlan: Preset? {
+        if let selectedPlanID, let match = presetStore.presets.first(where: { $0.id == selectedPlanID }) {
+            return match
+        }
+        return presetStore.presets.first
+    }
+
+    private func plansList(showsStart: Bool, selectable: Bool) -> some View {
+        List {
+            ForEach(presetStore.presets) { preset in
+                HStack(alignment: .center, spacing: 12) {
+                    if selectable {
+                        Button {
+                            selectedPlanID = preset.id
+                        } label: {
+                            planLabel(preset)
+                        }
+                        .buttonStyle(.plain)
+                    } else {
+                        NavigationLink {
+                            PresetEditorView(preset: preset)
+                        } label: {
+                            planLabel(preset)
+                        }
+                    }
+                    if showsStart {
+                        Button("Start") {
+                            beginRunIfAllowed(with: preset)
+                        }
+                        .font(.subheadline.weight(.semibold))
+                        .buttonStyle(.bordered)
+                        .tint(TaktTheme.accent)
+                        .disabled(preset.segments.isEmpty)
+                        .accessibilityLabel("Start \(preset.name)")
+                    }
+                }
+                .contextMenu {
+                    Button("Start") {
+                        beginRunIfAllowed(with: preset)
+                    }
+                }
+            }
+            .onDelete(perform: presetStore.delete)
+        }
+    }
+
+    private func planLabel(_ preset: Preset) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(preset.name)
+                .font(.body.weight(.semibold))
+                .foregroundStyle(.primary)
+            Text(planCaption(preset))
+                .font(.subheadline)
+                .foregroundStyle(TaktTheme.secondaryLabel(for: colorScheme))
+        }
+        .padding(.vertical, 4)
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    @ViewBuilder
+    private func selectedPlanPane(showsActions: Bool) -> some View {
+        if let preset = selectedPlan {
+            List {
+                Section {
+                    Text(preset.name)
+                        .font(.title2.weight(.semibold))
+                    Text(planCaption(preset))
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                    ForEach(preset.segments.prefix(6)) { segment in
+                        HStack {
+                            Text(segment.title)
+                            Spacer()
+                            Text(TaktTimeDisplay.elapsedClock(segment.durationSeconds))
+                                .font(.subheadline.monospacedDigit())
+                                .foregroundStyle(.secondary)
+                        }
+                    }
+                    if showsActions {
+                        Button {
+                            beginRunIfAllowed(with: preset)
+                        } label: {
+                            Text("Start")
+                                .frame(maxWidth: .infinity)
+                        }
+                        .buttonStyle(.borderedProminent)
+                        .tint(TaktTheme.accent)
+                        .disabled(preset.segments.isEmpty)
+                        NavigationLink("Edit Plan") {
+                            PresetEditorView(preset: preset)
+                        }
+                    }
+                }
+            }
+        } else {
+            emptyState
         }
     }
 

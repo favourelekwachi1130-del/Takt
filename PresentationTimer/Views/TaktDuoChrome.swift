@@ -53,6 +53,31 @@ private struct TaktVerticalBarReaderAvailable<Content: View>: View {
 }
 #endif
 
+/// When the Duo hinge divides the display, show two balanced panes. Otherwise keep the single-screen layout.
+struct TaktFoldSplit<Single: View, Primary: View, Secondary: View>: View {
+    @ViewBuilder var single: () -> Single
+    @ViewBuilder var primary: (CGRect) -> Primary
+    @ViewBuilder var secondary: (CGRect) -> Secondary
+
+    var body: some View {
+        GeometryReader { geo in
+            let fold = TaktDuoChrome.reservedFrames(in: geo).divisions.first
+            Group {
+                if let fold {
+                    TaktTalkArrangement {
+                        primary(fold)
+                    } secondary: {
+                        secondary(fold)
+                    }
+                } else {
+                    single()
+                }
+            }
+            .frame(width: geo.size.width, height: geo.size.height)
+        }
+    }
+}
+
 /// Two-pane talk layout. Uses an arrangement view on iOS 27.1 so a partial fold keeps each pane on its own side.
 struct TaktTalkArrangement<Primary: View, Secondary: View>: View {
     @ViewBuilder var primary: Primary

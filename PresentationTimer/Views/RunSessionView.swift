@@ -293,14 +293,17 @@ struct RunSessionView: View {
 
     private func talkColumns(size: CGSize) -> some View {
         TaktTalkArrangement {
-            VStack(spacing: 18) {
-                segmentTimelineStrip
-                timerRing(size: size)
+            GeometryReader { pane in
+                VStack(spacing: 18) {
+                    segmentTimelineStrip
+                    timerRing(size: pane.size)
+                    talkWatchDetails
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
         } secondary: {
             ScrollView {
-                talkDetails
+                talkTouchDetails
                     .padding(.vertical, 8)
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -311,7 +314,8 @@ struct RunSessionView: View {
         VStack(spacing: 22) {
             segmentTimelineStrip
             timerRing(size: size)
-            talkDetails
+            talkWatchDetails
+            talkTouchDetails
         }
     }
 
@@ -359,40 +363,42 @@ struct RunSessionView: View {
         .accessibilityAddTraits(.updatesFrequently)
     }
 
-    private var talkDetails: some View {
+    private var talkWatchDetails: some View {
         let phase = TaktTheme.sessionRingPhase(engine: timerEngine, preset: preset)
-        return VStack(spacing: 22) {
-            VStack(spacing: 6) {
-                Text(currentTitle)
-                    .font(.title3.weight(.semibold))
-                    .multilineTextAlignment(.center)
-                    .foregroundStyle(.primary)
-                    .minimumScaleFactor(0.7)
+        return VStack(spacing: 10) {
+            Text(currentTitle)
+                .font(.title3.weight(.semibold))
+                .multilineTextAlignment(.center)
+                .foregroundStyle(.primary)
+                .minimumScaleFactor(0.7)
 
-                Text("Planned \(plannedSegmentLabel)")
-                    .font(.subheadline.monospacedDigit())
+            Text("Planned \(plannedSegmentLabel)")
+                .font(.subheadline.monospacedDigit())
+                .foregroundStyle(TaktTheme.secondaryLabel(for: colorScheme))
+
+            if let next = nextSegmentTitle {
+                Text("Next: \(next)")
+                    .font(.subheadline)
                     .foregroundStyle(TaktTheme.secondaryLabel(for: colorScheme))
+            }
 
-                if let next = nextSegmentTitle {
-                    Text("Next: \(next)")
-                        .font(.subheadline)
-                        .foregroundStyle(TaktTheme.secondaryLabel(for: colorScheme))
-                }
-
-                let note = timerEngine.currentSegment?.speakerNote.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-                if !note.isEmpty {
-                    Text(note)
-                        .font(.footnote)
-                        .foregroundStyle(TaktTheme.secondaryLabel(for: colorScheme))
-                        .multilineTextAlignment(.center)
-                        .padding(.horizontal, 8)
-                }
+            let note = timerEngine.currentSegment?.speakerNote.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+            if !note.isEmpty {
+                Text(note)
+                    .font(.footnote)
+                    .foregroundStyle(TaktTheme.secondaryLabel(for: colorScheme))
+                    .multilineTextAlignment(.center)
+                    .padding(.horizontal, 8)
             }
 
             if phase != .steady {
                 phaseHint(for: phase)
             }
+        }
+    }
 
+    private var talkTouchDetails: some View {
+        VStack(spacing: 22) {
             VStack(spacing: 10) {
                 if timerEngine.runState == .running {
                     Button {

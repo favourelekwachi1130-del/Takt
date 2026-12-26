@@ -27,39 +27,21 @@ struct TaktHomeView: View {
 
     var body: some View {
         NavigationStack(path: $path) {
-            List {
-                if hasActiveSession {
-                    activeTalkSection
-                } else {
-                    nextTalkSection
-                }
-
-                if !hasActiveSession, !otherPresets.isEmpty {
-                    otherPlansSection
-                }
-
-                recentTalksSection
-
-                Section {
-                    Button("Listen in a Meeting") {
-                        selectTab?(2)
-                    }
-                    Button("Draft a Pitch") {
-                        showPitchBrief = true
-                    }
-                }
-
-                Section {
-                    Button {
-                        statSheet = .completed
-                    } label: {
-                        Text(footerCopy)
-                            .font(.footnote)
-                            .foregroundStyle(.secondary)
-                    }
-                }
+            TaktFoldSplit {
+                talksList(includeSubject: true, includeActions: true, includeSupport: true)
+            } primary: { fold in
+                talksList(
+                    includeSubject: true,
+                    includeActions: TaktWindowLayout.foldIsVertical(fold),
+                    includeSupport: false
+                )
+            } secondary: { fold in
+                talksList(
+                    includeSubject: false,
+                    includeActions: !TaktWindowLayout.foldIsVertical(fold),
+                    includeSupport: true
+                )
             }
-            .listStyle(.insetGrouped)
             .navigationTitle("Talks")
             .navigationBarTitleDisplayMode(.large)
             .toolbar {
@@ -99,7 +81,53 @@ struct TaktHomeView: View {
         }
     }
 
-    private var activeTalkSection: some View {
+    private func talksList(includeSubject: Bool, includeActions: Bool, includeSupport: Bool) -> some View {
+        List {
+            if includeSubject {
+                if hasActiveSession {
+                    activeTalkSection(includeAction: includeActions)
+                } else {
+                    nextTalkSection(includeActions: includeActions)
+                }
+            } else if includeActions {
+                if hasActiveSession {
+                    activeTalkActionSection
+                } else if let preset = nextPreset {
+                    nextTalkActionSection(preset)
+                }
+            }
+
+            if includeSupport {
+                if !hasActiveSession, !otherPresets.isEmpty {
+                    otherPlansSection
+                }
+
+                recentTalksSection
+
+                Section {
+                    Button("Listen in a Meeting") {
+                        selectTab?(2)
+                    }
+                    Button("Draft a Pitch") {
+                        showPitchBrief = true
+                    }
+                }
+
+                Section {
+                    Button {
+                        statSheet = .completed
+                    } label: {
+                        Text(footerCopy)
+                            .font(.footnote)
+                            .foregroundStyle(.secondary)
+                    }
+                }
+            }
+        }
+        .listStyle(.insetGrouped)
+    }
+
+    private func activeTalkSection(includeAction: Bool) -> some View {
         Section {
             VStack(alignment: .leading, spacing: 8) {
                 Text(activeTalkStatus)
@@ -121,16 +149,28 @@ struct TaktHomeView: View {
             .padding(.vertical, 4)
             .accessibilityElement(children: .combine)
 
-            Button {
-                openTimerFullScreen?()
-            } label: {
-                Text("Open Timer")
-                    .frame(maxWidth: .infinity)
+            if includeAction {
+                openTimerButton
             }
-            .buttonStyle(.borderedProminent)
-            .controlSize(.large)
-            .tint(TaktTheme.accent)
         }
+    }
+
+    private var activeTalkActionSection: some View {
+        Section {
+            openTimerButton
+        }
+    }
+
+    private var openTimerButton: some View {
+        Button {
+            openTimerFullScreen?()
+        } label: {
+            Text("Open Timer")
+                .frame(maxWidth: .infinity)
+        }
+        .buttonStyle(.borderedProminent)
+        .controlSize(.large)
+        .tint(TaktTheme.accent)
     }
 
     private var activeTalkStatus: String {
@@ -159,7 +199,7 @@ struct TaktHomeView: View {
     }
 
     @ViewBuilder
-    private var nextTalkSection: some View {
+    private func nextTalkSection(includeActions: Bool) -> some View {
         if let preset = nextPreset {
             Section {
                 VStack(alignment: .leading, spacing: 6) {
@@ -177,20 +217,11 @@ struct TaktHomeView: View {
                 .padding(.vertical, 4)
                 .accessibilityElement(children: .combine)
 
-                Button {
-                    launchPresentation?(preset)
-                } label: {
-                    Text("Start")
-                        .frame(maxWidth: .infinity)
-                }
-                .buttonStyle(.borderedProminent)
-                .controlSize(.large)
-                .tint(TaktTheme.accent)
-                .disabled(preset.segments.isEmpty)
-                .accessibilityHint("Starts this talk. Minimize to keep the clock on the Island.")
-
-                Button("Edit Plan") {
-                    path.append(preset.id)
+                if includeActions {
+                    startTalkButton(preset)
+                    Button("Edit Plan") {
+                        path.append(preset.id)
+                    }
                 }
             } header: {
                 Text("Next Talk")
@@ -215,6 +246,29 @@ struct TaktHomeView: View {
                 .listRowSeparator(.hidden)
             }
         }
+    }
+
+    private func nextTalkActionSection(_ preset: Preset) -> some View {
+        Section {
+            startTalkButton(preset)
+            Button("Edit Plan") {
+                path.append(preset.id)
+            }
+        }
+    }
+
+    private func startTalkButton(_ preset: Preset) -> some View {
+        Button {
+            launchPresentation?(preset)
+        } label: {
+            Text("Start")
+                .frame(maxWidth: .infinity)
+        }
+        .buttonStyle(.borderedProminent)
+        .controlSize(.large)
+        .tint(TaktTheme.accent)
+        .disabled(preset.segments.isEmpty)
+        .accessibilityHint("Starts this talk. Minimize to keep the clock on the Island.")
     }
 
     @ViewBuilder
