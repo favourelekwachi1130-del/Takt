@@ -323,6 +323,12 @@ final class TaktMeetingAssistant: ObservableObject {
         }
         persistListenSnapshot(listeningActive: true, userStopped: false, interruptionPaused: false)
         watchAudioSession(source: source)
+        TaktListenHints.terms = TaktListenHints.terms(from: store.knowledge)
+        TaktListenStatusRelay.setHandler { [weak self] message in
+            Task { @MainActor in
+                self?.listenStatus = message
+            }
+        }
         TaktMeetingSampleStore.shared.start()
         startLiveDiarization()
 
@@ -536,6 +542,26 @@ final class TaktMeetingAssistant: ObservableObject {
         isPausedForInterruption = false
     }
 
+    /// Replaces one captured line with the words the user typed, then interprets again.
+    func correctLine(meetingID: UUID, lineID: UUID, text: String) async -> TaktMeetingRecord? {
+        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return store.meetings.first { $0.id == meetingID } }
+        guard var meeting = store.meetings.first(where: { $0.id == meetingID }) else { return nil }
+        guard let index = meeting.lines.firstIndex(where: { $0.id == lineID }) else { return meeting }
+        meeting.lines[index].text = trimmed
+        meeting.lines[index].language = TaktSpokenLanguage.tagged(
+            engineLanguage: meeting.lines[index].language,
+            text: trimmed,
+            previous: meeting.lines[index].language
+        )
+        store.upsert(meeting)
+        let interpreted = await interpretAndLearn(meeting)
+        if lastFinishedMeeting?.id == meetingID {
+            lastFinishedMeeting = interpreted
+        }
+        return interpreted
+    }
+
     /// Names one anonymous speaker across the live meeting. Empty clears the typed name.
     func renameLiveSpeaker(speakerIndex: Int, to name: String) {
         liveLines = TaktMeetingChat.rename(speakerIndex: speakerIndex, to: name, in: liveLines)
@@ -584,6 +610,7 @@ final class TaktMeetingAssistant: ObservableObject {
             isPausedForInterruption = false
             activeSource = nil
         }
+        TaktListenStatusRelay.setHandler(nil)
         if let name = activeMeeting?.audioFileName {
             TaktMeetingAudioLoader.mergeResumeSidecarIfNeeded(onto: store.audioFileURL(named: name))
             store.protectStoredAudio(named: name)
@@ -809,10 +836,10 @@ final class TaktMeetingAssistant: ObservableObject {
         stopProgressFraction = nil
     }
 
-    /// Re-reads the on-device CAF only when the live transcript is missing,
-    /// truncated, or does not cover the recording from near the start through
-    /// near the end. A complete live transcript is interpreted immediately.
-    /// A trailing window is never stored as the whole meeting.
+    /// Re-reads the on-device CAF on Stop when a recording exists. A live window
+    /// that looks complete can still miss words. A trailing window is never stored
+    /// as the whole meeting. The live transcript stays if the file re-read is empty
+    /// or shorter.
     private func transcriptCoveringWholeRecording(
         meeting: TaktMeetingRecord,
         liveLines: [TaktTranscriptLine]
@@ -822,16 +849,8 @@ final class TaktMeetingAssistant: ObservableObject {
         let url = store.audioFileURL(named: name)
         TaktMeetingAudioLoader.mergeResumeSidecarIfNeeded(onto: url)
         guard FileManager.default.fileExists(atPath: url.path) else { return liveLines }
-        let ended = meeting.endedAt ?? now()
         let duration = TaktMeetingAudioLoader.duration(of: url)
-        let needsReread = TaktTranscriptCoverage.needsFileReread(
-            liveLines: liveLines,
-            startedAt: meeting.startedAt,
-            endedAt: ended,
-            recordingDuration: duration,
-            lastLiveCaptureAt: meeting.lastLiveCaptureAt
-        )
-        guard needsReread else { return liveLines }
+        guard duration > TaktTranscriptCoverage.shortRecordingSeconds else { return liveLines }
         let recordingChunks: [TaktTranscriptChunk]
         do {
             recordingChunks = try await transcriber.transcribeRecordingLines(at: url) { [weak self] fraction in
@@ -884,7 +903,7 @@ final class TaktMeetingAssistant: ObservableObject {
         var sense: TaktSpeakerSense = liveSegments.isEmpty ? .pause : .diarization
         let ready = await diarizer.prepare()
         if ready {
-            let fromFile = await diarizeRecordingWindows(meeting: meeting)
+            let fromFile = await diarizeRecording(meeting: meeting)
             if !fromFile.isEmpty {
                 segments = fromFile
                 sense = .diarization
@@ -950,6 +969,23 @@ final class TaktMeetingAssistant: ObservableObject {
     private func meetingAudioExists() -> Bool {
         guard let name = activeMeeting?.audioFileName else { return false }
         return FileManager.default.fileExists(atPath: store.audioFileURL(named: name).path)
+    }
+
+    /// One clustering pass when the recording fits in memory. Longer meetings
+    /// stay in overlapping windows so the same voice can still be stitched.
+    private func diarizeRecording(meeting: TaktMeetingRecord) async -> [TaktTimedSpeaker] {
+        guard let name = meeting.audioFileName else { return [] }
+        let url = store.audioFileURL(named: name)
+        guard FileManager.default.fileExists(atPath: url.path) else { return [] }
+        let total = TaktMeetingAudioLoader.duration(of: url)
+        guard total > 0 else { return [] }
+        if total <= TaktMeetingAudioLoader.fullDiarizationSeconds {
+            let samples = TaktMeetingAudioLoader.mono16kSamples(from: url)
+            if !samples.isEmpty {
+                return await diarizer.diarize(samples: samples)
+            }
+        }
+        return await diarizeRecordingWindows(meeting: meeting)
     }
 
     private func diarizeRecordingWindows(meeting: TaktMeetingRecord) async -> [TaktTimedSpeaker] {
@@ -1109,7 +1145,8 @@ final class TaktMeetingAssistant: ObservableObject {
                 spokenAt: spokenAt,
                 text: text,
                 isFinal: true,
-                language: chunk.language
+                language: chunk.language,
+                spokenUntil: spokenAt
             )
             var lines = liveLines
             lines.append(line)

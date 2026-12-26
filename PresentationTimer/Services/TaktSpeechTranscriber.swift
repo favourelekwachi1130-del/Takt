@@ -205,6 +205,10 @@ final class TaktSpeechTranscriber: TaktSpeechTranscribing, @unchecked Sendable {
                         if recognizer.supportsOnDeviceRecognition {
                             request.requiresOnDeviceRecognition = true
                         }
+                        let hints = TaktListenHints.terms
+                        if !hints.isEmpty {
+                            request.contextualStrings = hints
+                        }
                         box.request = request
                         box.lastPartial = ""
                         box.didFinalize = false
@@ -303,6 +307,10 @@ final class TaktSpeechTranscriber: TaktSpeechTranscribing, @unchecked Sendable {
             request.shouldReportPartialResults = false
             if onDevice {
                 request.requiresOnDeviceRecognition = true
+            }
+            let hints = TaktListenHints.terms
+            if !hints.isEmpty {
+                request.contextualStrings = hints
             }
             let gate = ResumeGate()
             recognizer.recognitionTask(with: request) { result, error in

@@ -51,13 +51,13 @@ enum TaktMeetingChat {
         for turn in grouped.keys.sorted() {
             let turnLines = (grouped[turn] ?? []).sorted { $0.spokenAt < $1.spokenAt }
             guard let first = turnLines.first else { continue }
-            let speakerIndex = first.speakerIndex ?? max(turn, 0) + 1
+            let speakerIndex = first.overlap ? 0 : (first.speakerIndex ?? max(turn, 0) + 1)
             bubbles.append(
                 TaktChatBubble(
                     id: first.id,
                     turnIndex: turn,
                     speakerIndex: speakerIndex,
-                    speakerLabel: TaktSpeakerTurns.displayName(for: first),
+                    speakerLabel: first.overlap ? "Overlap" : TaktSpeakerTurns.displayName(for: first),
                     lines: turnLines,
                     isPartial: false
                 )

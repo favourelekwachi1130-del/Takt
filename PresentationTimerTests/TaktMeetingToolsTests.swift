@@ -56,6 +56,41 @@ final class TaktMeetingToolsTests: XCTestCase {
             TaktTranscriptLanguage.carried(detected: "de", previous: "fr", text: "Guten Morgen zusammen."),
             "de"
         )
+        XCTAssertNil(
+            TaktTranscriptLanguage.carried(
+                detected: nil,
+                previous: "fr",
+                text: "Oui.",
+                mixedMeeting: true
+            )
+        )
+        XCTAssertEqual(TaktListenHints.terms(from: [
+            TaktKnowledgeCard(
+                id: UUID(),
+                topic: "TaktDock",
+                note: "listener",
+                meetingID: nil,
+                learnedAt: Date(),
+                hitCount: 0,
+                kind: .vocabulary,
+                userEntered: true
+            )
+        ]), ["TaktDock", "listener"])
+        XCTAssertEqual(
+            TaktTranscriptAccuracy.wordErrorRate(
+                reference: "we decided to ship",
+                hypothesis: "we decided to ship"
+            ),
+            0,
+            accuracy: 0.001
+        )
+        XCTAssertGreaterThan(
+            TaktTranscriptAccuracy.wordErrorRate(
+                reference: "we decided to ship",
+                hypothesis: "we decided to wait"
+            ),
+            0
+        )
         XCTAssertNil(meeting.lines[2].language)
     }
 
@@ -252,8 +287,10 @@ final class TaktMeetingToolsTests: XCTestCase {
             endedAt: start.addingTimeInterval(80)
         )
 
-        XCTAssertEqual(lines[0].spokenAt.timeIntervalSince(start), 70, accuracy: 0.01)
-        XCTAssertEqual(lines[1].spokenAt.timeIntervalSince(start), 80, accuracy: 0.01)
+        XCTAssertEqual(lines[0].spokenAt.timeIntervalSince(start), 2, accuracy: 0.01)
+        XCTAssertEqual(lines[0].spokenUntil?.timeIntervalSince(start) ?? -1, 70, accuracy: 0.01)
+        XCTAssertEqual(lines[1].spokenAt.timeIntervalSince(start), 70, accuracy: 0.01)
+        XCTAssertEqual(lines[1].spokenUntil?.timeIntervalSince(start) ?? -1, 80, accuracy: 0.01)
         XCTAssertEqual(lines.map(\.text), ["Opening stays.", "The close stays."])
     }
 

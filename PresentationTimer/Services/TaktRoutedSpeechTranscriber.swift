@@ -89,6 +89,7 @@ final class TaktRoutedSpeechTranscriber: TaktSpeechTranscribing, @unchecked Send
         }
 
         var lastError: Error?
+        var skippedLocal = false
         for candidate in candidates {
             do {
                 switch candidate {
@@ -106,10 +107,14 @@ final class TaktRoutedSpeechTranscriber: TaktSpeechTranscribing, @unchecked Send
                     guard availability.appleOnDeviceAvailable else {
                         throw TaktTranscriberError.onDeviceRecognitionUnsupported
                     }
+                    if skippedLocal {
+                        TaktListenStatusRelay.post("Using Apple on-device speech.")
+                    }
                     cache.store(apple, preference: preference)
                     return apple
                 }
             } catch {
+                if candidate != .appleOnDevice { skippedLocal = true }
                 lastError = error
             }
         }

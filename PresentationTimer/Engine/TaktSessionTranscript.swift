@@ -105,13 +105,15 @@ struct TaktSessionTranscript: Equatable, Sendable {
                 span = max(windowEnd - windowStart, 0)
             }
             for (pieceIndex, text) in pieces.enumerated() {
-                let fraction = pieces.count == 1 ? 1 : Double(pieceIndex + 1) / Double(pieces.count)
+                let startFraction = pieces.count == 1 ? 0 : Double(pieceIndex) / Double(pieces.count)
+                let endFraction = pieces.count == 1 ? 1 : Double(pieceIndex + 1) / Double(pieces.count)
                 result.append(
                     TaktTranscriptLine(
-                        spokenAt: startedAt.addingTimeInterval(windowStart + span * fraction),
+                        spokenAt: startedAt.addingTimeInterval(windowStart + span * startFraction),
                         text: text,
                         isFinal: true,
-                        language: chunk.language
+                        language: chunk.language,
+                        spokenUntil: startedAt.addingTimeInterval(windowStart + span * endFraction)
                     )
                 )
             }

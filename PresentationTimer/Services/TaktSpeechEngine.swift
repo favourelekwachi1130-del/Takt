@@ -23,7 +23,7 @@ enum TaktSpeechEngineKind: String, CaseIterable, Identifiable, Sendable {
     var settingsFooter: String {
         switch self {
         case .automatic:
-            return "Tries Enhanced, then Alternate, then Apple on-device speech. First use may download model weights. Meeting audio never leaves this iPhone."
+            return "Tries the stronger local multilingual model first, then Enhanced, then Apple on-device speech. First use may download model weights. Meeting audio never leaves this iPhone."
         case .fluidAudio:
             return "Enhanced listening on this iPhone. If the model cannot load, Takt falls back to Alternate, then Apple on-device speech."
         case .whisperKit:
@@ -112,7 +112,7 @@ enum TaktSpeechEngineSelector {
     static func candidateOrder(for preference: TaktSpeechEngineKind) -> [TaktSpeechEngineKind] {
         switch preference {
         case .automatic:
-            return [.fluidAudio, .whisperKit, .appleOnDevice]
+            return [.whisperKit, .fluidAudio, .appleOnDevice]
         case .fluidAudio:
             return [.fluidAudio, .whisperKit, .appleOnDevice]
         case .whisperKit:
@@ -159,6 +159,25 @@ enum TaktSpeechEngineSelector {
         let linked = linkedCandidates(preference: preference, availability: availability)
         guard let index = linked.firstIndex(of: failed) else { return linked }
         return Array(linked.suffix(from: linked.index(after: index)))
+    }
+}
+
+/// User-visible listen status while a local model downloads or falls back.
+enum TaktListenStatusRelay {
+    private static let lock = NSLock()
+    private static var handler: (@Sendable (String) -> Void)?
+
+    static func setHandler(_ next: (@Sendable (String) -> Void)?) {
+        lock.lock()
+        handler = next
+        lock.unlock()
+    }
+
+    static func post(_ message: String) {
+        lock.lock()
+        let handler = self.handler
+        lock.unlock()
+        handler?(message)
     }
 }
 

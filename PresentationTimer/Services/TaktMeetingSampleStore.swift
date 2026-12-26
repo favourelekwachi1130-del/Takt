@@ -106,6 +106,8 @@ final class TaktMeetingSampleStore: @unchecked Sendable {
 enum TaktMeetingAudioLoader {
     static let diarizationWindowSeconds: TimeInterval = 30
     static let diarizationOverlapSeconds: TimeInterval = 4
+    /// Meetings up to this length are clustered in one pass.
+    static let fullDiarizationSeconds: TimeInterval = 15 * 60
 
     /// Duration of the on-device CAF. Zero when the file cannot be read.
     static func duration(of url: URL) -> TimeInterval {

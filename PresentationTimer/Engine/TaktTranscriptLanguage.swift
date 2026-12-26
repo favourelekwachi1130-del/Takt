@@ -32,8 +32,15 @@ enum TaktTranscriptLanguage {
 
     /// Keeps a short line in the language already heard when this window could not name one.
     /// A named language on this line always wins, including a real switch mid-meeting.
-    static func carried(detected: String?, previous: String?, text: String) -> String? {
+    /// A meeting that already switched languages does not carry the previous tag.
+    static func carried(
+        detected: String?,
+        previous: String?,
+        text: String,
+        mixedMeeting: Bool = false
+    ) -> String? {
         if let detected = normalized(detected) { return detected }
+        if mixedMeeting { return nil }
         let words = text.split { $0.isWhitespace || $0.isNewline }
         guard words.count <= 4 else { return nil }
         return normalized(previous)
@@ -121,8 +128,103 @@ enum TaktSpokenLanguage {
         #endif
     }
 
-    static func tagged(engineLanguage: String?, text: String, previous: String?) -> String? {
+    static func tagged(
+        engineLanguage: String?,
+        text: String,
+        previous: String?,
+        mixedMeeting: Bool = false
+    ) -> String? {
         let detected = TaktTranscriptLanguage.normalized(engineLanguage) ?? detect(in: text)
-        return TaktTranscriptLanguage.carried(detected: detected, previous: previous, text: text)
+        return TaktTranscriptLanguage.carried(
+            detected: detected,
+            previous: previous,
+            text: text,
+            mixedMeeting: mixedMeeting
+        )
+    }
+}
+
+/// Saved names and terms used as on-device decode hints. Never a translation.
+enum TaktListenHints {
+    private static let lock = NSLock()
+    private static var stored: [String] = []
+
+    static var terms: [String] {
+        get {
+            lock.lock()
+            defer { lock.unlock() }
+            return stored
+        }
+        set {
+            lock.lock()
+            stored = cleaned(newValue)
+            lock.unlock()
+        }
+    }
+
+    static func terms(from cards: [TaktKnowledgeCard]) -> [String] {
+        cleaned(cards.flatMap { card -> [String] in
+            switch card.kind {
+            case .vocabulary, .person, .project:
+                return [card.topic, card.note]
+            default:
+                return []
+            }
+        })
+    }
+
+    static func promptText() -> String {
+        terms.prefix(24).joined(separator: ", ")
+    }
+
+    private static func cleaned(_ raw: [String]) -> [String] {
+        var seen: Set<String> = []
+        var result: [String] = []
+        for item in raw {
+            let trimmed = item.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard trimmed.count >= 2, trimmed.count <= 40 else { continue }
+            let key = trimmed.lowercased()
+            guard seen.insert(key).inserted else { continue }
+            result.append(trimmed)
+            if result.count == 24 { break }
+        }
+        return result
+    }
+}
+
+/// Word error against a known transcript. Used to measure a finished meeting on device.
+enum TaktTranscriptAccuracy {
+    static func wordErrorRate(reference: String, hypothesis: String) -> Double {
+        let ref = words(reference)
+        let hyp = words(hypothesis)
+        if ref.isEmpty { return hyp.isEmpty ? 0 : 1 }
+        let distance = levenshtein(ref, hyp)
+        return Double(distance) / Double(ref.count)
+    }
+
+    private static func words(_ text: String) -> [String] {
+        text.lowercased()
+            .split { !$0.isLetter && !$0.isNumber }
+            .map(String.init)
+            .filter { !$0.isEmpty }
+    }
+
+    private static func levenshtein(_ left: [String], _ right: [String]) -> Int {
+        if left.isEmpty { return right.count }
+        if right.isEmpty { return left.count }
+        var previous = Array(0...right.count)
+        for (i, leftWord) in left.enumerated() {
+            var current = [i + 1]
+            for (j, rightWord) in right.enumerated() {
+                let cost = leftWord == rightWord ? 0 : 1
+                current.append(min(
+                    previous[j + 1] + 1,
+                    current[j] + 1,
+                    previous[j] + cost
+                ))
+            }
+            previous = current
+        }
+        return previous[right.count]
     }
 }

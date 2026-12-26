@@ -658,6 +658,17 @@ struct TaktMeetingRecapView: View {
                     editableSpeakers: true,
                     onRename: { speakerIndex, name in
                         renameSpeaker(speakerIndex: speakerIndex, name: name)
+                    },
+                    onCorrect: { lineID, text in
+                        Task {
+                            if let updated = await assistant.correctLine(
+                                meetingID: meeting.id,
+                                lineID: lineID,
+                                text: text
+                            ) {
+                                draft = updated
+                            }
+                        }
                     }
                 )
                 .listRowBackground(Color.clear)
@@ -754,11 +765,14 @@ struct TaktMeetingChatTranscript: View {
     var speakerSense: TaktSpeakerSense = .pause
     var editableSpeakers: Bool = false
     var onRename: (Int, String) -> Void
+    var onCorrect: ((UUID, String) -> Void)? = nil
 
     @Environment(\.colorScheme) private var colorScheme
     @State private var revealedTimes: Set<UUID> = []
     @State private var renamingSpeaker: Int?
     @State private var renameDraft = ""
+    @State private var correctingLine: TaktTranscriptLine?
+    @State private var correctionDraft = ""
     @State private var display = TaktTranscriptDisplaySession.current
     @State private var expandedClusterIDs: Set<Int> = []
     @State private var tapTimeUsed = TaktTranscriptDisplaySession.tapTimeUsed
@@ -816,6 +830,23 @@ struct TaktMeetingChatTranscript: View {
                 }
                 renamingSpeaker = nil
             }
+        }
+        .alert("Correct Line", isPresented: Binding(
+            get: { correctingLine != nil },
+            set: { if !$0 { correctingLine = nil } }
+        )) {
+            TextField("Spoken words", text: $correctionDraft)
+            Button("Cancel", role: .cancel) {
+                correctingLine = nil
+            }
+            Button("Save") {
+                if let line = correctingLine {
+                    onCorrect?(line.id, correctionDraft)
+                }
+                correctingLine = nil
+            }
+        } message: {
+            Text("Keep the words that were spoken. Interpretation runs again from this transcript.")
         } message: {
             Text("This name applies to every turn from that speaker. Leave it blank to keep Speaker \(renamingSpeaker ?? 1).")
         }
@@ -1053,6 +1084,12 @@ struct TaktMeetingChatTranscript: View {
                             Button("Name Speaker", systemImage: "person") {
                                 renamingSpeaker = cluster.speakerIndex
                                 renameDraft = bubble.lines.first?.speakerLabel ?? ""
+                            }
+                        }
+                        if onCorrect != nil, let line = bubble.lines.first, bubble.lines.count == 1 {
+                            Button("Correct Line", systemImage: "pencil") {
+                                correctingLine = line
+                                correctionDraft = line.text
                             }
                         }
                     }

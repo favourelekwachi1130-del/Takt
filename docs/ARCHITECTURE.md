@@ -79,14 +79,14 @@ Dependencies point DOWN only. Domain never imports SwiftUI or talks to the syste
    windows. Audio interruptions pause the same meeting and resume when the original
    source is still valid. A killed process restores the unfinished meeting and
    auto-resumes listening when consent, microphone permission, and the original source
-   still hold. Stop interprets the durable live transcript and re-reads the CAF only
-   when that transcript is missing, truncated, or does not cover the recording from
-   near the start through near the end. A recent live-capture timestamp is not proof
+   still hold. Stop re-reads the CAF when a recording exists, so a complete-looking
+   live window is not treated as the final transcript. The live transcript stays if
+   the file re-read is empty or shorter. A recent live-capture timestamp is not proof
    that the opening was kept.
    The MagSafe source runs only when the Takt listener is the current audio input; a
    missing accessory fails closed and never falls back to the phone mic. The transcript is verbatim speech in the language
-   that was spoken. Alternate listening loads compressed large-v3-turbo when the
-   device can. Engines that detect language tag each line. When an engine does not,
+   that was spoken. Automatic listening prefers the stronger local multilingual
+   model when the device can load it. Engines that detect language tag each line. When an engine does not,
    on-device text detection may name the language of that line. Unknown stays
    unknown rather than translating. Interpretation may quote
    captured lines and retrieved knowledge cards; it does not invent decisions or

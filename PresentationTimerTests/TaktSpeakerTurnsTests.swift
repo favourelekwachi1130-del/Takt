@@ -181,6 +181,46 @@ final class TaktSpeakerTurnsTests: XCTestCase {
         XCTAssertTrue(second.allSatisfy { !$0.clusterID.localizedCaseInsensitiveContains("Alice") })
     }
 
+    func testOverlappingVoicesStayUnlabeled() {
+        let start = Date(timeIntervalSince1970: 500)
+        let lines = [
+            TaktTranscriptLine(
+                spokenAt: start.addingTimeInterval(1),
+                text: "Both talking",
+                isFinal: true,
+                spokenUntil: start.addingTimeInterval(2)
+            )
+        ]
+        let segments = [
+            TaktTimedSpeaker(clusterID: "a", start: 0.8, end: 2.1),
+            TaktTimedSpeaker(clusterID: "b", start: 0.9, end: 2.0)
+        ]
+        let grouped = TaktSpeakerTurns.assign(lines, meetingStartedAt: start, segments: segments)
+        XCTAssertTrue(grouped[0].overlap)
+        XCTAssertNil(grouped[0].speakerIndex)
+        XCTAssertEqual(TaktSpeakerTurns.displayName(for: grouped[0]), "Overlap")
+    }
+
+    func testSpeakerChangeInsideALineSplitsTheWords() {
+        let start = Date(timeIntervalSince1970: 600)
+        let lines = [
+            TaktTranscriptLine(
+                spokenAt: start.addingTimeInterval(0),
+                text: "Monday works wait no",
+                isFinal: true,
+                spokenUntil: start.addingTimeInterval(4)
+            )
+        ]
+        let segments = [
+            TaktTimedSpeaker(clusterID: "a", start: 0, end: 2),
+            TaktTimedSpeaker(clusterID: "b", start: 2, end: 4)
+        ]
+        let grouped = TaktSpeakerTurns.assign(lines, meetingStartedAt: start, segments: segments)
+        XCTAssertGreaterThan(grouped.count, 1)
+        XCTAssertEqual(grouped.map(\.text).joined(separator: " "), "Monday works wait no")
+        XCTAssertEqual(Set(grouped.compactMap(\.speakerIndex)).count, 2)
+    }
+
     func testAnonymousMapNeverKeepsAPersonNameAsTheLabel() {
         var map: [String: Int] = [:]
         XCTAssertEqual(TaktSpeakerTurns.anonymousIndex(for: "Jordan", map: &map), 1)

@@ -38,8 +38,9 @@ stay on the iPhone and read back as Messages.
   safe. Live sample memory stays bounded; the CAF file keeps the opening. Recaps can
   be corrected, and you can add people, projects, vocabulary, and standing decisions.
   Listening uses a local model when one is available, then Apple on-device speech.
-  Alternate listening uses a compressed large multilingual model when the iPhone can
-  load it. The meeting transcript is verbatim in the language that was spoken.
+  Automatic prefers the stronger local multilingual model. Stop re-reads the saved
+  recording. Saved vocabulary can hint the decoder. The meeting transcript is verbatim
+  in the language that was spoken.
   Each line is tagged with that language when the engine or on-device text detection
   can name it. Live and recap
   transcripts read like Messages: one thread, anonymous labels such as Speaker 1 and

@@ -9,8 +9,7 @@ import WhisperKit
 /// audio can be written locally and MagSafe input can be preferred. Meeting
 /// speaker clustering, when available, stays anonymous.
 final class TaktWhisperKitTranscriber: TaktSpeechTranscribing, @unchecked Sendable {
-    /// Compressed large-v3-turbo. Stronger multilingual decode than `small`,
-    /// and still small enough for recent iPhones. Older devices fall through
+    /// Stronger local multilingual weights. Older devices fall through
     /// the existing local engine order when this model cannot load.
     static let modelName = "large-v3-v20240930_turbo_632MB"
     private let live = WhisperLiveBox()
@@ -82,6 +81,7 @@ final class TaktWhisperKitTranscriber: TaktSpeechTranscribing, @unchecked Sendab
 
     #if canImport(WhisperKit)
     private static func loadKit() async throws -> WhisperKit {
+        TaktListenStatusRelay.post("Preparing listening…")
         let config = WhisperKitConfig(
             model: modelName,
             verbose: false,
@@ -89,7 +89,9 @@ final class TaktWhisperKitTranscriber: TaktSpeechTranscribing, @unchecked Sendab
             load: true,
             download: true
         )
-        return try await WhisperKit(config)
+        let kit = try await WhisperKit(config)
+        TaktListenStatusRelay.post("Listening.")
+        return kit
     }
     #endif
 
@@ -120,6 +122,7 @@ final class TaktWhisperKitTranscriber: TaktSpeechTranscribing, @unchecked Sendab
 
         var lastPartial = ""
         var lastLanguage: String?
+        var heardLanguages: Set<String> = []
         var silentTicks = 0
         var cursor = 0
         let tickSamples = Int(TaktAudioResampler.whisperSampleRate * 1.6)
@@ -150,18 +153,26 @@ final class TaktWhisperKitTranscriber: TaktSpeechTranscribing, @unchecked Sendab
             let windowEnd = min(snapshot.count, cursor + maxWindow)
             let window = Array(snapshot[cursor..<windowEnd])
             let energy = TaktAudioResampler.rms(Array(window.suffix(min(tickSamples, window.count))))
+            let windowEnergy = TaktAudioResampler.rms(window)
             if energy < 0.012 {
                 silentTicks += 1
             } else {
                 silentTicks = 0
             }
+            if windowEnergy < 0.008 {
+                continue
+            }
 
             let heard = try await transcribe(kit: kit, samples: window)
             let text = heard.text
+            if let named = TaktTranscriptLanguage.normalized(heard.language) {
+                heardLanguages.insert(named)
+            }
             let language = TaktTranscriptLanguage.carried(
                 detected: heard.language,
                 previous: lastLanguage,
-                text: text
+                text: text,
+                mixedMeeting: heardLanguages.count > 1
             )
             if !text.isEmpty, text != lastPartial {
                 lastPartial = text
@@ -238,20 +249,28 @@ final class TaktWhisperKitTranscriber: TaktSpeechTranscribing, @unchecked Sendab
     #if canImport(WhisperKit)
     /// Verbatim decode in the spoken language. Translation into English is never requested.
     /// Language is detected on every window so a meeting can switch languages.
-    private static var verbatimOptions: DecodingOptions {
-        DecodingOptions(
+    private static func verbatimOptions(kit: WhisperKit) -> DecodingOptions {
+        var options = DecodingOptions(
             task: .transcribe,
             language: nil,
             detectLanguage: true,
             wordTimestamps: true
         )
+        let prompt = TaktListenHints.promptText()
+        if !prompt.isEmpty, let tokenizer = kit.tokenizer {
+            let tokens = tokenizer.encode(text: " " + prompt)
+            if !tokens.isEmpty {
+                options.promptTokens = Array(tokens.prefix(48))
+            }
+        }
+        return options
     }
 
     private static func transcribe(
         kit: WhisperKit,
         samples: [Float]
     ) async throws -> HeardWindow {
-        let results = try await kit.transcribe(audioArray: samples, decodeOptions: verbatimOptions)
+        let results = try await kit.transcribe(audioArray: samples, decodeOptions: verbatimOptions(kit: kit))
         let text = results
             .map(\.text)
             .joined(separator: " ")
@@ -259,14 +278,26 @@ final class TaktWhisperKitTranscriber: TaktSpeechTranscribing, @unchecked Sendab
             .trimmingCharacters(in: .whitespacesAndNewlines)
         let language = TaktTranscriptLanguage.normalized(results.first?.language)
             ?? TaktSpokenLanguage.detect(in: text)
-        let segments = results.flatMap(\.segments).compactMap { segment -> HeardSegment? in
+        let rawSegments = results.flatMap(\.segments)
+        let segments = rawSegments.compactMap { segment -> HeardSegment? in
+            if segment.noSpeechProb >= 0.6 { return nil }
             let piece = segment.text
                 .replacingOccurrences(of: "[BLANK_AUDIO]", with: "")
                 .trimmingCharacters(in: .whitespacesAndNewlines)
             guard !piece.isEmpty else { return nil }
-            return HeardSegment(text: piece, start: TimeInterval(segment.start), end: TimeInterval(segment.end))
+            let pieceLanguage = TaktSpokenLanguage.detect(in: piece) ?? language
+            return HeardSegment(
+                text: piece,
+                start: TimeInterval(segment.start),
+                end: TimeInterval(segment.end),
+                language: pieceLanguage
+            )
         }
-        return HeardWindow(text: text, language: language, segments: segments)
+        if rawSegments.isEmpty {
+            return HeardWindow(text: text, language: language, segments: [])
+        }
+        let kept = segments.map(\.text).joined(separator: " ")
+        return HeardWindow(text: kept, language: language, segments: segments)
     }
 
     /// Walks the recording from the first sample so a long leftover is not
@@ -336,6 +367,7 @@ private struct HeardSegment {
     var text: String
     var start: TimeInterval
     var end: TimeInterval
+    var language: String?
 }
 
 private struct HeardWindow {
@@ -359,7 +391,7 @@ private struct HeardWindow {
             TaktTranscriptChunk(
                 text: segment.text,
                 isFinal: true,
-                language: languageFallback,
+                language: segment.language ?? languageFallback,
                 audioOffset: windowStart + max(0, segment.start)
             )
         }
