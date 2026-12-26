@@ -133,12 +133,25 @@ class TaktWebTests(unittest.TestCase):
         self.assertIn("data-duo-pair", text)
         self.assertIn("data-duo-stage", duo)
         self.assertIn("duo-fold", duo)
+        self.assertIn("data-duo-viewer", duo)
         self.assertIn('data-duo-mode="outer"', duo)
         self.assertIn('data-duo-mode="inner"', duo)
         self.assertIn('data-duo-mode="book"', duo)
         self.assertIn('data-duo-mode="laptop"', duo)
         self.assertIn("Catch the bounce to show Takt open on iPhone Duo", text)
         self.assertIn("Choose a mode and the phone folds to match.", duo)
+        self.assertIn('src="/duo-viewer.js"', text)
+        for chrome in (
+            "Save PNG",
+            "Fold angle",
+            "Seven phone poses",
+            "iphoneduo.io",
+            "duo-web-simulator",
+            "Silver finish",
+            "Drag to explore",
+        ):
+            self.assertNotIn(chrome, duo)
+            self.assertNotIn(chrome, text)
         self.assertIn('src="/mark/takt-mark-light.png"', text)
         self.assertIn('src="/mark/takt-mark-dark.png"', text)
         self.assertIn('src="/screens/talks-light.png"', text)
@@ -296,6 +309,7 @@ class TaktWebTests(unittest.TestCase):
             "index.html",
             "styles.css",
             "site.js",
+            "duo-viewer.js",
             "privacy/index.html",
             "taktdock/index.html",
             "import/index.html",
@@ -374,6 +388,17 @@ class TaktWebTests(unittest.TestCase):
         self.assertIn("data-duo-pair", script)
         self.assertIn("data-duo-stage", script)
         self.assertIn("data-duo-mode", script)
+        self.assertIn("taktDuoViewer", script)
+        viewer = (SITE_ROOT / "duo-viewer.js").read_text(encoding="utf-8")
+        self.assertIn("taktDuoViewer", viewer)
+        self.assertIn("/screens/duo-outer.png", viewer)
+        self.assertIn("/screens/duo-open.png", viewer)
+        self.assertIn("/screens/duo-talk.png", viewer)
+        self.assertIn("watreesir/duo-web-simulator", viewer)
+        self.assertNotIn("Save PNG", viewer)
+        self.assertNotIn("iphoneduo.io", viewer)
+        self.assertNotIn("cdn.jsdelivr.net", viewer)
+        self.assertNotIn("unpkg.com", viewer)
         self.assertIn("Catch the bounce", (SITE_ROOT / "index.html").read_text(encoding="utf-8"))
         unlock = script[script.index("function unlockVisit()") : script.index("function checkSession()")]
         self.assertIn("playWhenVisible", unlock)
@@ -411,6 +436,12 @@ class TaktWebTests(unittest.TestCase):
         self.assertEqual(js_status, 200)
         self.assertIn("text/css", css_headers.get("content-type", ""))
         self.assertIn("javascript", js_headers.get("content-type", ""))
+        locked_viewer_status, _, _ = self.fetch("/duo-viewer.js")
+        self.assertEqual(locked_viewer_status, 403)
+        viewer_status, viewer_headers, viewer = self.fetch_granted("/duo-viewer.js")
+        self.assertEqual(viewer_status, 200)
+        self.assertIn("javascript", viewer_headers.get("content-type", ""))
+        self.assertGreater(len(viewer), 1000)
         locked_shot_status, _, _ = self.fetch("/screens/talks-light.png")
         self.assertEqual(locked_shot_status, 403)
         shot_status, shot_headers, shot = self.fetch_granted("/screens/talks-light.png")

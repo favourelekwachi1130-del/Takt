@@ -50,6 +50,23 @@ from moondream/parakeet-ultra and NVIDIA parakeet-tdt-0.6b-v3, licensed under
 [Creative Commons Attribution 4.0](https://creativecommons.org/licenses/by/4.0/).
 The license text is in [`licenses/CC-BY-4.0.txt`](licenses/CC-BY-4.0.txt).
 
+## Duo web simulator
+
+The public site Duo section uses an adapted copy of
+[watreesir/duo-web-simulator](https://github.com/watreesir/duo-web-simulator)
+1.0.1. Original code, procedural geometry, and documentation are MIT-licensed,
+Copyright (c) 2026 watreesir. The license text is in
+[`licenses/duo-web-simulator-MIT.txt`](licenses/duo-web-simulator-MIT.txt).
+
+The published viewer bundles Three.js 0.186.0, including RoundedBoxGeometry and
+RoomEnvironment. Three.js is MIT-licensed, Copyright © 2010-2026 three.js
+authors. The license text is in [`licenses/three-MIT.txt`](licenses/three-MIT.txt).
+
+Takt keeps that project's phone renderer and replaces only the screen images
+with Talks captures on the closed outer display, open inner display, book pose,
+and laptop pose. The original seven-pose chrome, generated sample art, finish
+picker, fold slider, and PNG export stay off the public page.
+
 ## Apple Speech
 
 Apple's on-device `SFSpeechRecognizer` remains the fallback when local models

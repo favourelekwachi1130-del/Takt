@@ -1,0 +1,22 @@
+{
+  "name": "takt-duo-viewer",
+  "version": "1.0.1",
+  "private": true,
+  "type": "module",
+  "description": "Takt adaptation of watreesir/duo-web-simulator. Shows Talks on iPhone Duo closed, open, book, and laptop poses.",
+  "license": "MIT",
+  "scripts": {
+    "build": "tsc --noEmit && vite build"
+  },
+  "dependencies": {
+    "three": "0.186.0"
+  },
+  "devDependencies": {
+    "@types/three": "0.185.4",
+    "typescript": "5.9.3",
+    "vite": "7.3.6"
+  },
+  "engines": {
+    "node": ">=22.12.0"
+  }
+}
