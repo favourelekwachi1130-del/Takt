@@ -345,7 +345,7 @@ private final class DelayedRecordingTranscriber: TaktSpeechTranscribing, @unchec
 
     func transcriptStream(preferMagSafeListener: Bool, recordingURL: URL?) -> AsyncThrowingStream<TaktTranscriptChunk, Error> {
         if let recordingURL {
-            try? Data("caf".utf8).write(to: recordingURL)
+            TaktTestMeetingAudio.writeSilentCAF(to: recordingURL)
         }
         return AsyncThrowingStream { continuation in
             self.continuation = continuation

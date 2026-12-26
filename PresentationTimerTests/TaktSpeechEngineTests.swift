@@ -10,15 +10,19 @@ final class TaktSpeechEngineTests: XCTestCase {
         appleOnDeviceAvailable: true
     )
 
-    func testAutomaticPrefersFluidAudioThenWhisperKitThenApple() {
+    func testAutomaticPrefersWhisperKitThenFluidAudioThenApple() {
         XCTAssertEqual(
             TaktSpeechEngineSelector.candidateOrder(for: .automatic),
-            [.fluidAudio, .whisperKit, .appleOnDevice]
+            [.whisperKit, .fluidAudio, .appleOnDevice]
         )
         XCTAssertEqual(
             TaktSpeechEngineSelector.preferredLinkedEngine(preference: .automatic, availability: allLinked),
-            .fluidAudio
+            .whisperKit
         )
+    }
+
+    func testAlternateEngineUsesCompressedLargeTurbo() {
+        XCTAssertEqual(TaktWhisperKitTranscriber.modelName, "large-v3-v20240930_turbo_632MB")
     }
 
     func testExplicitWhisperKitFallsBackToFluidAudioThenApple() {
@@ -55,10 +59,10 @@ final class TaktSpeechEngineTests: XCTestCase {
         )
     }
 
-    func testFallbackAfterFailedFluidAudioDownload() {
+    func testFallbackAfterFailedWhisperDownload() {
         XCTAssertEqual(
-            TaktSpeechEngineSelector.fallbacks(after: .fluidAudio, preference: .automatic, availability: allLinked),
-            [.whisperKit, .appleOnDevice]
+            TaktSpeechEngineSelector.fallbacks(after: .whisperKit, preference: .automatic, availability: allLinked),
+            [.fluidAudio, .appleOnDevice]
         )
     }
 
@@ -95,9 +99,9 @@ final class TaktSpeechEngineTests: XCTestCase {
 
         let engine = try await routed.resolveEngine()
         XCTAssertTrue(engine is FakePreparingEngine)
-        XCTAssertEqual((engine as? FakePreparingEngine)?.name, "fluid")
-        XCTAssertEqual(fluid.prepareCount, 1)
-        XCTAssertEqual(whisper.prepareCount, 0)
+        XCTAssertEqual((engine as? FakePreparingEngine)?.name, "whisper")
+        XCTAssertEqual(whisper.prepareCount, 1)
+        XCTAssertEqual(fluid.prepareCount, 0)
     }
 
     func testRoutedTranscriberFallsBackWhenLocalModelsFail() async throws {

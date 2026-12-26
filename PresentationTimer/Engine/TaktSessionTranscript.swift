@@ -93,17 +93,27 @@ struct TaktSessionTranscript: Equatable, Sendable {
         var result: [TaktTranscriptLine] = []
         for (index, chunk) in usable.enumerated() {
             let pieces = splitSentences(chunk.text)
-            let windowStart = duration * Double(index) / Double(usable.count)
-            let windowEnd = duration * Double(index + 1) / Double(usable.count)
-            let span = max(windowEnd - windowStart, 0)
+            let windowStart: TimeInterval
+            let span: TimeInterval
+            if let offset = chunk.audioOffset {
+                windowStart = max(0, offset)
+                let nextOffset = usable.dropFirst(index + 1).compactMap(\.audioOffset).first
+                span = max((nextOffset ?? duration) - windowStart, 0)
+            } else {
+                windowStart = duration * Double(index) / Double(usable.count)
+                let windowEnd = duration * Double(index + 1) / Double(usable.count)
+                span = max(windowEnd - windowStart, 0)
+            }
             for (pieceIndex, text) in pieces.enumerated() {
-                let fraction = pieces.count == 1 ? 1 : Double(pieceIndex + 1) / Double(pieces.count)
+                let startFraction = pieces.count == 1 ? 0 : Double(pieceIndex) / Double(pieces.count)
+                let endFraction = pieces.count == 1 ? 1 : Double(pieceIndex + 1) / Double(pieces.count)
                 result.append(
                     TaktTranscriptLine(
-                        spokenAt: startedAt.addingTimeInterval(windowStart + span * fraction),
+                        spokenAt: startedAt.addingTimeInterval(windowStart + span * startFraction),
                         text: text,
                         isFinal: true,
-                        language: chunk.language
+                        language: chunk.language,
+                        spokenUntil: startedAt.addingTimeInterval(windowStart + span * endFraction)
                     )
                 )
             }

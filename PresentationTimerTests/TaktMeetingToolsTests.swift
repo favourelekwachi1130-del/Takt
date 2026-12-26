@@ -38,6 +38,59 @@ final class TaktMeetingToolsTests: XCTestCase {
         XCTAssertFalse(tools.fullVerbatimTranscript().contains("We decide to keep that here"))
         XCTAssertEqual(TaktTranscriptLanguage.normalized("und"), nil)
         XCTAssertEqual(TaktTranscriptLanguage.normalized("es-MX"), "es")
+        XCTAssertEqual(TaktTranscriptLanguage.normalized("english"), "en")
+        XCTAssertEqual(TaktTranscriptLanguage.normalized("spa"), "es")
+        XCTAssertEqual(TaktTranscriptLanguage.normalized("yue"), "yue")
+        XCTAssertEqual(
+            TaktTranscriptLanguage.carried(detected: nil, previous: "fr", text: "Oui."),
+            "fr"
+        )
+        XCTAssertNil(
+            TaktTranscriptLanguage.carried(
+                detected: nil,
+                previous: "fr",
+                text: "This longer line stays unknown when the window could not name a language."
+            )
+        )
+        XCTAssertEqual(
+            TaktTranscriptLanguage.carried(detected: "de", previous: "fr", text: "Guten Morgen zusammen."),
+            "de"
+        )
+        XCTAssertNil(
+            TaktTranscriptLanguage.carried(
+                detected: nil,
+                previous: "fr",
+                text: "Oui.",
+                mixedMeeting: true
+            )
+        )
+        XCTAssertEqual(TaktListenHints.terms(from: [
+            TaktKnowledgeCard(
+                id: UUID(),
+                topic: "TaktDock",
+                note: "listener",
+                meetingID: nil,
+                learnedAt: Date(),
+                hitCount: 0,
+                kind: .vocabulary,
+                userEntered: true
+            )
+        ]), ["TaktDock", "listener"])
+        XCTAssertEqual(
+            TaktTranscriptAccuracy.wordErrorRate(
+                reference: "we decided to ship",
+                hypothesis: "we decided to ship"
+            ),
+            0,
+            accuracy: 0.001
+        )
+        XCTAssertGreaterThan(
+            TaktTranscriptAccuracy.wordErrorRate(
+                reference: "we decided to ship",
+                hypothesis: "we decided to wait"
+            ),
+            0
+        )
         XCTAssertNil(meeting.lines[2].language)
     }
 
@@ -210,6 +263,35 @@ final class TaktMeetingToolsTests: XCTestCase {
         XCTAssertEqual(Set(tools.languagesPresent()), Set(["en", "fr"]))
         XCTAssertEqual(meeting.lines.first?.language, "en")
         XCTAssertEqual(meeting.lines.last?.text.contains("Time to die."), true)
+    }
+
+    func testRecordingLinesFollowAudioOffsetsWhenTheEngineProvidesThem() {
+        let start = Date(timeIntervalSince1970: 50)
+        let chunks = [
+            TaktTranscriptChunk(
+                text: "Opening stays.",
+                isFinal: true,
+                language: "en",
+                audioOffset: 2
+            ),
+            TaktTranscriptChunk(
+                text: "The close stays.",
+                isFinal: true,
+                language: "en",
+                audioOffset: 70
+            )
+        ]
+        let lines = TaktSessionTranscript.lines(
+            from: chunks,
+            startedAt: start,
+            endedAt: start.addingTimeInterval(80)
+        )
+
+        XCTAssertEqual(lines[0].spokenAt.timeIntervalSince(start), 2, accuracy: 0.01)
+        XCTAssertEqual(lines[0].spokenUntil?.timeIntervalSince(start) ?? -1, 70, accuracy: 0.01)
+        XCTAssertEqual(lines[1].spokenAt.timeIntervalSince(start), 70, accuracy: 0.01)
+        XCTAssertEqual(lines[1].spokenUntil?.timeIntervalSince(start) ?? -1, 80, accuracy: 0.01)
+        XCTAssertEqual(lines.map(\.text), ["Opening stays.", "The close stays."])
     }
 
     func testCAFRereadPreservesLanguageWhenLiveLinesAlreadyHadTags() {

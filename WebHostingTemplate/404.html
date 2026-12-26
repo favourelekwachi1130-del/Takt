@@ -9,6 +9,7 @@
   <link rel="stylesheet" href="/styles.css" />
 </head>
 <body>
+  <a class="skip" href="#content">Skip to content</a>
   <div class="wrap">
     <header class="nav">
       <a class="brand" href="/">
@@ -19,18 +20,30 @@
         Takt
       </a>
       <div class="nav-end">
+        <nav aria-label="Site">
+          <a href="/">Home</a>
+          <a href="/taktdock/">TaktDock</a>
+          <a href="/privacy/">Privacy</a>
+          <a href="/import/">Shared plans</a>
+        </nav>
         <div class="appearance" role="group" aria-label="Appearance">
           <button type="button" data-appearance="light" aria-pressed="true">Light</button>
           <button type="button" data-appearance="dark" aria-pressed="false">Dark</button>
         </div>
       </div>
     </header>
-    <main class="page">
+    <main class="page" id="content">
       <h1>That page is not here.</h1>
-      <p>Takt’s public face is the home page, the privacy note, and shared plan links.</p>
+      <p>Takt’s public pages are home, TaktDock, privacy, and shared plans.</p>
       <p><a class="btn primary" href="/">Go to Takt</a></p>
     </main>
   </div>
+  <footer class="site">
+    <div class="wrap">
+      <span>takt-it.com · Takt for iPhone</span>
+      <span><a href="/">Home</a> · <a href="/taktdock/">TaktDock</a> · <a href="/privacy/">Privacy</a> · <a href="/import/">Shared plans</a></span>
+    </div>
+  </footer>
   <div class="visit-gate" id="visitGate" role="dialog" aria-modal="true" aria-labelledby="visitGateTitle">
     <div class="visit-gate-card">
       <p id="visitGateTitle">Confirm this visit</p>

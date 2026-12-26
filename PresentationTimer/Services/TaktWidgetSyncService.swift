@@ -15,6 +15,13 @@ enum TaktWidgetSyncService {
     /// `StaticConfiguration(kind:)` of `TaktTimerLockWidget` — keep in sync with the widget extension.
     private static let widgetKind = "com.presentationtimer.timer"
 
+    /// Unit tests host the app, and a meeting start would otherwise launch the
+    /// widget extension on the Island. Tests stay inside the app process.
+    fileprivate static var isRunningTests: Bool {
+        ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil
+            || NSClassFromString("XCTestCase") != nil
+    }
+
     /// Heartbeat while a talk is running. If these pushes stop, the Island goes stale
     /// and freezes instead of counting on its own after Takt is closed.
     static let safetyRepushInterval: TimeInterval = 5
@@ -119,7 +126,7 @@ enum TaktWidgetSyncService {
 
         // Widgets self-refresh on their own timeline policy and count down from
         // `segmentEndDate` until zero; only wake them for semantic changes.
-        if semanticChange {
+        if semanticChange, !isRunningTests {
             WidgetCenter.shared.reloadTimelines(ofKind: widgetKind)
         }
     }
@@ -207,7 +214,9 @@ enum TaktWidgetSyncService {
             accentPaletteRaw: currentAccentPaletteRaw()
         )
         idle.save()
-        WidgetCenter.shared.reloadTimelines(ofKind: widgetKind)
+        if !isRunningTests {
+            WidgetCenter.shared.reloadTimelines(ofKind: widgetKind)
+        }
     }
 }
 
@@ -243,6 +252,7 @@ private final class TaktLiveActivityController {
         presetName: String
     ) {
         guard #available(iOS 16.2, *) else { return }
+        guard !TaktWidgetSyncService.isRunningTests else { return }
         guard cached == nil, isLiveTalk(engine) else { return }
         // A leftover activity from a previous launch must be ended first so the Island
         // does not keep drawing with an old widget.
@@ -337,6 +347,7 @@ private final class TaktMeetingLiveActivityController {
 
     func startIfNeeded(title: String, elapsedSeconds: Int, startedAt: Date, accentPaletteRaw: String) {
         guard #available(iOS 16.2, *) else { return }
+        guard !TaktWidgetSyncService.isRunningTests else { return }
         guard cached == nil else { return }
         guard Activity<TaktMeetingAttributes>.activities.isEmpty else { return }
         let auth = ActivityAuthorizationInfo()

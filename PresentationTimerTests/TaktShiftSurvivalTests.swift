@@ -76,9 +76,15 @@ final class TaktShiftSurvivalTests: XCTestCase {
         let start = Date(timeIntervalSince1970: 20_000)
         let now = start.addingTimeInterval(3_661)
         XCTAssertEqual(TaktTimeDisplay.islandMeetingElapsedSeconds(startedAt: start, now: now), 3_661)
-        let interval = TaktTimeDisplay.countUpInterval(startedAt: start)
+        let interval = TaktTimeDisplay.countUpInterval(startedAt: start, now: now)
         XCTAssertEqual(interval.lowerBound, start)
         XCTAssertEqual(interval.upperBound, start.addingTimeInterval(8 * 3600))
+        let future = TaktTimeDisplay.countUpInterval(
+            startedAt: start.addingTimeInterval(120),
+            now: start
+        )
+        XCTAssertEqual(future.lowerBound, start)
+        XCTAssertGreaterThan(future.upperBound, start)
     }
 
     func testMeetingLiveActivityStateKeepsStartedAt() throws {
@@ -622,7 +628,7 @@ final class TaktShiftSurvivalTests: XCTestCase {
         XCTAssertEqual(assistant.liveLines.first?.text, "We opened with the tape.")
     }
 
-    func testStopUsesTheLiveTranscriptWithoutRereadingACompleteCapture() async {
+    func testStopRereadsTheRecordingAndKeepsACompleteLiveTranscript() async {
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
         let store = TaktMeetingStore(directory: directory)
         let transcriber = ShiftCountingTranscriber(chunks: [
@@ -639,7 +645,7 @@ final class TaktShiftSurvivalTests: XCTestCase {
         try? await Task.sleep(for: .milliseconds(50))
         assistant.persistLiveCapture()
         let finished = await assistant.stopAndInterpret()
-        XCTAssertEqual(transcriber.recordingReadCount, 0)
+        XCTAssertGreaterThan(transcriber.recordingReadCount, 0)
         XCTAssertEqual(finished?.lines.first?.text, "Opening stays.")
         XCTAssertEqual(finished?.lines.last?.text, "Closing stays.")
     }
@@ -790,7 +796,7 @@ private final class ShiftScriptedTranscriber: TaktSpeechTranscribing, @unchecked
 
     func transcriptStream(preferMagSafeListener: Bool, recordingURL: URL?) -> AsyncThrowingStream<TaktTranscriptChunk, Error> {
         if let recordingURL {
-            try? Data("caf".utf8).write(to: recordingURL)
+            TaktTestMeetingAudio.writeSilentCAF(to: recordingURL)
         }
         return AsyncThrowingStream { continuation in
             self.continuation = continuation
@@ -821,7 +827,7 @@ private final class ShiftCountingTranscriber: TaktSpeechTranscribing, @unchecked
 
     func transcriptStream(preferMagSafeListener: Bool, recordingURL: URL?) -> AsyncThrowingStream<TaktTranscriptChunk, Error> {
         if let recordingURL {
-            try? Data("caf".utf8).write(to: recordingURL)
+            TaktTestMeetingAudio.writeSilentCAF(to: recordingURL)
         }
         return AsyncThrowingStream { continuation in
             self.continuation = continuation

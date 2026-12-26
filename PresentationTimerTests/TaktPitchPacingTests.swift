@@ -12,7 +12,9 @@ final class TaktPitchPacingTests: XCTestCase {
 
     func testOddTotalsStillSumExactly() async throws {
         for total in [61, 97, 253, 1000] {
-            let plan = try await engine.pacingPlan(for: .init(slideCount: 7, totalSeconds: TimeInterval(total)))
+            let plan = try await engine.pacingPlan(
+                for: .init(slideCount: 7, totalSeconds: TimeInterval(total), minimumSecondsPerSlide: 1)
+            )
             XCTAssertEqual(plan.allocations.reduce(0) { $0 + $1.seconds }, total, "total \(total)")
         }
     }

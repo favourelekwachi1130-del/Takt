@@ -79,17 +79,20 @@ Dependencies point DOWN only. Domain never imports SwiftUI or talks to the syste
    windows. Audio interruptions pause the same meeting and resume when the original
    source is still valid. A killed process restores the unfinished meeting and
    auto-resumes listening when consent, microphone permission, and the original source
-   still hold. Stop interprets the durable live transcript and re-reads the CAF only
-   when that transcript is missing, truncated, or does not cover the recording from
-   near the start through near the end. A recent live-capture timestamp is not proof
+   still hold. Stop re-reads the CAF when a recording exists, so a complete-looking
+   live window is not treated as the final transcript. The live transcript stays if
+   the file re-read is empty or shorter. A recent live-capture timestamp is not proof
    that the opening was kept.
    The MagSafe source runs only when the Takt listener is the current audio input; a
    missing accessory fails closed and never falls back to the phone mic. The transcript is verbatim speech in the language
-   that was spoken. Engines that can detect language tag each line; engines that
-   cannot leave language unknown rather than translating. Interpretation may quote
+   that was spoken. Automatic listening prefers the stronger local multilingual
+   model when the device can load it. Engines that detect language tag each line. When an engine does not,
+   on-device text detection may name the language of that line. Unknown stays
+   unknown rather than translating. Interpretation may quote
    captured lines and retrieved knowledge cards; it does not invent decisions or
    speaker names. Speaker changes are clustered on-device when a local diarization
-   model loads; otherwise turns follow pauses. Labels stay anonymous (`Speaker 1`,
+   model loads; overlapping windows keep the same anonymous cluster when the same
+   voice occupies the overlap. Otherwise turns follow pauses. Labels stay anonymous (`Speaker 1`,
    `Speaker 2`) until the user types a name, and that name applies to the speaker
    across the meeting. Interjections stay their own short turns. The meeting listener
    and the stage coach cannot hold the microphone at the same time. Stop and Interpret
@@ -200,10 +203,11 @@ TaktMeetingStore.knowledge  ◄──  TaktKnowledgeLearner
   recording text, then re-apply speaker turns.
 - **Speaker turns** (`TaktSpeakerTurns`, `TaktMeetingChat`): live and recap transcripts
   group consecutive bubbles from the same speaker into a Messages-style cluster.
-  On-device diarization, when models load, assigns anonymous clusters. Missing models
-  fall back to pause-based turns. Interjections such as "wait" or "hold on" stay their
-  own turns. The interpreter may cite `Speaker N` or a name the user typed; it never
-  maps a voice to a person.
+  On-device diarization, when models load, assigns anonymous clusters. Overlapping
+  windows remap a later cluster onto the earlier one when the same voice covers the
+  overlap. Missing models fall back to pause-based turns. Interjections such as "wait"
+  or "hold on" stay their own turns. The interpreter may cite `Speaker N` or a name
+  the user typed; it never maps a voice to a person.
 - **Meeting tools** (`TaktMeetingTools`): on-device APIs for the full verbatim
   transcript, ordered turns, messages by speaker, phrase search, surrounding context,
   speaker list, and languages present. The interpreter reads these records instead of

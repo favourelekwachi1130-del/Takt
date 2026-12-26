@@ -32,6 +32,10 @@ struct TaktTranscriptLine: Equatable, Codable, Sendable, Identifiable {
     /// Anonymous cluster or pause-turn index (1-based). Never a person's name.
     var speakerIndex: Int?
     var turnIndex: Int
+    /// End of this line in the recording, when the engine timed it.
+    var spokenUntil: Date?
+    /// True when two voices cover this line. The line stays unlabeled.
+    var overlap: Bool
 
     init(
         id: UUID = UUID(),
@@ -41,7 +45,9 @@ struct TaktTranscriptLine: Equatable, Codable, Sendable, Identifiable {
         language: String? = nil,
         speakerLabel: String? = nil,
         speakerIndex: Int? = nil,
-        turnIndex: Int = 0
+        turnIndex: Int = 0,
+        spokenUntil: Date? = nil,
+        overlap: Bool = false
     ) {
         self.id = id
         self.spokenAt = spokenAt
@@ -51,10 +57,13 @@ struct TaktTranscriptLine: Equatable, Codable, Sendable, Identifiable {
         self.speakerLabel = speakerLabel
         self.speakerIndex = speakerIndex
         self.turnIndex = turnIndex
+        self.spokenUntil = spokenUntil
+        self.overlap = overlap
     }
 
     enum CodingKeys: String, CodingKey {
         case id, spokenAt, text, isFinal, language, speakerLabel, speakerIndex, turnIndex
+        case spokenUntil, overlap
     }
 
     init(from decoder: Decoder) throws {
@@ -67,6 +76,8 @@ struct TaktTranscriptLine: Equatable, Codable, Sendable, Identifiable {
         speakerLabel = try c.decodeIfPresent(String.self, forKey: .speakerLabel)
         speakerIndex = try c.decodeIfPresent(Int.self, forKey: .speakerIndex)
         turnIndex = try c.decodeIfPresent(Int.self, forKey: .turnIndex) ?? 0
+        spokenUntil = try c.decodeIfPresent(Date.self, forKey: .spokenUntil)
+        overlap = try c.decodeIfPresent(Bool.self, forKey: .overlap) ?? false
     }
 }
 

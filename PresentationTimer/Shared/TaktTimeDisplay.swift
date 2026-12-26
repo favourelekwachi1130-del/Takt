@@ -57,12 +57,16 @@ enum TaktTimeDisplay {
 
     /// Count-up range for a meeting Island clock. The upper bound is a shift-length
     /// cap so the face cannot run unbounded if a stop update is missed.
+    /// The range always contains `now`, including a start that has not arrived yet.
     static func countUpInterval(
         startedAt: Date,
-        limit: TimeInterval = 8 * 3600
+        limit: TimeInterval = 8 * 3600,
+        now: Date = .now
     ) -> ClosedRange<Date> {
-        let end = startedAt.addingTimeInterval(max(limit, 1))
-        return startedAt...end
+        let start = min(startedAt, now)
+        let cappedEnd = startedAt.addingTimeInterval(max(limit, 1))
+        let end = max(cappedEnd, now.addingTimeInterval(1), start.addingTimeInterval(1))
+        return start...end
     }
 
     /// Remaining seconds the Island should show. Running talks follow the wall-clock
