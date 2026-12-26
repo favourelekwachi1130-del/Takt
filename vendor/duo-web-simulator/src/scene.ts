@@ -31,6 +31,58 @@ function loadTexture(src: string) {
   });
 }
 
+function paintLaptopHalf(
+  image: CanvasImageSource,
+  half: 'top' | 'bottom'
+) {
+  // Seated pose rotates the model by 90°, so each half is viewed as a landscape
+  // panel. Paint the Talks capture upright, then rotate it into the half's UVs.
+  const canvas = document.createElement('canvas');
+  canvas.width = 600;
+  canvas.height = Math.round(
+    600 * ((HEIGHT - 0.1) / (HALF_WIDTH - 0.095))
+  );
+  const ctx = canvas.getContext('2d');
+  if (!ctx) throw new Error('Canvas 2D is unavailable');
+  ctx.fillStyle = '#000000';
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+  const width =
+    'width' in image && typeof image.width === 'number' ? image.width : 1200;
+  const height =
+    'height' in image && typeof image.height === 'number' ? image.height : 1706;
+  const sliceTop = half === 'top' ? 0 : height * 0.5;
+  const sliceHeight = height * 0.5;
+  const destW = canvas.height;
+  const destH = canvas.width;
+  const scale = Math.max(destW / width, destH / sliceHeight);
+  const drawW = width * scale;
+  const drawH = sliceHeight * scale;
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(0, 0, canvas.width, canvas.height);
+  ctx.clip();
+  ctx.translate(canvas.width, 0);
+  ctx.rotate(Math.PI / 2);
+  ctx.drawImage(
+    image,
+    0,
+    sliceTop,
+    width,
+    sliceHeight,
+    (destW - drawW) / 2,
+    (destH - drawH) / 2,
+    drawW,
+    drawH
+  );
+  ctx.restore();
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  texture.anisotropy = 4;
+  texture.needsUpdate = true;
+  return texture;
+}
+
 function placeholderArt(outer = false) {
   const canvas = document.createElement('canvas');
   canvas.width = outer ? 512 : 1024;
@@ -274,12 +326,23 @@ export class PhoneScene {
   }
 
   private applyScreens() {
-    const inner = this.showTalk ? this.talkArt : this.openArt;
-    if (inner) {
+    const talkImage = this.talkArt?.image as CanvasImageSource | undefined;
+    if (this.showTalk && talkImage) {
       this.innerScreens.forEach((screen, index) => {
         const material = screen.material as THREE.MeshBasicMaterial;
         const previous = material.map;
-        const texture = inner.clone();
+        material.map = paintLaptopHalf(
+          talkImage,
+          index === 0 ? 'bottom' : 'top'
+        );
+        material.needsUpdate = true;
+        previous?.dispose();
+      });
+    } else if (this.openArt) {
+      this.innerScreens.forEach((screen, index) => {
+        const material = screen.material as THREE.MeshBasicMaterial;
+        const previous = material.map;
+        const texture = this.openArt!.clone();
         texture.repeat.x = 0.5;
         texture.offset.x = index === 0 ? 0 : 0.5;
         texture.needsUpdate = true;
