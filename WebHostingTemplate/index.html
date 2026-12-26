@@ -49,10 +49,17 @@
           <p class="built-for">Built for iPhone and iPhone Duo</p>
         </div>
 
-        <figure class="phone">
-          <img class="shot-light" src="/screens/talks-light.png" width="393" height="852" alt="Takt Talks screen with the one-minute plan and Start." />
-          <img class="shot-dark" src="/screens/talks-dark.png" width="393" height="852" alt="Takt Talks screen in dark appearance, with the one-minute plan and Start." />
-          <figcaption>Talks, as the app opens.</figcaption>
+        <figure class="duo-pair" data-duo-pair>
+          <div class="duo-pair-stage">
+            <div class="phone duo duo-pair-back">
+              <img src="/screens/duo-open.png" width="1600" height="1126" alt="Takt Talks open on iPhone Duo, with the clock and controls on the side rail." />
+            </div>
+            <button class="phone duo-pair-front" type="button" aria-pressed="false" aria-label="Catch the bounce to show Takt open on iPhone Duo">
+              <img class="shot-light" src="/screens/talks-light.png" width="393" height="852" alt="Takt Talks screen with the one-minute plan and Start." />
+              <img class="shot-dark" src="/screens/talks-dark.png" width="393" height="852" alt="Takt Talks screen in dark appearance, with the one-minute plan and Start." />
+            </button>
+          </div>
+          <figcaption data-duo-caption data-closed="Talks, as the app opens." data-open="Talks, open on iPhone Duo.">Talks, as the app opens.</figcaption>
         </figure>
       </section>
 
@@ -131,31 +138,43 @@
 
       <section class="band" id="duo">
         <h2>On iPhone Duo, the fold decides the layout.</h2>
-        <p>Closed, Takt stays on the outer display. The clock and controls sit on the side rail. Open, the same talk uses the inner display. Book pose keeps one column. Laptop pose splits the window.</p>
-        <div class="showcase">
+        <p>Takt is a Productivity app. On the Duo home screen it sits with the other apps. Open it, and Talks fills the display, with the clock and controls on the side rail. Closed, the same talk stays on the outer display. Book pose keeps one column. Laptop pose splits the window.</p>
+        <div class="duo-samples">
           <figure class="phone duo">
-            <img src="/screens/duo-outer.png" width="1398" height="2034" alt="Takt Talks on the folded iPhone Duo outer display, with the clock and controls on the side rail." />
-            <figcaption>Folded outer display.</figcaption>
+            <img src="/screens/duo-home.png" width="1600" height="1125" alt="iPhone Duo home screen with the Takt icon in the App Library." />
+            <figcaption>Home screen, with Takt ready to open.</figcaption>
           </figure>
-          <ul class="group">
-            <li>
-              <strong>Outer display</strong>
-              <span>Talks, the live clock, and the vertical controls stay on the folded phone.</span>
-            </li>
-            <li>
-              <strong>Inner display</strong>
-              <span>The talk ring sits beside the controls when the open window is wider than it is tall. On a tall window it stacks.</span>
-            </li>
-            <li>
-              <strong>Book pose</strong>
-              <span>The hinge stays vertical. Talks, Plans, and Meetings keep one column.</span>
-            </li>
-            <li>
-              <strong>Laptop pose</strong>
-              <span>The hinge is horizontal. What you watch stays above it. What you touch stays below it.</span>
-            </li>
-          </ul>
+          <figure class="phone duo">
+            <img src="/screens/duo-open.png" width="1600" height="1126" alt="Takt Talks open on iPhone Duo, with Start and the side-rail controls." />
+            <figcaption>Talks, open on iPhone Duo.</figcaption>
+          </figure>
+          <figure class="phone duo">
+            <img src="/screens/duo-talk.png" width="1200" height="1706" alt="A live talk on the open iPhone Duo inner display, with the ring above the controls." />
+            <figcaption>Live talk, open on the inner display.</figcaption>
+          </figure>
         </div>
+        <ul class="group">
+          <li>
+            <strong>Home screen</strong>
+            <span>Takt is a Productivity app. It sits on the Duo home screen, then opens onto Talks.</span>
+          </li>
+          <li>
+            <strong>Outer display</strong>
+            <span>Talks, the live clock, and the vertical controls stay on the folded phone.</span>
+          </li>
+          <li>
+            <strong>Inner display</strong>
+            <span>The talk ring sits beside the controls when the open window is wider than it is tall. On a tall window it stacks.</span>
+          </li>
+          <li>
+            <strong>Book pose</strong>
+            <span>The hinge stays vertical. Talks, Plans, and Meetings keep one column.</span>
+          </li>
+          <li>
+            <strong>Laptop pose</strong>
+            <span>The hinge is horizontal. What you watch stays above it. What you touch stays below it.</span>
+          </li>
+        </ul>
       </section>
 
       <section class="band" id="local">
