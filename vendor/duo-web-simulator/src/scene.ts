@@ -7,7 +7,13 @@ import { poses, type DuoMode, type Pose, type ScreenLayout } from './poses';
 const HALF_WIDTH = 1.48;
 const HEIGHT = 2.62;
 const DEPTH = 0.115;
-const GAP = 0.018;
+const GAP = 0.001;
+const HINGE_HAIRLINE = 0.0014;
+const OUTER_BEZEL = 0.038;
+const SCREEN_WIDTH = HALF_WIDTH - OUTER_BEZEL - HINGE_HAIRLINE;
+const SCREEN_HEIGHT = HEIGHT - 0.078;
+const GLASS_WIDTH = HALF_WIDTH - 0.018 - HINGE_HAIRLINE;
+const GLASS_HEIGHT = HEIGHT - 0.04;
 
 const SHOTS = {
   outer: '/screens/duo-outer.png',
@@ -71,24 +77,26 @@ function paintOuter(image: HTMLImageElement) {
 }
 
 function paintOpenHalf(image: HTMLImageElement, side: -1 | 1) {
+  // Stretch the landscape Talks capture across the unfolded inner display,
+  // then give each half its matching slice so the hinge is only a hairline.
   const canvas = document.createElement('canvas');
-  canvas.width = 800;
+  canvas.width = 900;
   canvas.height = 1126;
   const ctx = canvas.getContext('2d');
   if (!ctx) throw new Error('Canvas 2D is unavailable');
   ctx.fillStyle = '#000000';
   ctx.fillRect(0, 0, canvas.width, canvas.height);
   const full = document.createElement('canvas');
-  full.width = 1600;
+  full.width = 1800;
   full.height = 1126;
   const fullCtx = full.getContext('2d');
   if (!fullCtx) throw new Error('Canvas 2D is unavailable');
-  drawCover(fullCtx, image, 0, 0, full.width, full.height);
+  fullCtx.drawImage(image, 0, 0, full.width, full.height);
   ctx.drawImage(
     full,
-    side < 0 ? 0 : 800,
+    side < 0 ? 0 : 900,
     0,
-    800,
+    900,
     1126,
     0,
     0,
@@ -117,8 +125,8 @@ function paintLaptopHalf(image: HTMLImageElement, half: 'top' | 'bottom') {
   if (!composedCtx) throw new Error('Canvas 2D is unavailable');
   drawCover(composedCtx, image, 0, 0, composed.width, composed.height);
 
-  const sliceTop = half === 'top' ? 0 : composed.height * 0.55;
-  const sliceHeight = half === 'top' ? composed.height * 0.55 : composed.height * 0.45;
+  const sliceTop = half === 'top' ? 0 : composed.height * 0.5;
+  const sliceHeight = composed.height * 0.5;
   ctx.save();
   ctx.translate(canvas.width, 0);
   ctx.rotate(Math.PI / 2);
@@ -137,19 +145,27 @@ function paintLaptopHalf(image: HTMLImageElement, half: 'top' | 'bottom') {
   return canvasTexture(canvas);
 }
 
-function roundedScreen(width: number, height: number, radius: number) {
+function roundedScreen(
+  width: number,
+  height: number,
+  radius: number,
+  hinge: 'none' | 'left' | 'right' = 'none'
+) {
+  const hingeRadius = 0.006;
+  const leftRadius = hinge === 'left' ? hingeRadius : radius;
+  const rightRadius = hinge === 'right' ? hingeRadius : radius;
   const s = new THREE.Shape();
   const x = -width / 2,
     y = -height / 2;
-  s.moveTo(x + radius, y);
-  s.lineTo(x + width - radius, y);
-  s.quadraticCurveTo(x + width, y, x + width, y + radius);
-  s.lineTo(x + width, y + height - radius);
-  s.quadraticCurveTo(x + width, y + height, x + width - radius, y + height);
-  s.lineTo(x + radius, y + height);
-  s.quadraticCurveTo(x, y + height, x, y + height - radius);
-  s.lineTo(x, y + radius);
-  s.quadraticCurveTo(x, y, x + radius, y);
+  s.moveTo(x + leftRadius, y);
+  s.lineTo(x + width - rightRadius, y);
+  s.quadraticCurveTo(x + width, y, x + width, y + rightRadius);
+  s.lineTo(x + width, y + height - rightRadius);
+  s.quadraticCurveTo(x + width, y + height, x + width - rightRadius, y + height);
+  s.lineTo(x + leftRadius, y + height);
+  s.quadraticCurveTo(x, y + height, x, y + height - leftRadius);
+  s.lineTo(x, y + leftRadius);
+  s.quadraticCurveTo(x, y, x + leftRadius, y);
   const geometry = new THREE.ShapeGeometry(s, 12);
   const positions = geometry.getAttribute('position');
   const uv = geometry.getAttribute('uv');
@@ -189,6 +205,7 @@ export class PhoneScene {
   private leftScreen: THREE.MeshBasicMaterial | undefined;
   private rightScreen: THREE.MeshBasicMaterial | undefined;
   private outerScreen: THREE.MeshBasicMaterial | undefined;
+  private readonly rails: THREE.Mesh[] = [];
   private shots: Partial<Record<ShotName, HTMLImageElement>> = {};
 
   constructor(private readonly canvas: HTMLCanvasElement) {
@@ -257,6 +274,7 @@ export class PhoneScene {
     const outer = this.shots.outer;
     const open = this.shots.open;
     const talk = this.shots.talk;
+    for (const rail of this.rails) rail.visible = layout === 'outer';
     if (this.outerScreen && outer) {
       this.replaceMap(this.outerScreen, paintOuter(outer));
     }
@@ -293,6 +311,7 @@ export class PhoneScene {
       [1, right],
     ] as const) {
       const center = side * (HALF_WIDTH / 2 + GAP);
+      const hinge = side < 0 ? 'right' : 'left';
       const shell = new THREE.Mesh(
         new RoundedBoxGeometry(HALF_WIDTH, HEIGHT, DEPTH, 4, 0.045),
         this.bodyMaterial
@@ -300,17 +319,17 @@ export class PhoneScene {
       shell.position.set(center, 0, -DEPTH / 2 - 0.008);
       group.add(shell);
       const glass = new THREE.Mesh(
-        roundedScreen(HALF_WIDTH - 0.045, HEIGHT - 0.045, 0.075),
+        roundedScreen(GLASS_WIDTH, GLASS_HEIGHT, 0.07, hinge),
         black
       );
-      glass.position.set(center, 0, -0.003);
+      glass.position.set(side * (HINGE_HAIRLINE + GLASS_WIDTH / 2), 0, -0.003);
       group.add(glass);
       const material = blank.clone();
       const screen = new THREE.Mesh(
-        roundedScreen(HALF_WIDTH - 0.095, HEIGHT - 0.1, 0.06),
+        roundedScreen(SCREEN_WIDTH, SCREEN_HEIGHT, 0.055, hinge),
         material
       );
-      screen.position.set(center, 0, 0);
+      screen.position.set(side * (HINGE_HAIRLINE + SCREEN_WIDTH / 2), 0, 0);
       group.add(screen);
       if (side < 0) this.leftScreen = material;
       else this.rightScreen = material;
@@ -320,6 +339,7 @@ export class PhoneScene {
       );
       rail.position.set(side * 0.021, 0, -0.066);
       group.add(rail);
+      this.rails.push(rail);
     }
     this.outerScreen = blank.clone();
     const outer = new THREE.Mesh(

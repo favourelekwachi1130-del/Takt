@@ -34,8 +34,8 @@ export const poses: Record<DuoMode, Pose> = {
   laptop: {
     id: 'laptop',
     fold: 92,
-    rotation: [0.46, 0.16, Math.PI / 2],
-    camera: [0, 0.22, 7.6],
+    rotation: [0.34, 0.12, Math.PI / 2],
+    camera: [0, 0.18, 6.9],
     layout: 'laptop',
   },
 };
