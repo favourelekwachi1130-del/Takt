@@ -59,6 +59,7 @@ struct PresetListView: View {
                     Button("Settings", systemImage: "gearshape") {
                         openSettings?()
                     }
+                    .labelStyle(.iconOnly)
                 }
                 ToolbarItem(placement: .primaryAction) {
                     Menu {
