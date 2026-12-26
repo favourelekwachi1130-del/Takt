@@ -120,7 +120,18 @@ class TaktWebTests(unittest.TestCase):
         self.assertIn("Built for iPhone", text)
         self.assertIn('id="talks"', text)
         self.assertIn('id="meetings"', text)
+        self.assertIn('id="duo"', text)
         self.assertIn('id="local"', text)
+        duo = text.split('id="duo"', 1)[1].split('id="local"', 1)[0]
+        self.assertIn("the fold decides the layout", duo.lower())
+        self.assertIn("Laptop pose", duo)
+        self.assertIn("Productivity", duo)
+        self.assertIn('src="/screens/duo-home.png"', duo)
+        self.assertIn('src="/screens/duo-open.png"', duo)
+        self.assertIn('src="/screens/duo-talk.png"', duo)
+        self.assertIn("data-duo-pair", text)
+        self.assertIn("Catch the bounce to show Takt open on iPhone Duo", text)
+        self.assertIn("Home screen, with Takt ready to open.", duo)
         self.assertIn('src="/mark/takt-mark-light.png"', text)
         self.assertIn('src="/mark/takt-mark-dark.png"', text)
         self.assertIn('src="/screens/talks-light.png"', text)
@@ -291,6 +302,10 @@ class TaktWebTests(unittest.TestCase):
             "screens/timer-dark.png",
             "screens/meetings-light.png",
             "screens/meetings-dark.png",
+            "screens/duo-outer.png",
+            "screens/duo-home.png",
+            "screens/duo-open.png",
+            "screens/duo-talk.png",
             "mark/takt-mark-light.png",
             "mark/takt-mark-dark.png",
             "_headers",
@@ -348,6 +363,9 @@ class TaktWebTests(unittest.TestCase):
         self.assertIn("visit-locked", script)
         self.assertIn("playWhenVisible", script)
         self.assertIn("window.taktMagSafe", script)
+        self.assertIn("window.taktDuoPairs", script)
+        self.assertIn("data-duo-pair", script)
+        self.assertIn("Catch the bounce", (SITE_ROOT / "index.html").read_text(encoding="utf-8"))
         unlock = script[script.index("function unlockVisit()") : script.index("function checkSession()")]
         self.assertIn("playWhenVisible", unlock)
         lock = script[script.index("function lockVisit()") : script.index("function unlockVisit()")]

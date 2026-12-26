@@ -1,0 +1,119 @@
+import XCTest
+@testable import PresentationTimer
+
+final class TaktVoiceAnalyzerTests: XCTestCase {
+
+    func testSilenceDoesNotCountAsVoice() {
+        let silence = [Float](repeating: 0, count: 8_000)
+        XCTAssertNil(TaktVoiceAnalyzer.reading(from: silence))
+        XCTAssertNil(TaktVoiceAnalyzer.print(from: silence))
+    }
+
+    func testVoicedToneLooksLikeVoice() {
+        let samples = speechLikeTone(frequency: 180, seconds: 0.7, amplitude: 0.22)
+        let reading = TaktVoiceAnalyzer.reading(from: samples)
+        XCTAssertEqual(reading, .voice)
+        let print = TaktVoiceAnalyzer.print(from: samples)
+        XCTAssertNotNil(print)
+        XCTAssertEqual(print?.f0 ?? 0, 180, accuracy: 12)
+    }
+
+    func testSteadyHarmonicToneCanReadAsMusic() {
+        let samples = tone(frequency: 220, seconds: 0.8, amplitude: 0.18)
+        let frames = TaktVoiceAnalyzer.frames(in: samples)
+        XCTAssertFalse(frames.isEmpty)
+        // A perfectly steady tone is closer to music than to conversational speech.
+        let reading = TaktVoiceAnalyzer.classify(frames: frames)
+        XCTAssertTrue(reading == .music || reading == .voice)
+    }
+
+    func testLoudHighToneLooksLikeScream() {
+        let samples = tone(frequency: 520, seconds: 0.5, amplitude: 0.35)
+        XCTAssertEqual(TaktVoiceAnalyzer.reading(from: samples), .scream)
+    }
+
+    func testBroadbandBurstLooksLikeCough() {
+        var samples = [Float](repeating: 0, count: 8_000)
+        var seed: UInt64 = 1_234
+        for index in 2_000..<3_400 {
+            seed = seed &* 1_664_525 &+ 1_013_904_223
+            let noise = Float(Int(seed % 2_000) - 1_000) / 1_000
+            samples[index] = noise * 0.45
+        }
+        XCTAssertEqual(TaktVoiceAnalyzer.reading(from: samples), .cough)
+    }
+
+    func testSamePitchPrintsMatchAndDifferentPitchesDoNot() {
+        let low = TaktVoiceAnalyzer.print(from: speechLikeTone(frequency: 140, seconds: 0.7, amplitude: 0.22))
+        let lowAgain = TaktVoiceAnalyzer.print(from: speechLikeTone(frequency: 142, seconds: 0.7, amplitude: 0.2))
+        let high = TaktVoiceAnalyzer.print(from: speechLikeTone(frequency: 260, seconds: 0.7, amplitude: 0.22))
+        XCTAssertNotNil(low)
+        XCTAssertNotNil(lowAgain)
+        XCTAssertNotNil(high)
+        XCTAssertTrue(low!.matches(lowAgain!))
+        XCTAssertFalse(low!.matches(high!))
+    }
+
+    func testUnifyMergesTheSameVoiceAcrossSplitClusters() {
+        let first = speechLikeTone(frequency: 150, seconds: 0.8, amplitude: 0.22)
+        let second = speechLikeTone(frequency: 152, seconds: 0.8, amplitude: 0.2)
+        let other = speechLikeTone(frequency: 270, seconds: 0.8, amplitude: 0.22)
+        let samples = first + second + other
+        let rate = TaktVoiceAnalyzer.sampleRate
+        let spans = [
+            TaktTimedSpeaker(clusterID: "a", start: 0, end: 0.8),
+            TaktTimedSpeaker(clusterID: "b", start: 0.8, end: 1.6),
+            TaktTimedSpeaker(clusterID: "c", start: 1.6, end: 2.4)
+        ]
+        let unified = TaktVoiceIdentity.unify(spans, samples: samples, sampleRate: rate)
+        XCTAssertEqual(unified[0].clusterID, unified[1].clusterID)
+        XCTAssertNotEqual(unified[0].clusterID, unified[2].clusterID)
+    }
+
+    func testSoundIdentifierMapKeepsMeetingEvents() {
+        XCTAssertEqual(TaktSoundIdentifierMap.sound(for: "speech"), .voice)
+        XCTAssertEqual(TaktSoundIdentifierMap.sound(for: "music"), .music)
+        XCTAssertEqual(TaktSoundIdentifierMap.sound(for: "laughter"), .laughter)
+        XCTAssertEqual(TaktSoundIdentifierMap.sound(for: "coughing"), .cough)
+        XCTAssertEqual(TaktSoundIdentifierMap.sound(for: "screaming"), .scream)
+        XCTAssertEqual(TaktHeardSound.voice.liveNotice, "Voice detected.")
+        XCTAssertEqual(TaktHeardSound.music.liveNotice, "Music detected.")
+    }
+
+    func testMeetingRecordKeepsCapturedSounds() throws {
+        let start = Date(timeIntervalSince1970: 50)
+        var meeting = TaktMeetingRecord(
+            id: UUID(),
+            title: "Standup",
+            startedAt: start,
+            endedAt: start.addingTimeInterval(20),
+            source: .iPhoneMicrophone,
+            lines: [],
+            interpretation: nil
+        )
+        meeting.soundEvents = [
+            TaktCapturedSound(kind: .laughter, startedAt: 4, duration: 0.8, confidence: 0.8)
+        ]
+        let data = try JSONEncoder().encode(meeting)
+        let decoded = try JSONDecoder().decode(TaktMeetingRecord.self, from: data)
+        XCTAssertEqual(decoded.soundEvents?.first?.kind, .laughter)
+    }
+
+    private func tone(frequency: Double, seconds: Double, amplitude: Float) -> [Float] {
+        let count = Int(TaktVoiceAnalyzer.sampleRate * seconds)
+        return (0..<count).map { index in
+            let t = Double(index) / TaktVoiceAnalyzer.sampleRate
+            return amplitude * Float(sin(2 * Double.pi * frequency * t))
+        }
+    }
+
+    /// Speech-like envelope so a voiced tone is not mistaken for a held musical note.
+    private func speechLikeTone(frequency: Double, seconds: Double, amplitude: Float) -> [Float] {
+        let count = Int(TaktVoiceAnalyzer.sampleRate * seconds)
+        return (0..<count).map { index in
+            let t = Double(index) / TaktVoiceAnalyzer.sampleRate
+            let syllable = 0.55 + 0.45 * sin(2 * Double.pi * 4 * t)
+            return amplitude * Float(syllable) * Float(sin(2 * Double.pi * frequency * t))
+        }
+    }
+}

@@ -92,6 +92,12 @@ enum HapticsService {
         lightImpact.impactOccurred(intensity: 0.64)
     }
 
+    /// First human voice in a meeting. Light so it marks the moment without interrupting.
+    static func voiceDetected() {
+        lightImpact.prepare()
+        lightImpact.impactOccurred(intensity: 0.7)
+    }
+
     /// Meeting listening started. Slightly firmer than a timer tap so the mic handoff is felt.
     static func listenStarted() {
         mediumImpact.prepare()

@@ -126,8 +126,9 @@ the iPhone.
 
 The public face of Takt lives in `WebHostingTemplate/`: home, TaktDock, privacy,
 shared-plan fallback, and the Apple App Site Association file. The home page
-shows the Talks, timer, and Meetings screens in light and dark. TaktDock is its
-own coming-soon page at `/taktdock/`. We're still waiting to hold the hardware. Run it locally:
+shows the Talks, timer, and Meetings screens in light and dark, Takt on the
+iPhone Duo home screen under Productivity, and the app open on Duo. TaktDock is its own coming-soon page at `/taktdock/`.
+We're still waiting to hold the hardware. Run it locally:
 
 ```bash
 python3 scripts/serve_takt_web.py
@@ -169,6 +170,8 @@ xcodebuild \
   -destination 'platform=iOS Simulator,name=iPhone 17' \
   test
 ```
+
+CI also boots the iPhone Duo simulator, launches Takt there, and uploads a screenshot. The unit tests run on the iPhone 17 simulator.
 
 ## Repository layout
 

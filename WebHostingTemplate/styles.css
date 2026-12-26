@@ -235,6 +235,59 @@ h1 {
   font-size: 0.82rem;
   text-align: center;
 }
+.phone.duo { width: min(340px, 86vw); }
+.showcase .group { margin-top: 0; }
+.duo-pair {
+  width: min(520px, 94vw);
+  margin: 0;
+  justify-self: center;
+}
+.duo-pair-stage {
+  position: relative;
+  min-height: 420px;
+}
+.duo-pair-back {
+  position: absolute;
+  right: 0;
+  bottom: 28px;
+  width: min(360px, 78%);
+  z-index: 0;
+}
+.duo-pair-front {
+  position: relative;
+  z-index: 1;
+  width: min(270px, 68%);
+  padding: 10px 10px 12px;
+  border: 0;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+  transform: translate3d(0, 0, 0);
+  transform-origin: 40% 90%;
+}
+.duo-pair-front img { pointer-events: none; }
+.duo-pair.is-open .duo-pair-front {
+  transform: translate3d(-12%, 54px, 0) rotate(-7deg) scale(0.58);
+}
+.duo-pair.is-open .duo-pair-back {
+  width: min(400px, 86%);
+}
+.duo-pair figcaption {
+  margin: 12px 6px 0;
+  color: var(--muted);
+  font-size: 0.82rem;
+  text-align: center;
+}
+.duo-samples {
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 1.15fr) minmax(160px, 0.7fr);
+  gap: 1.1rem;
+  align-items: end;
+  margin-top: 1.8rem;
+}
+.duo-samples .phone.duo { width: 100%; }
+.duo-samples .phone.duo img { border-radius: 22px; }
+#duo .group { margin-top: 1.6rem; }
 .phone img.shot-dark { display: none; }
 html[data-appearance="dark"] .phone img.shot-light { display: none; }
 html[data-appearance="dark"] .phone img.shot-dark { display: block; }
@@ -768,7 +821,15 @@ footer.site a[href="/taktdock/"] {
     display: none;
   }
   .showcase { grid-template-columns: 1fr; }
+  .duo-samples { grid-template-columns: 1fr; }
   .phone { margin-inline: auto; }
+  .duo-pair { margin-inline: auto; }
+  .duo-pair-stage { min-height: 360px; }
+  .duo-pair-back { width: min(300px, 82%); }
+  .duo-samples .phone.duo { width: min(420px, 92vw); }
+  .duo-pair.is-open .duo-pair-front {
+    transform: translate3d(-4%, 46px, 0) rotate(-6deg) scale(0.54);
+  }
   .magsafe-page { padding: 2.4rem 0 3rem; min-height: calc(100vh - 11rem); }
   .magsafe-page .magsafe-stage,
   .magsafe-stage { width: min(260px, 82vw); }
@@ -790,6 +851,27 @@ footer.site a[href="/taktdock/"] {
   html { scroll-behavior: auto; }
   .ring .value { transition: none; }
   .btn:active { transform: none; }
+  .duo-pair-stage {
+    display: grid;
+    grid-template-columns: minmax(0, 0.72fr) minmax(0, 1fr);
+    gap: 0.8rem;
+    align-items: end;
+    min-height: 0;
+  }
+  .duo-pair-back,
+  .duo-pair-front {
+    position: relative;
+    right: auto;
+    bottom: auto;
+    width: 100%;
+  }
+  .duo-pair-front { order: -1; }
+  .duo-pair.is-open .duo-pair-front,
+  .duo-pair.is-open .duo-pair-back,
+  .duo-pair-front {
+    transform: none;
+    width: 100%;
+  }
   .magsafe-stage.is-away .magsafe-phone,
   .magsafe-stage.is-away .magsafe-ring,
   .magsafe-stage.is-snapping .magsafe-phone,

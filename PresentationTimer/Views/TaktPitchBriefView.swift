@@ -39,10 +39,10 @@ struct TaktPitchBriefView: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("Cancel") { dismiss() }
+                    Button("Cancel", systemImage: "xmark") { dismiss() }
                 }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Compose") {
+                    Button("Compose", systemImage: "text.badge.plus") {
                         Task { await compose() }
                     }
                     .disabled(isComposing || topic.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)

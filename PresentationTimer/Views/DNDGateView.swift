@@ -43,12 +43,12 @@ struct DNDGateView: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("Cancel") {
+                    Button("Cancel", systemImage: "xmark") {
                         isPresented = false
                     }
                 }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Continue") {
+                    Button("Continue", systemImage: "checkmark") {
                         AppSettings.askAboutFocusBeforeTalk = !skipNextTime
                         AppSettings.skipDNDPrompt = skipNextTime
                         isPresented = false

@@ -56,6 +56,10 @@ public enum TaktIslandCraft {
     /// Minimal / detached Island. Fits the 28 pt limited-width circle with a quiet margin.
     public static let minimalMarkSize: CGFloat = 20
     public static let limitedMarkSize: CGFloat = 18
+    /// Duo’s vertical Island cannot grow sideways. A 44 pt timer clips the leading minute.
+    public static let compactTimerWidth: CGFloat = 44
+    public static let meetingTimerWidth: CGFloat = 52
+    public static let limitedTimerWidth: CGFloat = 30
     public static let expandedMarkSize: CGFloat = 22
     public static let lockMarkSize: CGFloat = 28
 

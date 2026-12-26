@@ -1,5 +1,4 @@
 import SwiftUI
-import UIKit
 
 /// One row for rehearsal mode: planned vs actual wall time in a segment.
 struct SessionRehearsalRow: Identifiable, Hashable {
@@ -103,7 +102,7 @@ struct SessionSummaryView: View {
                     shareButton
                 }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Done") {
+                    Button("Done", systemImage: "checkmark") {
                         onDone()
                     }
                     .fontWeight(.semibold)
@@ -123,7 +122,6 @@ struct SessionSummaryView: View {
             ) {
                 Label("Share Recap", systemImage: "square.and.arrow.up")
             }
-            .labelStyle(.iconOnly)
         }
     }
 
@@ -154,7 +152,7 @@ struct SessionSummaryView: View {
             rehearsalRows: rehearsalRows ?? []
         )
         let renderer = ImageRenderer(content: card)
-        renderer.scale = UIScreen.main.scale
+        renderer.scale = TaktDisplayScale.current
         guard let uiImage = renderer.uiImage, let data = uiImage.pngData() else { return nil }
         let url = FileManager.default.temporaryDirectory.appendingPathComponent("takt-recap-\(UUID().uuidString).png")
         do {

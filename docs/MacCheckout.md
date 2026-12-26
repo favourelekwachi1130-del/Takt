@@ -40,3 +40,26 @@ A personal-team Debug install can run talks and meetings on the iPhone. It will 
 - Share App Group state with widgets the way a paid-team Release build does
 
 Simulator builds can still run unsigned.
+
+## Listener stress loop
+
+On the Mac, after pulling this branch:
+
+```bash
+cd /Users/manny/Takt
+./scripts/stress_listener.sh
+```
+
+The suite builds DSP fixtures and, when English system voices are installed, synthesized multi-voice meetings. It scores word error, speaker stability, and sound-event hits. Audio stays on the Mac.
+
+## iPhone Duo
+
+Build with Xcode 27.1 or later so Takt can use the full outer and inner displays, vertical bars, and the fold. GitHub CI boots that simulator, launches Takt, and uploads a screenshot. In Xcode, run the iPhone Duo simulator and check:
+
+- Closed outer display, portrait and landscape
+- Open inner display, upright and turned
+- Book pose, hinge vertical, keeps the single Talks, Plans, and Meetings layout
+- Laptop pose, hinge horizontal, with the watched half on top and the touched half on the bottom
+- Talks, Plans, and Meetings, including a live meeting and a minimized talk
+
+Layout follows the window size. The talk ring stacks on the compact outer display, in book pose, and on a flat turned inner display. It sits beside the controls when the open inner display is wider than it is tall. Only the laptop fold splits the app: what you watch stays on the upper half, and what you touch stays on the lower half.

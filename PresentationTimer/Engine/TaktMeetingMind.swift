@@ -97,6 +97,8 @@ struct TaktMeetingRecord: Equatable, Codable, Sendable, Identifiable {
     var lastLiveCaptureAt: Date?
     /// True while this unfinished meeting was still supposed to be listening.
     var listeningWasActive: Bool?
+    /// On-device sounds heard besides the verbatim transcript: music, laughter, coughs, and similar.
+    var soundEvents: [TaktCapturedSound]?
 
     var transcriptText: String {
         TaktMeetingTools(meeting: self).fullVerbatimTranscript()
@@ -106,7 +108,7 @@ struct TaktMeetingRecord: Equatable, Codable, Sendable, Identifiable {
 
     enum CodingKeys: String, CodingKey {
         case id, title, startedAt, endedAt, source, lines, interpretation, consentGrantedAt, audioFileName, speakerSense
-        case lastLiveCaptureAt, listeningWasActive
+        case lastLiveCaptureAt, listeningWasActive, soundEvents
     }
 
     init(
@@ -121,7 +123,8 @@ struct TaktMeetingRecord: Equatable, Codable, Sendable, Identifiable {
         audioFileName: String? = nil,
         speakerSense: TaktSpeakerSense? = nil,
         lastLiveCaptureAt: Date? = nil,
-        listeningWasActive: Bool? = nil
+        listeningWasActive: Bool? = nil,
+        soundEvents: [TaktCapturedSound]? = nil
     ) {
         self.id = id
         self.title = title
@@ -135,6 +138,7 @@ struct TaktMeetingRecord: Equatable, Codable, Sendable, Identifiable {
         self.speakerSense = speakerSense
         self.lastLiveCaptureAt = lastLiveCaptureAt
         self.listeningWasActive = listeningWasActive
+        self.soundEvents = soundEvents
     }
 
     init(from decoder: Decoder) throws {
@@ -151,6 +155,7 @@ struct TaktMeetingRecord: Equatable, Codable, Sendable, Identifiable {
         speakerSense = try c.decodeIfPresent(TaktSpeakerSense.self, forKey: .speakerSense)
         lastLiveCaptureAt = try c.decodeIfPresent(Date.self, forKey: .lastLiveCaptureAt)
         listeningWasActive = try c.decodeIfPresent(Bool.self, forKey: .listeningWasActive)
+        soundEvents = try c.decodeIfPresent([TaktCapturedSound].self, forKey: .soundEvents)
     }
 }
 

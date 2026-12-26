@@ -23,106 +23,128 @@ struct DraggableFloatingMiniBar: View {
     private let marginH: CGFloat = 16
     private let tapMaxDistance: CGFloat = 14
     private let approxBarHeight: CGFloat = 72
-    /// Standard `UITabBar` height on iPhone; keeps the mini bar’s frame above the Talks / Plans / Meetings row.
-    private let tabBarHeight: CGFloat = 49
     /// Minimum gap between the mini bar’s bottom edge and the top of the tab bar.
     private let clearanceAboveTabBar: CGFloat = 20
     /// Extra height allowance for shadow / rounding so clamping is conservative.
     private let barVerticalSlop: CGFloat = 8
 
     var body: some View {
-        GeometryReader { geo in
-            let w = geo.size.width
-            let h = geo.size.height
-            let safe = geo.safeAreaInsets
-            let metrics = layoutMetrics(width: w, height: h, safe: safe)
-            let settled = settledCenter(metrics: metrics, width: w, height: h, safe: safe)
-            let raw = CGPoint(x: settled.x + dragTranslation.width, y: settled.y + dragTranslation.height)
-            let barW = min(w - marginH * 2, max(200, barSize.width))
-            let effectiveBarH = max(barSize.height, approxBarHeight) + barVerticalSlop
-            let live = clampCenter(raw, metrics: metrics, barW: barW, barH: effectiveBarH, width: w)
-
-            ZStack(alignment: .topLeading) {
-                Color.clear
-                    .frame(width: w, height: h)
-                    .allowsHitTesting(false)
-
-                MiniTimerBar(
-                    presetName: presetName,
-                    remainingLabel: remainingLabel,
-                    segmentLabel: segmentLabel,
-                    ringPhase: ringPhase,
-                    isPaused: isPaused,
-                    isCompleted: isCompleted,
-                    isIdleEngine: isIdleEngine
+        TaktVerticalBarReader { verticalBar in
+            GeometryReader { geo in
+                let w = geo.size.width
+                let h = geo.size.height
+                let reserved = TaktDuoChrome.reservedFrames(in: geo)
+                let chrome = TaktWindowLayout.miniBarChrome(
+                    safe: .init(
+                        top: geo.safeAreaInsets.top,
+                        leading: geo.safeAreaInsets.leading,
+                        bottom: geo.safeAreaInsets.bottom,
+                        trailing: geo.safeAreaInsets.trailing
+                    ),
+                    verticalBar: verticalBar
                 )
-                .background(
-                    GeometryReader { g in
-                        Color.clear.preference(key: MiniBarSizePreference.self, value: g.size)
-                    }
+                let metrics = layoutMetrics(width: w, height: h, chrome: chrome)
+                let settled = settledCenter(metrics: metrics, width: w, height: h)
+                let raw = CGPoint(x: settled.x + dragTranslation.width, y: settled.y + dragTranslation.height)
+                let barW = min(max(120, w - chrome.leading - chrome.trailing - marginH * 2), max(200, barSize.width))
+                let effectiveBarH = max(barSize.height, approxBarHeight) + barVerticalSlop
+                let clamped = clampCenter(raw, metrics: metrics, barW: barW, barH: effectiveBarH, width: w)
+                let live = avoidedCenter(
+                    clamped,
+                    barW: barW,
+                    barH: effectiveBarH,
+                    width: w,
+                    height: h,
+                    divisions: reserved.divisions,
+                    occlusions: reserved.occlusions
                 )
-                .onPreferenceChange(MiniBarSizePreference.self) { barSize = $0 }
-                .frame(width: barW, alignment: .center)
-                .position(x: live.x, y: live.y)
-                .gesture(
-                    DragGesture(minimumDistance: 0, coordinateSpace: .local)
-                        .onChanged { value in
-                            dragTranslation = value.translation
+
+                ZStack(alignment: .topLeading) {
+                    Color.clear
+                        .frame(width: w, height: h)
+                        .allowsHitTesting(false)
+
+                    MiniTimerBar(
+                        presetName: presetName,
+                        remainingLabel: remainingLabel,
+                        segmentLabel: segmentLabel,
+                        ringPhase: ringPhase,
+                        isPaused: isPaused,
+                        isCompleted: isCompleted,
+                        isIdleEngine: isIdleEngine
+                    )
+                    .background(
+                        GeometryReader { g in
+                            Color.clear.preference(key: MiniBarSizePreference.self, value: g.size)
                         }
-                        .onEnded { value in
-                            let dist = hypot(value.translation.width, value.translation.height)
-                            if dist < tapMaxDistance {
-                                onOpen()
-                            } else {
-                                commitDrag(
-                                    settledCenter: settled,
-                                    metrics: metrics,
-                                    width: w,
-                                    height: h,
-                                    safe: safe,
-                                    effectiveBarH: effectiveBarH
-                                )
+                    )
+                    .onPreferenceChange(MiniBarSizePreference.self) { barSize = $0 }
+                    .frame(width: barW, alignment: .center)
+                    .position(x: live.x, y: live.y)
+                    .gesture(
+                        DragGesture(minimumDistance: 0, coordinateSpace: .local)
+                            .onChanged { value in
+                                dragTranslation = value.translation
                             }
-                            dragTranslation = .zero
-                        }
-                )
-                .allowsHitTesting(true)
-                .accessibilityLabel(accessibilityLabel)
-                .accessibilityAddTraits(.isButton)
-                .accessibilityAction(.default) { onOpen() }
+                            .onEnded { value in
+                                let dist = hypot(value.translation.width, value.translation.height)
+                                if dist < tapMaxDistance {
+                                    onOpen()
+                                } else {
+                                    commitDrag(
+                                        settledCenter: settled,
+                                        metrics: metrics,
+                                        width: w,
+                                        height: h,
+                                        effectiveBarH: effectiveBarH
+                                    )
+                                }
+                                dragTranslation = .zero
+                            }
+                    )
+                    .allowsHitTesting(true)
+                    .accessibilityLabel(accessibilityLabel)
+                    .accessibilityAddTraits(.isButton)
+                    .accessibilityAction(.default) { onOpen() }
+                }
             }
+            .ignoresSafeArea()
         }
-        .ignoresSafeArea()
     }
 
     private var accessibilityLabel: String {
         if isCompleted { return "Talk finished. Open to review." }
-        return "Live timer, \(remainingLabel) left. Drag along the top or bottom; it stays above the tab bar. Tap to open full screen."
+        return "Live timer, \(remainingLabel) left. Drag along the top or bottom; it stays clear of the tab bar and the fold. Tap to open full screen."
     }
 
-    private func layoutMetrics(width w: CGFloat, height h: CGFloat, safe: EdgeInsets) -> MiniBarBandMetrics {
+    private func layoutMetrics(width w: CGFloat, height h: CGFloat, chrome: TaktWindowLayout.Insets) -> MiniBarBandMetrics {
         let lift = extraBottomLift
         let barH = max(barSize.height, approxBarHeight) + barVerticalSlop
 
-        // Top edge of the system tab bar (Talks, Plans, Meetings).
-        let tabBarTopY = h - safe.bottom - tabBarHeight
-        // Lowest allowed center Y: mini bar bottom sits at tabBarTopY - clearance - lift.
+        // Lowest allowed center Y: mini bar bottom sits above the bottom chrome.
+        let tabBarTopY = h - chrome.bottom
         let bottomCenterMax = tabBarTopY - clearanceAboveTabBar - barH / 2 - lift
         let bottomCenterMin = bottomCenterMax - 88
         let bottomBand = (minY: min(bottomCenterMin, bottomCenterMax), maxY: max(bottomCenterMin, bottomCenterMax))
 
-        let topInnerY = safe.top + 12 + barH / 2
-        let topOuterY = safe.top + 100 + barH / 2
+        let topInnerY = chrome.top + 12 + barH / 2
+        let topOuterY = chrome.top + 100 + barH / 2
         let topBand = (minY: min(topInnerY, topOuterY), maxY: max(topInnerY, topOuterY))
 
-        return MiniBarBandMetrics(bottomBand: bottomBand, topBand: topBand, marginH: marginH)
+        return MiniBarBandMetrics(
+            bottomBand: bottomBand,
+            topBand: topBand,
+            marginLeading: chrome.leading + marginH,
+            marginTrailing: chrome.trailing + marginH
+        )
     }
 
-    private func settledCenter(metrics: MiniBarBandMetrics, width w: CGFloat, height h: CGFloat, safe: EdgeInsets) -> CGPoint {
+    private func settledCenter(metrics: MiniBarBandMetrics, width w: CGFloat, height h: CGFloat) -> CGPoint {
         let range = bandRaw == "top" ? metrics.topBand : metrics.bottomBand
-        let x = metrics.marginH + CGFloat(normX) * (w - 2 * metrics.marginH)
+        let usable = max(1, w - metrics.marginLeading - metrics.marginTrailing)
+        let x = metrics.marginLeading + CGFloat(normX) * usable
         let y = range.minY + CGFloat(normY) * (range.maxY - range.minY)
-        let barW = min(w - marginH * 2, max(200, barSize.width))
+        let barW = min(max(120, usable), max(200, barSize.width))
         let effectiveBarH = max(barSize.height, approxBarHeight) + barVerticalSlop
         return clampCenter(CGPoint(x: x, y: y), metrics: metrics, barW: barW, barH: effectiveBarH, width: w)
     }
@@ -130,7 +152,7 @@ struct DraggableFloatingMiniBar: View {
     /// Keeps the bar in the top or bottom strip only; never over the tab bar or the middle of the screen.
     private func clampCenter(_ p: CGPoint, metrics: MiniBarBandMetrics, barW: CGFloat, barH: CGFloat, width w: CGFloat) -> CGPoint {
         let halfW = barW / 2
-        let x = min(max(p.x, metrics.marginH + halfW), w - metrics.marginH - halfW)
+        let x = min(max(p.x, metrics.marginLeading + halfW), w - metrics.marginTrailing - halfW)
         var y = p.y
 
         let t = metrics.topBand
@@ -152,11 +174,17 @@ struct DraggableFloatingMiniBar: View {
         metrics: MiniBarBandMetrics,
         width w: CGFloat,
         height h: CGFloat,
-        safe: EdgeInsets,
         effectiveBarH: CGFloat
     ) {
+        let usable = max(1, w - metrics.marginLeading - metrics.marginTrailing)
         let endRaw = CGPoint(x: settledCenter.x + dragTranslation.width, y: settledCenter.y + dragTranslation.height)
-        let end = clampCenter(endRaw, metrics: metrics, barW: min(w - marginH * 2, max(200, barSize.width)), barH: effectiveBarH, width: w)
+        let end = clampCenter(
+            endRaw,
+            metrics: metrics,
+            barW: min(max(120, usable), max(200, barSize.width)),
+            barH: effectiveBarH,
+            width: w
+        )
 
         let mid = (metrics.topBand.maxY + metrics.bottomBand.minY) / 2
         let newIsTop = end.y < mid
@@ -164,21 +192,41 @@ struct DraggableFloatingMiniBar: View {
 
         let range = newIsTop ? metrics.topBand : metrics.bottomBand
         let halfW = barSize.width / 2
-        let clampedX = min(max(end.x, metrics.marginH + halfW), w - metrics.marginH - halfW)
+        let clampedX = min(max(end.x, metrics.marginLeading + halfW), w - metrics.marginTrailing - halfW)
         let clampedY = min(max(end.y, range.minY), range.maxY)
 
-        normX = Double((clampedX - metrics.marginH) / max(1, w - 2 * metrics.marginH))
+        normX = Double((clampedX - metrics.marginLeading) / usable)
         normX = min(1, max(0, normX))
 
         let ny = Double((clampedY - range.minY) / max(1, range.maxY - range.minY))
         normY = min(1, max(0, ny))
+    }
+
+    private func avoidedCenter(
+        _ center: CGPoint,
+        barW: CGFloat,
+        barH: CGFloat,
+        width w: CGFloat,
+        height h: CGFloat,
+        divisions: [CGRect],
+        occlusions: [CGRect]
+    ) -> CGPoint {
+        let frame = CGRect(x: center.x - barW / 2, y: center.y - barH / 2, width: barW, height: barH)
+        let placed = TaktWindowLayout.frameAvoidingReservedRegions(
+            frame,
+            divisions: divisions,
+            occlusions: occlusions,
+            in: CGRect(x: 0, y: 0, width: w, height: h)
+        )
+        return CGPoint(x: placed.midX, y: placed.midY)
     }
 }
 
 private struct MiniBarBandMetrics {
     let bottomBand: (minY: CGFloat, maxY: CGFloat)
     let topBand: (minY: CGFloat, maxY: CGFloat)
-    let marginH: CGFloat
+    let marginLeading: CGFloat
+    let marginTrailing: CGFloat
 }
 
 private struct MiniBarSizePreference: PreferenceKey {
