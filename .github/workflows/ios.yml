@@ -6,15 +6,21 @@ on:
   pull_request:
     branches: [main, master]
 
+concurrency:
+  group: ios-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   build-test:
     runs-on: xcode-27
-    timeout-minutes: 55
+    timeout-minutes: 30
     steps:
       - name: Checkout
         uses: actions/checkout@v4
 
       - name: Build and test
+        env:
+          TEST_RUNNER_TAKT_CI_SKIP_SYNTH: "1"
         run: |
           set -o pipefail
           xcodebuild \
@@ -23,7 +29,7 @@ jobs:
             -destination 'platform=iOS Simulator,name=iPhone 17' \
             test
 
-      - name: Test and capture the iPhone Duo simulator
+      - name: Launch Takt on the iPhone Duo simulator
         run: |
           set -o pipefail
           chmod +x scripts/ci_duo_simulator.sh

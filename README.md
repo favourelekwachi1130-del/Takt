@@ -170,7 +170,7 @@ xcodebuild \
   test
 ```
 
-CI also boots the iPhone Duo simulator, runs the same tests there, and uploads a screenshot of the launched app.
+CI also boots the iPhone Duo simulator, launches Takt there, and uploads a screenshot. The unit tests run on the iPhone 17 simulator.
 
 ## Repository layout
 

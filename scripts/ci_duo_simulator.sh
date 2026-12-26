@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Boot the iPhone Duo simulator on CI, run the unit tests there, and save
-# screenshots of the launched app. Fails if this runner cannot provide Duo.
+# Boot the iPhone Duo simulator on CI, build and launch Takt, and save a
+# screenshot. Unit tests already ran on iPhone 17. Fails if Duo is unavailable.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
@@ -95,7 +95,7 @@ xcodebuild \
   -scheme PresentationTimer \
   -destination "platform=iOS Simulator,id=${duo_udid}" \
   -derivedDataPath "$DERIVED" \
-  test
+  build
 
 APP="$DERIVED/Build/Products/Debug-iphonesimulator/PresentationTimer.app"
 if [[ ! -d "$APP" ]]; then

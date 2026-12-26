@@ -32,6 +32,10 @@ final class TaktListenerStressTests: XCTestCase {
     }
 
     func testSynthesizedSpeechStressIfVoicesExist() async throws {
+        try XCTSkipIf(
+            ProcessInfo.processInfo.environment["TAKT_CI_SKIP_SYNTH"] == "1",
+            "Synthesized speech stress runs in the Mac stress loop, not on CI."
+        )
         let voices = TaktSpeechFixtureRenderer.distinctEnglishVoices()
         try XCTSkipIf(voices.isEmpty, "No on-device English speech voice is installed.")
 
