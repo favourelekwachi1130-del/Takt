@@ -633,6 +633,51 @@
     if (!visitLocked()) playWhenVisible();
   })();
 
+  (function alignDuoStage() {
+    var stage = document.querySelector("[data-duo-stage]");
+    if (!stage) return;
+    var tabs = stage.querySelectorAll("[data-duo-mode]");
+    var caption = stage.querySelector("[data-duo-stage-caption]");
+    var copy = document.getElementById("duo-mode-copy");
+    if (!tabs.length) return;
+
+    function selectMode(next, focusTab) {
+      var mode = next.getAttribute("data-duo-mode");
+      stage.setAttribute("data-mode", mode);
+      for (var i = 0; i < tabs.length; i += 1) {
+        var selected = tabs[i] === next;
+        tabs[i].setAttribute("aria-selected", selected ? "true" : "false");
+        tabs[i].tabIndex = selected ? 0 : -1;
+      }
+      if (caption) caption.textContent = next.getAttribute("data-caption") || next.textContent;
+      if (copy) {
+        copy.textContent = next.getAttribute("data-copy") || "";
+        copy.setAttribute("aria-labelledby", next.id);
+      }
+      if (focusTab) next.focus();
+    }
+
+    for (var t = 0; t < tabs.length; t += 1) {
+      tabs[t].addEventListener("pointerdown", function (event) {
+        selectMode(event.currentTarget, false);
+      });
+      tabs[t].addEventListener("click", function (event) {
+        selectMode(event.currentTarget, false);
+      });
+      tabs[t].addEventListener("keydown", function (event) {
+        var index = Array.prototype.indexOf.call(tabs, event.currentTarget);
+        var nextIndex = index;
+        if (event.key === "ArrowRight" || event.key === "ArrowDown") nextIndex = (index + 1) % tabs.length;
+        else if (event.key === "ArrowLeft" || event.key === "ArrowUp") nextIndex = (index - 1 + tabs.length) % tabs.length;
+        else if (event.key === "Home") nextIndex = 0;
+        else if (event.key === "End") nextIndex = tabs.length - 1;
+        else return;
+        event.preventDefault();
+        selectMode(tabs[nextIndex], true);
+      });
+    }
+  })();
+
   var clock = document.getElementById("demoClock");
   var name = document.getElementById("demoSegment");
   var note = document.getElementById("demoNote");
