@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Boot the iPhone Duo simulator on CI, install the app already built by the
-# iPhone 17 test step, launch Takt, and save a screenshot.
+# iPhone 17 test step, launch Takt, and save a screenshot of each display.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
@@ -99,10 +99,29 @@ fi
 echo "Using iPhone Duo simulator ${duo_udid}"
 echo "$duo_udid" > "$OUT/duo-udid.txt"
 xcrun simctl boot "$duo_udid" >/dev/null 2>&1 || true
-xcrun simctl bootstatus "$duo_udid" -b
+# A first boot can report a failed data migration and still come up.
+if ! xcrun simctl bootstatus "$duo_udid" -b; then
+  echo "Duo bootstatus reported a problem; continuing if the simulator is booted."
+fi
+if ! xcrun simctl list devices booted | grep -q "$duo_udid"; then
+  echo "iPhone Duo simulator ${duo_udid} did not boot." >&2
+  exit 1
+fi
 
 xcrun simctl install "$duo_udid" "$APP"
 xcrun simctl launch "$duo_udid" "$BUNDLE_ID"
 sleep 4
-xcrun simctl io "$duo_udid" screenshot "$OUT/takt-duo-launch.png"
-echo "Saved Duo simulator screenshot to ${OUT}/takt-duo-launch.png"
+
+# Duo has an outer display and an inner display. A bare screenshot fails
+# because simctl cannot choose between them.
+xcrun simctl io "$duo_udid" enumerate | tee "$OUT/displays.txt" || true
+capture_display() {
+  local display="$1"
+  local file="$2"
+  xcrun simctl io "$duo_udid" screenshot --display="$display" "$file"
+}
+
+capture_display primary "$OUT/takt-duo-outer.png"
+capture_display primary-1 "$OUT/takt-duo-inner.png"
+cp "$OUT/takt-duo-outer.png" "$OUT/takt-duo-launch.png"
+echo "Saved Duo simulator screenshots to ${OUT}"
