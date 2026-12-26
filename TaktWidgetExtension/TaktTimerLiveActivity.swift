@@ -19,22 +19,12 @@ struct TaktTimerLiveActivityWidget: Widget {
             let accent = taktIslandAccent(context.state.accentPaletteRaw)
             return DynamicIsland {
                 DynamicIslandExpandedRegion(.leading) {
-                    HStack(alignment: .center, spacing: 8) {
-                        TaktIslandExpandedMark(paletteRaw: context.state.accentPaletteRaw, size: TaktIslandCraft.expandedMarkSize)
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(context.state.segmentTitle)
-                                .font(.caption.weight(.semibold))
-                                .foregroundStyle(.white)
-                                .lineLimit(1)
-                                .minimumScaleFactor(0.7)
-                            Text(context.state.isPaused ? "Paused" : segmentBadge(context.state))
-                                .font(.caption2.weight(.semibold))
-                                .foregroundStyle(context.state.isPaused ? Color.orange : accent)
-                                .lineLimit(1)
-                                .minimumScaleFactor(0.7)
-                        }
-                    }
-                    .frame(maxWidth: .infinity, alignment: .leading)
+                    TaktIslandExpandedIdentity(
+                        paletteRaw: context.state.accentPaletteRaw,
+                        title: context.state.segmentTitle,
+                        badge: context.state.isPaused ? "Paused" : segmentBadge(context.state),
+                        badgeColor: context.state.isPaused ? Color.orange : accent
+                    )
                 }
                 DynamicIslandExpandedRegion(.trailing) {
                     TaktIslandPauseButton(
@@ -50,6 +40,7 @@ struct TaktTimerLiveActivityWidget: Widget {
                         .monospacedDigit()
                         .foregroundStyle(context.state.isPaused ? Color.orange : .white)
                         .lineLimit(1)
+                        .minimumScaleFactor(0.6)
                         .frame(maxWidth: .infinity)
                 }
                 DynamicIslandExpandedRegion(.bottom) {
@@ -66,11 +57,12 @@ struct TaktTimerLiveActivityWidget: Widget {
             } compactLeading: {
                 TaktIslandCompactMark(paletteRaw: context.state.accentPaletteRaw)
             } compactTrailing: {
-                islandTimerText(context.state, isStale: context.isStale)
-                    .font(.caption.weight(.bold).monospacedDigit())
-                    .foregroundStyle(context.state.isPaused ? Color.orange : .white)
-                    .lineLimit(1)
-                    .frame(width: 44, alignment: .trailing)
+                TaktIslandCompactTimer(
+                    paused: context.state.isPaused,
+                    wideWidth: TaktIslandCraft.compactTimerWidth
+                ) {
+                    islandTimerText(context.state, isStale: context.isStale)
+                }
             } minimal: {
                 TaktIslandMinimalMark(paletteRaw: context.state.accentPaletteRaw)
             }
@@ -94,21 +86,12 @@ struct TaktMeetingLiveActivityWidget: Widget {
             let title = context.state.title.isEmpty ? context.attributes.meetingTitle : context.state.title
             return DynamicIsland {
                 DynamicIslandExpandedRegion(.leading) {
-                    HStack(alignment: .center, spacing: 8) {
-                        TaktIslandExpandedMark(paletteRaw: context.state.accentPaletteRaw, size: TaktIslandCraft.expandedMarkSize)
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text("Listening")
-                                .font(.caption.weight(.semibold))
-                                .foregroundStyle(.white)
-                                .lineLimit(1)
-                            Text(title)
-                                .font(.caption2)
-                                .foregroundStyle(.white.opacity(0.7))
-                                .lineLimit(1)
-                                .minimumScaleFactor(0.7)
-                        }
-                    }
-                    .frame(maxWidth: .infinity, alignment: .leading)
+                    TaktIslandExpandedIdentity(
+                        paletteRaw: context.state.accentPaletteRaw,
+                        title: "Listening",
+                        badge: title,
+                        badgeColor: .white.opacity(0.7)
+                    )
                 }
                 DynamicIslandExpandedRegion(.trailing) {
                     Text("On this iPhone")
@@ -124,6 +107,7 @@ struct TaktMeetingLiveActivityWidget: Widget {
                         .monospacedDigit()
                         .foregroundStyle(.white)
                         .lineLimit(1)
+                        .minimumScaleFactor(0.6)
                         .frame(maxWidth: .infinity)
                 }
                 DynamicIslandExpandedRegion(.bottom) {
@@ -137,11 +121,12 @@ struct TaktMeetingLiveActivityWidget: Widget {
             } compactLeading: {
                 TaktIslandCompactMark(paletteRaw: context.state.accentPaletteRaw)
             } compactTrailing: {
-                meetingElapsedText(context.state, showsHours: false)
-                    .font(.caption.weight(.bold).monospacedDigit())
-                    .foregroundStyle(.white)
-                    .lineLimit(1)
-                    .frame(width: 52, alignment: .trailing)
+                TaktIslandCompactTimer(
+                    paused: false,
+                    wideWidth: TaktIslandCraft.meetingTimerWidth
+                ) {
+                    meetingElapsedText(context.state, showsHours: false)
+                }
             } minimal: {
                 TaktIslandMinimalMark(paletteRaw: context.state.accentPaletteRaw)
             }
@@ -156,11 +141,105 @@ private struct TaktIslandCompactMark: View {
     var paletteRaw: String
 
     var body: some View {
-        TaktIslandLogo(
-            paletteRaw: paletteRaw,
-            size: TaktIslandCraft.compactMarkSize,
-            forceDarkBars: true
-        )
+        TaktIslandLimitedWidth { limited in
+            TaktIslandLogo(
+                paletteRaw: paletteRaw,
+                size: limited ? TaktIslandCraft.limitedMarkSize : TaktIslandCraft.compactMarkSize,
+                forceDarkBars: true
+            )
+        }
+    }
+}
+
+/// Compact trailing clock. On Duo the Island is a narrow vertical pill, so a 44 pt
+/// trailing frame clips `0:20` down to `:20`. Limited width keeps the full clock.
+private struct TaktIslandCompactTimer<Clock: View>: View {
+    var paused: Bool
+    var wideWidth: CGFloat
+    @ViewBuilder var clock: () -> Clock
+
+    var body: some View {
+        TaktIslandLimitedWidth { limited in
+            clock()
+                .font((limited ? Font.caption2 : Font.caption).weight(.bold).monospacedDigit())
+                .foregroundStyle(paused ? Color.orange : .white)
+                .lineLimit(1)
+                .minimumScaleFactor(limited ? 0.5 : 0.8)
+                .frame(
+                    width: limited ? TaktIslandCraft.limitedTimerWidth : wideWidth,
+                    alignment: limited ? .center : .trailing
+                )
+        }
+    }
+}
+
+/// Reads the iOS 27 limited-width Island flag when that SDK is present.
+private struct TaktIslandLimitedWidth<Content: View>: View {
+    @ViewBuilder var content: (Bool) -> Content
+
+    var body: some View {
+        #if canImport(SwiftUI, _version: 8.0.85)
+        if #available(iOS 27.0, *) {
+            TaktIslandLimitedWidthAvailable(content: content)
+        } else {
+            content(false)
+        }
+        #else
+        content(false)
+        #endif
+    }
+}
+
+#if canImport(SwiftUI, _version: 8.0.85)
+@available(iOS 27.0, *)
+private struct TaktIslandLimitedWidthAvailable<Content: View>: View {
+    @Environment(\.isDynamicIslandLimitedInWidth) private var isLimitedInWidth
+    @ViewBuilder var content: (Bool) -> Content
+
+    var body: some View {
+        content(isLimitedInWidth)
+    }
+}
+#endif
+
+/// Expanded identity. A narrow Duo Island stacks the mark above the title instead of crushing the row.
+private struct TaktIslandExpandedIdentity: View {
+    var paletteRaw: String
+    var title: String
+    var badge: String
+    var badgeColor: Color
+
+    var body: some View {
+        ViewThatFits(in: .horizontal) {
+            HStack(alignment: .center, spacing: 8) {
+                mark
+                labels
+            }
+            VStack(alignment: .leading, spacing: 4) {
+                mark
+                labels
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private var mark: some View {
+        TaktIslandExpandedMark(paletteRaw: paletteRaw, size: TaktIslandCraft.expandedMarkSize)
+    }
+
+    private var labels: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(title)
+                .font(.caption.weight(.semibold))
+                .foregroundStyle(.white)
+                .lineLimit(1)
+                .minimumScaleFactor(0.7)
+            Text(badge)
+                .font(.caption2.weight(.semibold))
+                .foregroundStyle(badgeColor)
+                .lineLimit(1)
+                .minimumScaleFactor(0.7)
+        }
     }
 }
 

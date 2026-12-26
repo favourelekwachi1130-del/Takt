@@ -38,9 +38,11 @@ enum TaktWindowLayout {
     }
 
     /// Keep the live ring readable on the outer display and in a short landscape window.
+    /// The floor stays low enough that an Island-sized open transition can shrink the ring
+    /// instead of forcing a 132 pt circle into a window that is still smaller than that.
     static func ringDiameter(preferred: CGFloat, availableWidth: CGFloat, availableHeight: CGFloat) -> CGFloat {
-        let widthCap = max(132, availableWidth - 48)
-        let heightCap = max(132, availableHeight * 0.46)
+        let widthCap = max(64, availableWidth - 48)
+        let heightCap = max(64, availableHeight * 0.46)
         return min(preferred, widthCap, heightCap)
     }
 

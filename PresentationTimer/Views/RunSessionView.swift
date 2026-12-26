@@ -69,8 +69,8 @@ struct RunSessionView: View {
                         } else {
                             ScrollView {
                                 activeTimerBlock(size: geo.size)
-                                    .padding(.horizontal, 24)
-                                    .padding(.vertical, 16)
+                                    .padding(.horizontal, geo.size.width < 320 ? 12 : 24)
+                                    .padding(.vertical, geo.size.height < 360 ? 8 : 16)
                             }
                         }
                     }
@@ -315,7 +315,7 @@ struct RunSessionView: View {
     }
 
     private func activeTimerBlock(size: CGSize) -> some View {
-        VStack(spacing: 22) {
+        VStack(spacing: size.height < 360 ? 10 : 22) {
             segmentTimelineStrip
             timerRing(size: size)
             talkWatchDetails

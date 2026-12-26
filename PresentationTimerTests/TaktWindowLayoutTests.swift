@@ -40,6 +40,13 @@ final class TaktWindowLayoutTests: XCTestCase {
         XCTAssertGreaterThanOrEqual(diameter, 132)
     }
 
+    func testRingShrinksBelowTheOldFloorInAnIslandSizedWindow() {
+        let diameter = TaktWindowLayout.ringDiameter(preferred: 236, availableWidth: 180, availableHeight: 160)
+        XCTAssertLessThan(diameter, 132)
+        XCTAssertGreaterThanOrEqual(diameter, 64)
+        XCTAssertLessThanOrEqual(diameter, 180 - 48)
+    }
+
     func testRingKeepsPreferredSizeWhenTheWindowIsLarge() {
         XCTAssertEqual(
             TaktWindowLayout.ringDiameter(preferred: 236, availableWidth: 900, availableHeight: 640),
