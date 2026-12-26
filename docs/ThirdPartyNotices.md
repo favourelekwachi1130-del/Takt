@@ -62,10 +62,10 @@ The published viewer bundles Three.js 0.186.0, including RoundedBoxGeometry and
 RoomEnvironment. Three.js is MIT-licensed, Copyright © 2010-2026 three.js
 authors. The license text is in [`licenses/three-MIT.txt`](licenses/three-MIT.txt).
 
-Takt keeps the procedural phone and hinge, then shows only Talks on the closed
-outer display, open inner display, book pose, and laptop pose. The original
-seven-pose chrome, generated sample art, finish picker, fold slider, orbit
-controls, and PNG export are omitted.
+Takt keeps that project's phone renderer and replaces only the screen images
+with Talks captures on the closed outer display, open inner display, book pose,
+and laptop pose. The original seven-pose chrome, generated sample art, finish
+picker, fold slider, and PNG export stay off the public page.
 
 ## Apple Speech
 

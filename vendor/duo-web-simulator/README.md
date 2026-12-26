@@ -1,16 +1,14 @@
 # Takt Duo viewer
 
 This folder vendors [watreesir/duo-web-simulator](https://github.com/watreesir/duo-web-simulator)
-(MIT) and adapts it for the Takt public site.
+(MIT). The phone body, hinge, cameras, materials, and fold come from that
+project's renderer.
 
-The original project is a seven-pose foldable viewer with generated screen art,
-finish swatches, a fold slider, orbit controls, and PNG export. Takt keeps the
-procedural phone and hinge, then limits the page to Talks on iPhone Duo:
+Takt replaces only the screen images with existing Talks captures:
 
-- Closed outer display
-- Open inner display
-- Book pose, hinge vertical
-- Laptop pose, hinge horizontal
+- Closed outer display: `/screens/duo-outer.png`
+- Open inner display and book pose: `/screens/duo-open.png`
+- Laptop pose: `/screens/duo-talk.png`
 
 The published bundle is `WebHostingTemplate/duo-viewer.js`. Rebuild it from the
 repo root with:
@@ -20,5 +18,5 @@ python3 scripts/build_duo_viewer.py
 ```
 
 The CSS fold stage on the Duo section remains the fallback when WebGL is
-unavailable. Screen content is the existing dark Takt Talks captures. Light Duo
-captures are not invented.
+unavailable. Light Duo captures are not invented. Finish pickers, PNG export,
+and the original sample art stay off the public page.

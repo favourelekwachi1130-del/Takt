@@ -1,19 +1,15 @@
 import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { poses, type DuoMode, type Pose, type ScreenLayout } from './poses';
 
-// Illustrative proportions from duo-web-simulator, not CAD or measured hardware.
+// Geometry, materials, hinge, cameras, and fold come from
+// watreesir/duo-web-simulator. Only the screen images are Takt Talks captures.
 const HALF_WIDTH = 1.48;
 const HEIGHT = 2.62;
 const DEPTH = 0.115;
-const GAP = 0.001;
-const HINGE_HAIRLINE = 0.0014;
-const OUTER_BEZEL = 0.038;
-const SCREEN_WIDTH = HALF_WIDTH - OUTER_BEZEL - HINGE_HAIRLINE;
-const SCREEN_HEIGHT = HEIGHT - 0.078;
-const GLASS_WIDTH = HALF_WIDTH - 0.018 - HINGE_HAIRLINE;
-const GLASS_HEIGHT = HEIGHT - 0.04;
+const GAP = 0.018;
 
 const SHOTS = {
   outer: '/screens/duo-outer.png',
@@ -21,95 +17,46 @@ const SHOTS = {
   talk: '/screens/duo-talk.png',
 } as const;
 
-type ShotName = keyof typeof SHOTS;
-
-function loadImage(src: string) {
-  return new Promise<HTMLImageElement>((resolve, reject) => {
-    const image = new Image();
-    image.onload = () => resolve(image);
-    image.onerror = () => reject(new Error(`Could not load ${src}`));
-    image.src = src;
+function loadTexture(src: string) {
+  return new Promise<THREE.Texture>((resolve, reject) => {
+    new THREE.TextureLoader().load(
+      src,
+      (texture) => {
+        texture.colorSpace = THREE.SRGBColorSpace;
+        texture.anisotropy = 4;
+        resolve(texture);
+      },
+      undefined,
+      () => reject(new Error(`Could not load ${src}`))
+    );
   });
 }
 
-function canvasTexture(canvas: HTMLCanvasElement) {
+function blankTexture() {
+  const canvas = document.createElement('canvas');
+  canvas.width = 4;
+  canvas.height = 4;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) throw new Error('Canvas 2D is unavailable');
+  ctx.fillStyle = '#000000';
+  ctx.fillRect(0, 0, 4, 4);
   const texture = new THREE.CanvasTexture(canvas);
   texture.colorSpace = THREE.SRGBColorSpace;
-  texture.anisotropy = 4;
+  return texture;
+}
+
+function splitInnerTexture(source: THREE.Texture, side: -1 | 1) {
+  // Same continuous mapping as the GitHub viewer: left samples 0–0.5, right 0.5–1.
+  const texture = source.clone();
+  texture.repeat.x = 0.5;
+  texture.offset.x = side < 0 ? 0 : 0.5;
   texture.needsUpdate = true;
   return texture;
 }
 
-function drawCover(
-  ctx: CanvasRenderingContext2D,
-  image: HTMLImageElement,
-  dx: number,
-  dy: number,
-  dw: number,
-  dh: number
-) {
-  const imageRatio = image.width / image.height;
-  const targetRatio = dw / dh;
-  let sx = 0;
-  let sy = 0;
-  let sw = image.width;
-  let sh = image.height;
-  if (imageRatio > targetRatio) {
-    sw = image.height * targetRatio;
-    sx = (image.width - sw) / 2;
-  } else {
-    sh = image.width / targetRatio;
-    sy = (image.height - sh) / 2;
-  }
-  ctx.drawImage(image, sx, sy, sw, sh, dx, dy, dw, dh);
-}
-
-function paintOuter(image: HTMLImageElement) {
-  const canvas = document.createElement('canvas');
-  canvas.width = 698;
-  canvas.height = 1016;
-  const ctx = canvas.getContext('2d');
-  if (!ctx) throw new Error('Canvas 2D is unavailable');
-  ctx.fillStyle = '#000000';
-  ctx.fillRect(0, 0, canvas.width, canvas.height);
-  drawCover(ctx, image, 0, 0, canvas.width, canvas.height);
-  return canvasTexture(canvas);
-}
-
-function paintOpenHalf(image: HTMLImageElement, side: -1 | 1) {
-  // Stretch the landscape Talks capture across the unfolded inner display,
-  // then give each half its matching slice so the hinge is only a hairline.
-  const canvas = document.createElement('canvas');
-  canvas.width = 900;
-  canvas.height = 1126;
-  const ctx = canvas.getContext('2d');
-  if (!ctx) throw new Error('Canvas 2D is unavailable');
-  ctx.fillStyle = '#000000';
-  ctx.fillRect(0, 0, canvas.width, canvas.height);
-  const full = document.createElement('canvas');
-  full.width = 1800;
-  full.height = 1126;
-  const fullCtx = full.getContext('2d');
-  if (!fullCtx) throw new Error('Canvas 2D is unavailable');
-  fullCtx.drawImage(image, 0, 0, full.width, full.height);
-  ctx.drawImage(
-    full,
-    side < 0 ? 0 : 900,
-    0,
-    900,
-    1126,
-    0,
-    0,
-    canvas.width,
-    canvas.height
-  );
-  return canvasTexture(canvas);
-}
-
-function paintLaptopHalf(image: HTMLImageElement, half: 'top' | 'bottom') {
-  // After the laptop pose rotates the model by 90°, each original half is a
-  // landscape panel. Paint the Talks capture upright, then rotate it into the
-  // half's local UVs so the watched clock stays above the hinge.
+function paintLaptopHalf(image: HTMLImageElement | ImageBitmap, half: 'top' | 'bottom') {
+  // Seated pose rotates the model by 90°, so each half is a landscape panel.
+  // Paint the Talks capture upright, then rotate it into the half's local UVs.
   const canvas = document.createElement('canvas');
   canvas.width = 852;
   canvas.height = 600;
@@ -118,23 +65,18 @@ function paintLaptopHalf(image: HTMLImageElement, half: 'top' | 'bottom') {
   ctx.fillStyle = '#000000';
   ctx.fillRect(0, 0, canvas.width, canvas.height);
 
-  const composed = document.createElement('canvas');
-  composed.width = 1200;
-  composed.height = 1706;
-  const composedCtx = composed.getContext('2d');
-  if (!composedCtx) throw new Error('Canvas 2D is unavailable');
-  drawCover(composedCtx, image, 0, 0, composed.width, composed.height);
-
-  const sliceTop = half === 'top' ? 0 : composed.height * 0.5;
-  const sliceHeight = composed.height * 0.5;
+  const width = 'width' in image ? image.width : 1200;
+  const height = 'height' in image ? image.height : 1706;
+  const sliceTop = half === 'top' ? 0 : height * 0.5;
+  const sliceHeight = height * 0.5;
   ctx.save();
   ctx.translate(canvas.width, 0);
   ctx.rotate(Math.PI / 2);
   ctx.drawImage(
-    composed,
+    image,
     0,
     sliceTop,
-    composed.width,
+    width,
     sliceHeight,
     0,
     0,
@@ -142,30 +84,26 @@ function paintLaptopHalf(image: HTMLImageElement, half: 'top' | 'bottom') {
     canvas.width
   );
   ctx.restore();
-  return canvasTexture(canvas);
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  texture.anisotropy = 4;
+  texture.needsUpdate = true;
+  return texture;
 }
 
-function roundedScreen(
-  width: number,
-  height: number,
-  radius: number,
-  hinge: 'none' | 'left' | 'right' = 'none'
-) {
-  const hingeRadius = 0.006;
-  const leftRadius = hinge === 'left' ? hingeRadius : radius;
-  const rightRadius = hinge === 'right' ? hingeRadius : radius;
+function roundedScreen(width: number, height: number, radius: number) {
   const s = new THREE.Shape();
   const x = -width / 2,
     y = -height / 2;
-  s.moveTo(x + leftRadius, y);
-  s.lineTo(x + width - rightRadius, y);
-  s.quadraticCurveTo(x + width, y, x + width, y + rightRadius);
-  s.lineTo(x + width, y + height - rightRadius);
-  s.quadraticCurveTo(x + width, y + height, x + width - rightRadius, y + height);
-  s.lineTo(x + leftRadius, y + height);
-  s.quadraticCurveTo(x, y + height, x, y + height - leftRadius);
-  s.lineTo(x, y + leftRadius);
-  s.quadraticCurveTo(x, y, x + leftRadius, y);
+  s.moveTo(x + radius, y);
+  s.lineTo(x + width - radius, y);
+  s.quadraticCurveTo(x + width, y, x + width, y + radius);
+  s.lineTo(x + width, y + height - radius);
+  s.quadraticCurveTo(x + width, y + height, x + width - radius, y + height);
+  s.lineTo(x + radius, y + height);
+  s.quadraticCurveTo(x, y + height, x, y + height - radius);
+  s.lineTo(x, y + radius);
+  s.quadraticCurveTo(x, y, x + radius, y);
   const geometry = new THREE.ShapeGeometry(s, 12);
   const positions = geometry.getAttribute('position');
   const uv = geometry.getAttribute('uv');
@@ -183,18 +121,21 @@ export class PhoneScene {
   readonly renderer: THREE.WebGLRenderer;
   private readonly scene = new THREE.Scene();
   private readonly camera = new THREE.PerspectiveCamera(34, 1, 0.1, 50);
+  private readonly controls: OrbitControls;
   private readonly model = new THREE.Group();
   private readonly left = new THREE.Group();
   private readonly bodyMaterial = new THREE.MeshStandardMaterial({
-    color: '#3a3a3c',
-    metalness: 0.72,
-    roughness: 0.32,
+    color: '#bfc4c4',
+    metalness: 0.82,
+    roughness: 0.28,
   });
   private readonly targetRotation = new THREE.Quaternion();
   private readonly targetPosition = new THREE.Vector3();
-  private readonly reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
-  private currentFold = 0;
-  private targetFold = 0;
+  private readonly reducedMotion = matchMedia(
+    '(prefers-reduced-motion: reduce)'
+  );
+  private currentFold = 150;
+  private targetFold = 150;
   private frame = 0;
   private lastFrame = 0;
   private moving = true;
@@ -205,21 +146,26 @@ export class PhoneScene {
   private leftScreen: THREE.MeshBasicMaterial | undefined;
   private rightScreen: THREE.MeshBasicMaterial | undefined;
   private outerScreen: THREE.MeshBasicMaterial | undefined;
-  private readonly rails: THREE.Mesh[] = [];
-  private shots: Partial<Record<ShotName, HTMLImageElement>> = {};
+  private openTexture: THREE.Texture | undefined;
+  private outerTexture: THREE.Texture | undefined;
+  private talkImage: HTMLImageElement | undefined;
 
-  constructor(private readonly canvas: HTMLCanvasElement) {
+  constructor(
+    private readonly canvas: HTMLCanvasElement,
+    onInteraction: () => void
+  ) {
     this.renderer = new THREE.WebGLRenderer({
       canvas,
       antialias: true,
       alpha: true,
+      preserveDrawingBuffer: true,
       powerPreference: 'low-power',
     });
     this.renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
-    this.renderer.setClearColor('#000000', 0);
+    this.renderer.setClearColor('#f3f2ed', 0);
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 1.18;
+    this.renderer.toneMappingExposure = 1.25;
     const pmrem = new THREE.PMREMGenerator(this.renderer);
     const room = new RoomEnvironment();
     this.environment = pmrem.fromScene(room, 0.04);
@@ -232,21 +178,30 @@ export class PhoneScene {
     this.scene.add(key);
     this.scene.add(this.model);
     this.buildPhone();
-    this.camera.position.set(0, 0, 8.5);
+    this.camera.position.set(0, 0.3, 8.5);
+    this.controls = new OrbitControls(this.camera, canvas);
+    this.controls.enablePan = false;
+    this.controls.enableDamping = false;
+    this.controls.minDistance = 5.2;
+    this.controls.maxDistance = 12;
+    this.controls.zoomSpeed = 0.65;
+    this.controls.addEventListener('start', onInteraction);
+    this.controls.addEventListener('change', () => this.requestRender());
     this.observer = new ResizeObserver(() => this.resize());
     this.observer.observe(canvas.parentElement!);
     document.addEventListener('visibilitychange', this.visibility);
     this.resize();
-    this.setMode('outer', true);
   }
 
   async loadScreens() {
     const [outer, open, talk] = await Promise.all([
-      loadImage(SHOTS.outer),
-      loadImage(SHOTS.open),
-      loadImage(SHOTS.talk),
+      loadTexture(SHOTS.outer),
+      loadTexture(SHOTS.open),
+      loadTalkImage(SHOTS.talk),
     ]);
-    this.shots = { outer, open, talk };
+    this.outerTexture = outer;
+    this.openTexture = open;
+    this.talkImage = talk;
     this.applyLayout(this.layout);
     this.requestRender();
   }
@@ -258,7 +213,8 @@ export class PhoneScene {
   setPose(pose: Pose, immediate = false) {
     this.targetRotation.setFromEuler(new THREE.Euler(...pose.rotation));
     this.camera.position.set(...pose.camera);
-    this.camera.lookAt(0, 0, 0);
+    this.controls.target.set(0, 0, 0);
+    this.controls.update();
     this.targetFold = pose.fold;
     this.applyLayout(pose.layout);
     if (immediate || this.reducedMotion.matches) {
@@ -271,37 +227,35 @@ export class PhoneScene {
 
   private applyLayout(layout: ScreenLayout) {
     this.layout = layout;
-    const outer = this.shots.outer;
-    const open = this.shots.open;
-    const talk = this.shots.talk;
-    for (const rail of this.rails) rail.visible = layout === 'outer';
-    if (this.outerScreen && outer) {
-      this.replaceMap(this.outerScreen, paintOuter(outer));
+    if (this.outerScreen && this.outerTexture) {
+      this.replaceMap(this.outerScreen, this.outerTexture);
     }
     if (!this.leftScreen || !this.rightScreen) return;
-    if (layout === 'laptop' && talk) {
-      this.replaceMap(this.leftScreen, paintLaptopHalf(talk, 'bottom'));
-      this.replaceMap(this.rightScreen, paintLaptopHalf(talk, 'top'));
+    if (layout === 'laptop' && this.talkImage) {
+      this.replaceMap(this.leftScreen, paintLaptopHalf(this.talkImage, 'bottom'));
+      this.replaceMap(this.rightScreen, paintLaptopHalf(this.talkImage, 'top'));
       return;
     }
-    if (open) {
-      this.replaceMap(this.leftScreen, paintOpenHalf(open, -1));
-      this.replaceMap(this.rightScreen, paintOpenHalf(open, 1));
+    if (this.openTexture) {
+      this.replaceMap(this.leftScreen, splitInnerTexture(this.openTexture, -1));
+      this.replaceMap(this.rightScreen, splitInnerTexture(this.openTexture, 1));
     }
   }
 
   private replaceMap(material: THREE.MeshBasicMaterial, texture: THREE.Texture) {
-    material.map?.dispose();
+    if (material.map && material.map !== this.openTexture && material.map !== this.outerTexture) {
+      material.map.dispose();
+    }
     material.map = texture;
     material.needsUpdate = true;
   }
 
   private buildPhone() {
+    const innerArt = blankTexture();
     const black = new THREE.MeshStandardMaterial({
       color: '#0c1012',
       roughness: 0.25,
     });
-    const blank = new THREE.MeshBasicMaterial({ color: '#ffffff', toneMapped: false });
     const right = new THREE.Group();
     this.left.position.z = DEPTH / 2 + 0.008;
     right.position.z = DEPTH / 2 + 0.008;
@@ -311,7 +265,6 @@ export class PhoneScene {
       [1, right],
     ] as const) {
       const center = side * (HALF_WIDTH / 2 + GAP);
-      const hinge = side < 0 ? 'right' : 'left';
       const shell = new THREE.Mesh(
         new RoundedBoxGeometry(HALF_WIDTH, HEIGHT, DEPTH, 4, 0.045),
         this.bodyMaterial
@@ -319,17 +272,24 @@ export class PhoneScene {
       shell.position.set(center, 0, -DEPTH / 2 - 0.008);
       group.add(shell);
       const glass = new THREE.Mesh(
-        roundedScreen(GLASS_WIDTH, GLASS_HEIGHT, 0.07, hinge),
+        roundedScreen(HALF_WIDTH - 0.045, HEIGHT - 0.045, 0.075),
         black
       );
-      glass.position.set(side * (HINGE_HAIRLINE + GLASS_WIDTH / 2), 0, -0.003);
+      glass.position.set(center, 0, -0.003);
       group.add(glass);
-      const material = blank.clone();
+      const texture = innerArt.clone();
+      texture.repeat.x = 0.5;
+      texture.offset.x = side < 0 ? 0 : 0.5;
+      texture.needsUpdate = true;
+      const material = new THREE.MeshBasicMaterial({
+        map: texture,
+        toneMapped: false,
+      });
       const screen = new THREE.Mesh(
-        roundedScreen(SCREEN_WIDTH, SCREEN_HEIGHT, 0.055, hinge),
+        roundedScreen(HALF_WIDTH - 0.095, HEIGHT - 0.1, 0.06),
         material
       );
-      screen.position.set(side * (HINGE_HAIRLINE + SCREEN_WIDTH / 2), 0, 0);
+      screen.position.set(center, 0, 0);
       group.add(screen);
       if (side < 0) this.leftScreen = material;
       else this.rightScreen = material;
@@ -339,9 +299,12 @@ export class PhoneScene {
       );
       rail.position.set(side * 0.021, 0, -0.066);
       group.add(rail);
-      this.rails.push(rail);
     }
-    this.outerScreen = blank.clone();
+    innerArt.dispose();
+    this.outerScreen = new THREE.MeshBasicMaterial({
+      map: blankTexture(),
+      toneMapped: false,
+    });
     const outer = new THREE.Mesh(
       roundedScreen(HALF_WIDTH - 0.105, HEIGHT - 0.115, 0.07),
       this.outerScreen
@@ -350,11 +313,17 @@ export class PhoneScene {
     outer.position.set(HALF_WIDTH / 2 + GAP, 0, -DEPTH - 0.02);
     right.add(outer);
     const back = new THREE.Mesh(
-      new RoundedBoxGeometry(HALF_WIDTH - 0.055, HEIGHT - 0.055, 0.012, 4, 0.06),
+      new RoundedBoxGeometry(
+        HALF_WIDTH - 0.055,
+        HEIGHT - 0.055,
+        0.012,
+        4,
+        0.06
+      ),
       new THREE.MeshStandardMaterial({
-        color: '#2c2c2e',
-        metalness: 0.22,
-        roughness: 0.38,
+        color: '#e4e5df',
+        metalness: 0.18,
+        roughness: 0.35,
       })
     );
     back.position.set(-HALF_WIDTH / 2 - GAP, 0, -DEPTH - 0.017);
@@ -363,7 +332,11 @@ export class PhoneScene {
       new RoundedBoxGeometry(1.17, 0.44, 0.09, 4, 0.1),
       this.bodyMaterial
     );
-    cameraBar.position.set(-HALF_WIDTH / 2 - GAP, HEIGHT / 2 - 0.36, -DEPTH - 0.068);
+    cameraBar.position.set(
+      -HALF_WIDTH / 2 - GAP,
+      HEIGHT / 2 - 0.36,
+      -DEPTH - 0.068
+    );
     this.left.add(cameraBar);
     for (const x of [-1.07, -0.63]) {
       const ring = new THREE.Mesh(
@@ -421,11 +394,17 @@ export class PhoneScene {
     const dt = Math.min((time - this.lastFrame) / 1000 || 0.016, 0.05);
     this.lastFrame = time;
     const step = this.reducedMotion.matches ? 1 : 1 - Math.exp(-10 * dt);
-    this.currentFold = THREE.MathUtils.lerp(this.currentFold, this.targetFold, step);
+    this.currentFold = THREE.MathUtils.lerp(
+      this.currentFold,
+      this.targetFold,
+      step
+    );
     this.model.quaternion.slerp(this.targetRotation, step);
     this.left.rotation.y = Math.PI - THREE.MathUtils.degToRad(this.currentFold);
     const midpoint = (HALF_WIDTH / 2) * (1 - Math.cos(this.left.rotation.y));
-    this.targetPosition.set(-midpoint, 0, 0).applyQuaternion(this.model.quaternion);
+    this.targetPosition
+      .set(-midpoint, 0, 0)
+      .applyQuaternion(this.model.quaternion);
     this.model.position.copy(this.targetPosition);
     this.renderer.render(this.scene, this.camera);
     this.canvas.dataset.fold = String(Math.round(this.currentFold));
@@ -440,6 +419,7 @@ export class PhoneScene {
     cancelAnimationFrame(this.frame);
     this.observer.disconnect();
     document.removeEventListener('visibilitychange', this.visibility);
+    this.controls.dispose();
     const geometries = new Set<THREE.BufferGeometry>();
     const materials = new Set<THREE.Material>();
     const textures = new Set<THREE.Texture>();
@@ -462,7 +442,18 @@ export class PhoneScene {
     textures.forEach((texture) => {
       texture.dispose();
     });
+    this.openTexture?.dispose();
+    this.outerTexture?.dispose();
     this.environment.dispose();
     this.renderer.dispose();
   }
+}
+
+function loadTalkImage(src: string) {
+  return new Promise<HTMLImageElement>((resolve, reject) => {
+    const image = new Image();
+    image.onload = () => resolve(image);
+    image.onerror = () => reject(new Error(`Could not load ${src}`));
+    image.src = src;
+  });
 }

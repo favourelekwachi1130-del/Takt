@@ -2,7 +2,7 @@ import { isDuoMode, type DuoMode } from './poses';
 import { PhoneScene } from './scene';
 
 const LICENSE_NOTICE =
-  'Takt Duo viewer. Adapted from watreesir/duo-web-simulator (MIT, Copyright (c) 2026 watreesir) and three.js 0.186.0 (MIT).';
+  'Takt Duo viewer. Phone renderer from watreesir/duo-web-simulator (MIT, Copyright (c) 2026 watreesir) and three.js 0.186.0 (MIT).';
 
 type DuoViewer = {
   setMode: (mode: string) => void;
@@ -35,13 +35,15 @@ function mount() {
   };
 
   try {
-    scene = new PhoneScene(canvas);
+    scene = new PhoneScene(canvas, () => {
+      /* Orbit stays inside the GitHub renderer; the page keeps Takt mode buttons. */
+    });
     scene.setMode(currentMode(stage), true);
     canvas.hidden = false;
     canvas.dataset.license = LICENSE_NOTICE;
     stage.dataset.viewer = 'ready';
     scene.loadScreens().catch(() => {
-      /* Keep the folded phone even if a Talks capture is late. */
+      /* Keep the GitHub phone even if a Talks capture is late. */
     });
   } catch {
     fallback();
