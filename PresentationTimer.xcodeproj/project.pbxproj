@@ -135,6 +135,7 @@ objects = {
 		A100000000000000000000C3 /* TaktDisplayScale.swift in Sources */ = {isa = PBXBuildFile; fileRef = B100000000000000000000C3 /* TaktDisplayScale.swift */; };
 		A100000000000000000000C4 /* TaktDuoChrome.swift in Sources */ = {isa = PBXBuildFile; fileRef = B100000000000000000000C4 /* TaktDuoChrome.swift */; };
 		A100000000000000000000C5 /* TaktWindowLayoutTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B100000000000000000000C5 /* TaktWindowLayoutTests.swift */; };
+		A100000000000000000000C6 /* DuoHomeScreenCaptureTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B100000000000000000000C6 /* DuoHomeScreenCaptureTests.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -264,6 +265,8 @@ objects = {
 		B100000000000000000000C1 /* TaktListenerStressTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TaktListenerStressTests.swift; sourceTree = "<group>"; };
 		B100000000000000000000B8 /* TaktShiftPolicy.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TaktShiftPolicy.swift; sourceTree = "<group>"; };
 		B100000000000000000000B9 /* TaktLiveListenStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TaktLiveListenStore.swift; sourceTree = "<group>"; };
+		B100000000000000000000C6 /* DuoHomeScreenCaptureTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DuoHomeScreenCaptureTests.swift; sourceTree = "<group>"; };
+		C10000000000000000000004 /* PresentationTimerUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = PresentationTimerUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -291,6 +294,13 @@ objects = {
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		D10000000000000000000004 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
@@ -299,6 +309,7 @@ objects = {
 			children = (
 				E10000000000000000000002 /* PresentationTimer */,
 				E10000000000000000000003 /* PresentationTimerTests */,
+				E1000000000000000000000E /* PresentationTimerUITests */,
 				E1000000000000000000000D /* TaktWidgetExtension */,
 				E10000000000000000000004 /* Products */,
 			);
@@ -476,6 +487,14 @@ objects = {
 			path = Views;
 			sourceTree = "<group>";
 		};
+		E1000000000000000000000E /* PresentationTimerUITests */ = {
+			isa = PBXGroup;
+			children = (
+				B100000000000000000000C6 /* DuoHomeScreenCaptureTests.swift */,
+			);
+			path = PresentationTimerUITests;
+			sourceTree = "<group>";
+		};
 		E10000000000000000000003 /* PresentationTimerTests */ = {
 			isa = PBXGroup;
 			children = (
@@ -510,6 +529,7 @@ objects = {
 				C10000000000000000000001 /* PresentationTimer.app */,
 				C10000000000000000000003 /* TaktWidgetExtension.appex */,
 				C10000000000000000000002 /* PresentationTimerTests.xctest */,
+				C10000000000000000000004 /* PresentationTimerUITests.xctest */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -575,6 +595,23 @@ objects = {
 			productReference = C10000000000000000000002 /* PresentationTimerTests.xctest */;
 			productType = "com.apple.product-type.bundle.unit-test";
 		};
+		F10000000000000000000004 /* PresentationTimerUITests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = F20000000000000000000005 /* Build configuration list for PBXNativeTarget "PresentationTimerUITests" */;
+			buildPhases = (
+				F30000000000000000000007 /* Sources */,
+				D10000000000000000000004 /* Frameworks */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				F40000000000000000000007 /* PBXTargetDependency */,
+			);
+			name = PresentationTimerUITests;
+			productName = PresentationTimerUITests;
+			productReference = C10000000000000000000004 /* PresentationTimerUITests.xctest */;
+			productType = "com.apple.product-type.bundle.ui-testing";
+		};
 /* End PBXNativeTarget section */
 
 /* Begin PBXProject section */
@@ -589,6 +626,10 @@ objects = {
 						CreatedOnToolsVersion = 16.4;
 					};
 					F10000000000000000000002 = {
+						CreatedOnToolsVersion = 16.4;
+						TestTargetID = F10000000000000000000001;
+					};
+					F10000000000000000000004 = {
 						CreatedOnToolsVersion = 16.4;
 						TestTargetID = F10000000000000000000001;
 					};
@@ -617,6 +658,7 @@ objects = {
 				F10000000000000000000001 /* PresentationTimer */,
 				F10000000000000000000003 /* TaktWidgetExtension */,
 				F10000000000000000000002 /* PresentationTimerTests */,
+				F10000000000000000000004 /* PresentationTimerUITests */,
 			);
 		};
 /* End PBXProject section */
@@ -798,6 +840,14 @@ objects = {
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		F30000000000000000000007 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				A100000000000000000000C6 /* DuoHomeScreenCaptureTests.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXSourcesBuildPhase section */
 
 /* Begin PBXTargetDependency section */
@@ -810,6 +860,11 @@ objects = {
 			isa = PBXTargetDependency;
 			target = F10000000000000000000003 /* TaktWidgetExtension */;
 			targetProxy = F40000000000000000000006 /* PBXContainerItemProxy */;
+		};
+		F40000000000000000000007 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = F10000000000000000000001 /* PresentationTimer */;
+			targetProxy = F40000000000000000000008 /* PBXContainerItemProxy */;
 		};
 /* End PBXTargetDependency section */
 
@@ -827,6 +882,13 @@ objects = {
 			proxyType = 1;
 			remoteGlobalIDString = F10000000000000000000003;
 			remoteInfo = TaktWidgetExtension;
+		};
+		F40000000000000000000008 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = F50000000000000000000001 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = F10000000000000000000001;
+			remoteInfo = PresentationTimer;
 		};
 /* End PBXContainerItemProxy section */
 
@@ -1110,6 +1172,42 @@ objects = {
 			};
 			name = Release;
 		};
+		G10000000000000000000009 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 23;
+				DEVELOPMENT_TEAM = "";
+				GENERATE_INFOPLIST_FILE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.presentationtimer.PresentationTimerUITests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_EMIT_LOC_STRINGS = NO;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_TARGET_NAME = PresentationTimer;
+			};
+			name = Debug;
+		};
+		G1000000000000000000000A /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 23;
+				DEVELOPMENT_TEAM = "";
+				GENERATE_INFOPLIST_FILE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.presentationtimer.PresentationTimerUITests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_EMIT_LOC_STRINGS = NO;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_TARGET_NAME = PresentationTimer;
+			};
+			name = Release;
+		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
@@ -1145,6 +1243,15 @@ objects = {
 			buildConfigurations = (
 				G10000000000000000000007 /* Debug */,
 				G10000000000000000000008 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		F20000000000000000000005 /* Build configuration list for PBXNativeTarget "PresentationTimerUITests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				G10000000000000000000009 /* Debug */,
+				G1000000000000000000000A /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Debug;

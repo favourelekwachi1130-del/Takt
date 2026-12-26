@@ -108,6 +108,8 @@ if ! xcrun simctl list devices booted | grep -q "$duo_udid"; then
   exit 1
 fi
 
+# Reinstall so SpringBoard files Takt under the Productivity category.
+xcrun simctl uninstall "$duo_udid" "$BUNDLE_ID" >/dev/null 2>&1 || true
 xcrun simctl install "$duo_udid" "$APP"
 xcrun simctl launch "$duo_udid" "$BUNDLE_ID"
 sleep 4
@@ -124,4 +126,33 @@ capture_display() {
 capture_display primary "$OUT/takt-duo-outer.png"
 capture_display primary-1 "$OUT/takt-duo-inner.png"
 cp "$OUT/takt-duo-outer.png" "$OUT/takt-duo-launch.png"
+
+echo "Capturing the Duo App Library Productivity folder"
+xcrun simctl terminate "$duo_udid" "$BUNDLE_ID" >/dev/null 2>&1 || true
+set +e
+xcodebuild \
+  -project PresentationTimer.xcodeproj \
+  -scheme DuoHomeCapture \
+  -destination "platform=iOS Simulator,id=${duo_udid}" \
+  -derivedDataPath build/ci \
+  -only-testing:PresentationTimerUITests/DuoHomeScreenCaptureTests \
+  -resultBundlePath "$OUT/duo-home.xcresult" \
+  test
+capture_status=$?
+set -e
+
+runner_data="$(xcrun simctl get_app_container "$duo_udid" com.presentationtimer.PresentationTimerUITests.xctrunner data || true)"
+if [[ -n "$runner_data" && -d "$runner_data/Documents" ]]; then
+  cp "$runner_data/Documents/"duo-*.png "$OUT/" 2>/dev/null || true
+fi
+
+if [[ "$capture_status" -ne 0 ]]; then
+  echo "Duo Productivity capture failed with status ${capture_status}." >&2
+  exit "$capture_status"
+fi
+if [[ ! -f "$OUT/duo-productivity-category.png" && ! -f "$OUT/duo-productivity-open.png" ]]; then
+  echo "Duo Productivity screenshots were not saved." >&2
+  exit 1
+fi
+
 echo "Saved Duo simulator screenshots to ${OUT}"
