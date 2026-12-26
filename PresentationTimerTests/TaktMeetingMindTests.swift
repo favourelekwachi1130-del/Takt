@@ -1,5 +1,31 @@
+import AVFoundation
 import XCTest
 @testable import PresentationTimer
+
+enum TaktTestMeetingAudio {
+    /// Writes a silent CAF the meeting loader can measure. Dummy bytes have no duration,
+    /// so Stop would skip the recording re-read.
+    static func writeSilentCAF(to url: URL, seconds: TimeInterval = 2) {
+        let sampleRate = 16_000.0
+        let settings: [String: Any] = [
+            AVFormatIDKey: kAudioFormatLinearPCM,
+            AVSampleRateKey: sampleRate,
+            AVNumberOfChannelsKey: 1,
+            AVLinearPCMBitDepthKey: 16,
+            AVLinearPCMIsFloatKey: false,
+            AVLinearPCMIsBigEndianKey: false
+        ]
+        do {
+            let file = try AVAudioFile(forWriting: url, settings: settings)
+            let frames = AVAudioFrameCount(max(1, seconds * sampleRate))
+            guard let buffer = AVAudioPCMBuffer(pcmFormat: file.processingFormat, frameCapacity: frames) else { return }
+            buffer.frameLength = frames
+            try file.write(from: buffer)
+        } catch {
+            try? Data("caf".utf8).write(to: url)
+        }
+    }
+}
 
 @MainActor
 final class TaktMeetingMindTests: XCTestCase {
@@ -589,6 +615,9 @@ final class TaktMeetingMindTests: XCTestCase {
         XCTAssertEqual(reloaded.unfinishedMeetings.count, 1)
         let recovered = await TaktMeetingAssistant(
             store: reloaded,
+            transcriber: ScriptedMeetingTranscriber(chunks: [
+                TaktTranscriptChunk(text: "We decided to keep the tape.", isFinal: true)
+            ]),
             diarizer: TaktNoOpMeetingDiarizer()
         ).interpretRecovered(reloaded.unfinishedMeetings[0])
         XCTAssertNotNil(recovered.endedAt)
@@ -736,7 +765,7 @@ private final class ScriptedMeetingTranscriber: TaktSpeechTranscribing, @uncheck
         self.preferMagSafeListener = preferMagSafeListener
         recordedURL = recordingURL
         if let recordingURL {
-            try? Data("caf".utf8).write(to: recordingURL)
+            TaktTestMeetingAudio.writeSilentCAF(to: recordingURL)
         }
         return AsyncThrowingStream { continuation in
             self.continuation = continuation

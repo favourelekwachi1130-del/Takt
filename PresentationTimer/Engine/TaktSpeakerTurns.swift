@@ -48,11 +48,15 @@ enum TaktSpeakerTurns {
         if let speakerIndex, speakerIndex > 0 {
             return "Speaker \(speakerIndex)"
         }
-        return "Overlap"
+        return "Speaker \(max(turnIndex, 0) + 1)"
     }
 
     static func displayName(for line: TaktTranscriptLine) -> String {
-        displayName(
+        let typed = line.speakerLabel?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        if typed.isEmpty, line.overlap {
+            return "Overlap"
+        }
+        return displayName(
             speakerLabel: line.speakerLabel,
             speakerIndex: line.speakerIndex,
             turnIndex: line.turnIndex
@@ -155,7 +159,14 @@ enum TaktSpeakerTurns {
         for line in prepared {
             var next = line
             if !segments.isEmpty, let started = meetingStartedAt {
-                let offset = max(0, line.spokenAt.timeIntervalSince(started))
+                let startOffset = max(0, line.spokenAt.timeIntervalSince(started))
+                let endOffset = max(
+                    startOffset,
+                    (line.spokenUntil ?? line.spokenAt).timeIntervalSince(started)
+                )
+                // Probe the middle of a timed line so a split that begins on a
+                // speaker boundary is not treated as two voices at once.
+                let offset = endOffset > startOffset ? (startOffset + endOffset) / 2 : startOffset
                 if line.overlap || isOverlap(at: offset, in: segments) {
                     next.overlap = true
                     next.speakerIndex = nil
