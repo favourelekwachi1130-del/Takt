@@ -120,7 +120,12 @@ class TaktWebTests(unittest.TestCase):
         self.assertIn("Built for iPhone", text)
         self.assertIn('id="talks"', text)
         self.assertIn('id="meetings"', text)
+        self.assertIn('id="duo"', text)
         self.assertIn('id="local"', text)
+        duo = text.split('id="duo"', 1)[1].split('id="local"', 1)[0]
+        self.assertIn("the fold decides the layout", duo.lower())
+        self.assertIn("Laptop pose", duo)
+        self.assertIn('src="/screens/duo-outer.png"', duo)
         self.assertIn('src="/mark/takt-mark-light.png"', text)
         self.assertIn('src="/mark/takt-mark-dark.png"', text)
         self.assertIn('src="/screens/talks-light.png"', text)
@@ -291,6 +296,7 @@ class TaktWebTests(unittest.TestCase):
             "screens/timer-dark.png",
             "screens/meetings-light.png",
             "screens/meetings-dark.png",
+            "screens/duo-outer.png",
             "mark/takt-mark-light.png",
             "mark/takt-mark-dark.png",
             "_headers",
