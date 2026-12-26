@@ -72,13 +72,11 @@ struct TaktHomeView: View {
                     Button("Settings", systemImage: "gearshape") {
                         openSettings?()
                     }
-                    .labelStyle(.iconOnly)
                 }
                 ToolbarItem(placement: .primaryAction) {
                     Button("New Plan", systemImage: "plus") {
                         createNewPresentation()
                     }
-                    .labelStyle(.iconOnly)
                 }
             }
             .navigationDestination(for: UUID.self) { id in
@@ -317,7 +315,7 @@ struct TaktHomeView: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Done") { statSheet = nil }
+                    Button("Done", systemImage: "checkmark") { statSheet = nil }
                 }
             }
         }

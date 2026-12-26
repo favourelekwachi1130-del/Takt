@@ -32,7 +32,6 @@ struct TaktMeetingsView: View {
                     Button("Settings", systemImage: "gearshape") {
                         openSettings?()
                     }
-                    .labelStyle(.iconOnly)
                 }
                 ToolbarItem(placement: .primaryAction) {
                     Menu {
@@ -45,7 +44,6 @@ struct TaktMeetingsView: View {
                     } label: {
                         Label("Meeting Actions", systemImage: "ellipsis.circle")
                     }
-                    .labelStyle(.iconOnly)
                 }
             }
             .sheet(item: $selected) { meeting in
@@ -451,7 +449,7 @@ struct TaktMeetingRecapView: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Done") {
+                    Button("Done", systemImage: "checkmark") {
                         persist()
                         dismiss()
                     }
@@ -481,10 +479,10 @@ struct TaktMeetingRecapView: View {
                     .navigationTitle("Edit Note")
                     .toolbar {
                         ToolbarItem(placement: .cancellationAction) {
-                            Button("Cancel") { editingNote = nil }
+                            Button("Cancel", systemImage: "xmark") { editingNote = nil }
                         }
                         ToolbarItem(placement: .confirmationAction) {
-                            Button("Save") { applyEdit() }
+                            Button("Save", systemImage: "checkmark") { applyEdit() }
                         }
                     }
                 }
@@ -909,47 +907,9 @@ struct TaktMeetingChatTranscript: View {
 
     private func transcriptToolbar(mixedLanguages: Bool, typedNames: Bool) -> some View {
         VStack(alignment: .leading, spacing: 8) {
-            HStack(spacing: 4) {
-                toolbarToggle(
-                    title: "Time",
-                    systemImage: "clock",
-                    isOn: display.showsTimestamps,
-                    hint: display.showsTimestamps ? "Hides timestamps" : "Shows timestamps"
-                ) {
-                    display.toggleTimestamps()
-                    persistDisplay()
-                }
-                toolbarToggle(
-                    title: "Speakers",
-                    systemImage: "person.2",
-                    isOn: display.showsSpeakerLabels,
-                    hint: display.showsSpeakerLabels ? "Hides speaker labels" : "Shows speaker labels"
-                ) {
-                    display.toggleSpeakerLabels()
-                    persistDisplay()
-                }
-                if mixedLanguages {
-                    toolbarToggle(
-                        title: "Language",
-                        systemImage: "globe",
-                        isOn: display.showsLanguageTags,
-                        hint: display.showsLanguageTags ? "Hides language tags" : "Shows language tags"
-                    ) {
-                        display.toggleLanguageTags()
-                        persistDisplay()
-                    }
-                }
-                toolbarToggle(
-                    title: display.collapsesClusters ? "Expand" : "Collapse",
-                    systemImage: display.collapsesClusters ? "rectangle.expand.vertical" : "rectangle.compress.vertical",
-                    isOn: display.collapsesClusters,
-                    hint: display.collapsesClusters ? "Expands speaker turns" : "Collapses speaker turns"
-                ) {
-                    display.toggleCollapsedClusters()
-                    expandedClusterIDs.removeAll()
-                    persistDisplay()
-                }
-                Spacer(minLength: 0)
+            ViewThatFits(in: .horizontal) {
+                transcriptToggleRow(mixedLanguages: mixedLanguages)
+                transcriptToggleGrid(mixedLanguages: mixedLanguages)
             }
             if typedNames {
                 Picker("Speaker names", selection: Binding(
@@ -967,6 +927,62 @@ struct TaktMeetingChatTranscript: View {
             }
         }
         .accessibilityElement(children: .contain)
+    }
+
+    private func transcriptToggleRow(mixedLanguages: Bool) -> some View {
+        HStack(spacing: 4) {
+            transcriptToggles(mixedLanguages: mixedLanguages)
+            Spacer(minLength: 0)
+        }
+    }
+
+    private func transcriptToggleGrid(mixedLanguages: Bool) -> some View {
+        LazyVGrid(columns: [GridItem(.adaptive(minimum: 44), spacing: 4)], alignment: .leading, spacing: 4) {
+            transcriptToggles(mixedLanguages: mixedLanguages)
+        }
+    }
+
+    @ViewBuilder
+    private func transcriptToggles(mixedLanguages: Bool) -> some View {
+        toolbarToggle(
+            title: "Time",
+            systemImage: "clock",
+            isOn: display.showsTimestamps,
+            hint: display.showsTimestamps ? "Hides timestamps" : "Shows timestamps"
+        ) {
+            display.toggleTimestamps()
+            persistDisplay()
+        }
+        toolbarToggle(
+            title: "Speakers",
+            systemImage: "person.2",
+            isOn: display.showsSpeakerLabels,
+            hint: display.showsSpeakerLabels ? "Hides speaker labels" : "Shows speaker labels"
+        ) {
+            display.toggleSpeakerLabels()
+            persistDisplay()
+        }
+        if mixedLanguages {
+            toolbarToggle(
+                title: "Language",
+                systemImage: "globe",
+                isOn: display.showsLanguageTags,
+                hint: display.showsLanguageTags ? "Hides language tags" : "Shows language tags"
+            ) {
+                display.toggleLanguageTags()
+                persistDisplay()
+            }
+        }
+        toolbarToggle(
+            title: display.collapsesClusters ? "Expand" : "Collapse",
+            systemImage: display.collapsesClusters ? "rectangle.expand.vertical" : "rectangle.compress.vertical",
+            isOn: display.collapsesClusters,
+            hint: display.collapsesClusters ? "Expands speaker turns" : "Collapses speaker turns"
+        ) {
+            display.toggleCollapsedClusters()
+            expandedClusterIDs.removeAll()
+            persistDisplay()
+        }
     }
 
     private func toolbarToggle(
@@ -1241,10 +1257,10 @@ struct TaktKnowledgeEditorView: View {
             .navigationTitle(card == nil ? "Add Knowledge" : "Edit Knowledge")
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("Cancel") { dismiss() }
+                    Button("Cancel", systemImage: "xmark") { dismiss() }
                 }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Save") { save() }
+                    Button("Save", systemImage: "checkmark") { save() }
                         .disabled(note.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                 }
             }

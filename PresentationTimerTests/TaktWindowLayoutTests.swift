@@ -1,0 +1,66 @@
+import XCTest
+@testable import PresentationTimer
+
+final class TaktWindowLayoutTests: XCTestCase {
+    func testOuterPortraitKeepsAStackedTalk() {
+        XCTAssertFalse(TaktWindowLayout.usesTalkColumns(width: 466, height: 678))
+    }
+
+    func testInnerOpenUsesTalkColumns() {
+        XCTAssertTrue(TaktWindowLayout.usesTalkColumns(width: 951, height: 669))
+    }
+
+    func testInnerTurnedStaysStackedWhenTallerThanWide() {
+        XCTAssertFalse(TaktWindowLayout.usesTalkColumns(width: 669, height: 951))
+    }
+
+    func testRingShrinksOnTheOuterDisplay() {
+        let diameter = TaktWindowLayout.ringDiameter(preferred: 236, availableWidth: 320, availableHeight: 420)
+        XCTAssertLessThan(diameter, 236)
+        XCTAssertGreaterThanOrEqual(diameter, 132)
+    }
+
+    func testRingKeepsPreferredSizeWhenTheWindowIsLarge() {
+        XCTAssertEqual(
+            TaktWindowLayout.ringDiameter(preferred: 236, availableWidth: 900, availableHeight: 640),
+            236
+        )
+    }
+
+    func testVerticalBarsReplaceTheBottomTabInset() {
+        let chrome = TaktWindowLayout.miniBarChrome(
+            safe: .init(top: 20, leading: 0, bottom: 20, trailing: 0),
+            verticalBar: .trailing
+        )
+        XCTAssertEqual(chrome.bottom, 20)
+        XCTAssertEqual(chrome.trailing, 72)
+        XCTAssertEqual(chrome.leading, 0)
+    }
+
+    func testHorizontalTabBarStillReservesBottomSpace() {
+        let chrome = TaktWindowLayout.miniBarChrome(
+            safe: .init(top: 59, leading: 0, bottom: 34, trailing: 0),
+            verticalBar: nil
+        )
+        XCTAssertEqual(chrome.bottom, 83)
+    }
+
+    func testMiniBarMovesOffAVerticalFold() {
+        let bounds = CGRect(x: 0, y: 0, width: 951, height: 669)
+        let bar = CGRect(x: 430, y: 560, width: 280, height: 72)
+        let fold = CGRect(x: 460, y: 0, width: 28, height: 669)
+        let placed = TaktWindowLayout.frameAvoidingReservedRegions(
+            bar,
+            divisions: [fold],
+            occlusions: [],
+            in: bounds
+        )
+        XCTAssertFalse(placed.intersects(fold))
+        XCTAssertTrue(bounds.contains(placed))
+    }
+
+    func testGanttLabelsStayNarrowOnTheOuterDisplay() {
+        XCTAssertLessThan(TaktWindowLayout.ganttLabelWidth(totalWidth: 280), 118)
+        XCTAssertGreaterThan(TaktWindowLayout.ganttLabelWidth(totalWidth: 900), 118)
+    }
+}

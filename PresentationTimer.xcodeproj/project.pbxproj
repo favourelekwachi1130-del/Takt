@@ -131,6 +131,10 @@ objects = {
 		A100000000000000000000BF /* TaktSpeechFixtureRenderer.swift in Sources */ = {isa = PBXBuildFile; fileRef = B100000000000000000000BF /* TaktSpeechFixtureRenderer.swift */; };
 		A100000000000000000000C0 /* TaktListenerStressRunner.swift in Sources */ = {isa = PBXBuildFile; fileRef = B100000000000000000000C0 /* TaktListenerStressRunner.swift */; };
 		A100000000000000000000C1 /* TaktListenerStressTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B100000000000000000000C1 /* TaktListenerStressTests.swift */; };
+		A100000000000000000000C2 /* TaktWindowLayout.swift in Sources */ = {isa = PBXBuildFile; fileRef = B100000000000000000000C2 /* TaktWindowLayout.swift */; };
+		A100000000000000000000C3 /* TaktDisplayScale.swift in Sources */ = {isa = PBXBuildFile; fileRef = B100000000000000000000C3 /* TaktDisplayScale.swift */; };
+		A100000000000000000000C4 /* TaktDuoChrome.swift in Sources */ = {isa = PBXBuildFile; fileRef = B100000000000000000000C4 /* TaktDuoChrome.swift */; };
+		A100000000000000000000C5 /* TaktWindowLayoutTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B100000000000000000000C5 /* TaktWindowLayoutTests.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -251,6 +255,10 @@ objects = {
 		B100000000000000000000BC /* TaktMeetingVoiceSense.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TaktMeetingVoiceSense.swift; sourceTree = "<group>"; };
 		B100000000000000000000BD /* TaktVoiceAnalyzerTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TaktVoiceAnalyzerTests.swift; sourceTree = "<group>"; };
 		B100000000000000000000BE /* TaktListenerStress.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TaktListenerStress.swift; sourceTree = "<group>"; };
+		B100000000000000000000C2 /* TaktWindowLayout.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TaktWindowLayout.swift; sourceTree = "<group>"; };
+		B100000000000000000000C3 /* TaktDisplayScale.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TaktDisplayScale.swift; sourceTree = "<group>"; };
+		B100000000000000000000C4 /* TaktDuoChrome.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TaktDuoChrome.swift; sourceTree = "<group>"; };
+		B100000000000000000000C5 /* TaktWindowLayoutTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TaktWindowLayoutTests.swift; sourceTree = "<group>"; };
 		B100000000000000000000BF /* TaktSpeechFixtureRenderer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TaktSpeechFixtureRenderer.swift; sourceTree = "<group>"; };
 		B100000000000000000000C0 /* TaktListenerStressRunner.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TaktListenerStressRunner.swift; sourceTree = "<group>"; };
 		B100000000000000000000C1 /* TaktListenerStressTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TaktListenerStressTests.swift; sourceTree = "<group>"; };
@@ -374,6 +382,7 @@ objects = {
 				B100000000000000000000B8 /* TaktShiftPolicy.swift */,
 				B100000000000000000000BB /* TaktVoiceAnalyzer.swift */,
 				B100000000000000000000BE /* TaktListenerStress.swift */,
+				B100000000000000000000C2 /* TaktWindowLayout.swift */,
 				B10000000000000000000085 /* TaktCoachDeck.swift */,
 			);
 			path = Engine;
@@ -414,6 +423,7 @@ objects = {
 				B100000000000000000000BC /* TaktMeetingVoiceSense.swift */,
 				B100000000000000000000BF /* TaktSpeechFixtureRenderer.swift */,
 				B100000000000000000000C0 /* TaktListenerStressRunner.swift */,
+				B100000000000000000000C3 /* TaktDisplayScale.swift */,
 				B100000000000000000000B6 /* TaktLiveTalkStore.swift */,
 				B100000000000000000000B9 /* TaktLiveListenStore.swift */,
 				B10000000000000000000081 /* TaktMicrophoneGate.swift */,
@@ -454,6 +464,7 @@ objects = {
 				B1000000000000000000000D /* RunSessionView.swift */,
 				B10000000000000000000013 /* MiniTimerBar.swift */,
 				B1000000000000000000002A /* DraggableFloatingMiniBar.swift */,
+				B100000000000000000000C4 /* TaktDuoChrome.swift */,
 				B10000000000000000000016 /* TaktSettingsView.swift */,
 				B10000000000000000000017 /* SessionSummaryView.swift */,
 				B1000000000000000000002C /* TaktLaunchSplashView.swift */,
@@ -488,6 +499,7 @@ objects = {
 				B100000000000000000000BA /* TaktFirstTalkTests.swift */,
 				B100000000000000000000BD /* TaktVoiceAnalyzerTests.swift */,
 				B100000000000000000000C1 /* TaktListenerStressTests.swift */,
+				B100000000000000000000C5 /* TaktWindowLayoutTests.swift */,
 			);
 			path = PresentationTimerTests;
 			sourceTree = "<group>";
@@ -690,6 +702,7 @@ objects = {
 				A10000000000000000000021 /* TaktAppIntents.swift in Sources */,
 				A10000000000000000000028 /* TaktICloudSyncService.swift in Sources */,
 				A1000000000000000000002A /* DraggableFloatingMiniBar.swift in Sources */,
+				A100000000000000000000C4 /* TaktDuoChrome.swift in Sources */,
 				A1000000000000000000002D /* TaktAppIconSync.swift in Sources */,
 				A1000000000000000000002E /* TaktGlyphLogoView.swift in Sources */,
 				A10000000000000000000030 /* TaktSplashAmbientView.swift in Sources */,
@@ -726,6 +739,7 @@ objects = {
 				A100000000000000000000B8 /* TaktShiftPolicy.swift in Sources */,
 				A100000000000000000000BB /* TaktVoiceAnalyzer.swift in Sources */,
 				A100000000000000000000BE /* TaktListenerStress.swift in Sources */,
+				A100000000000000000000C2 /* TaktWindowLayout.swift in Sources */,
 				A100000000000000000000B6 /* TaktLiveTalkStore.swift in Sources */,
 				A100000000000000000000B9 /* TaktLiveListenStore.swift in Sources */,
 				A1000000000000000000009E /* TaktMeetingDiarizer.swift in Sources */,
@@ -733,6 +747,7 @@ objects = {
 				A100000000000000000000BC /* TaktMeetingVoiceSense.swift in Sources */,
 				A100000000000000000000BF /* TaktSpeechFixtureRenderer.swift in Sources */,
 				A100000000000000000000C0 /* TaktListenerStressRunner.swift in Sources */,
+				A100000000000000000000C3 /* TaktDisplayScale.swift in Sources */,
 				A10000000000000000000080 /* TaktMicrophoneGate.swift in Sources */,
 				A10000000000000000000082 /* TaktMeetingAudio.swift in Sources */,
 				A10000000000000000000084 /* TaktCoachDeck.swift in Sources */,
@@ -764,6 +779,7 @@ objects = {
 				A100000000000000000000BA /* TaktFirstTalkTests.swift in Sources */,
 				A100000000000000000000BD /* TaktVoiceAnalyzerTests.swift in Sources */,
 				A100000000000000000000C1 /* TaktListenerStressTests.swift in Sources */,
+				A100000000000000000000C5 /* TaktWindowLayoutTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

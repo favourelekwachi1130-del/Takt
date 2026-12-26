@@ -343,7 +343,7 @@ struct TaktSettingsView: View {
             .toolbar {
                 if showsDoneButton {
                     ToolbarItem(placement: .confirmationAction) {
-                        Button("Done") { dismiss() }
+                        Button("Done", systemImage: "checkmark") { dismiss() }
                     }
                 }
             }

@@ -26,6 +26,7 @@ the territory. When they disagree, fix one of them.
 │  TaktMeetingInterpreterSlot  TaktMeetingToolDispatcher           │
 │  TaktMeetingTools  TaktMeetingChat  TaktTranscriptLanguage       │
 │  TaktSpeakerTurns  TaktVoiceAnalyzer  TaktListenerStress         │
+│  TaktWindowLayout                                                │
 │  Models/Preset  Services/TaktPresetURL  TaktPresetMermaid        │
 │  — fully unit-testable without a simulator                       │
 ├──────────────────────────────────────────────────────────────────┤

@@ -59,7 +59,6 @@ struct PresetListView: View {
                     Button("Settings", systemImage: "gearshape") {
                         openSettings?()
                     }
-                    .labelStyle(.iconOnly)
                 }
                 ToolbarItem(placement: .primaryAction) {
                     Menu {
@@ -76,7 +75,6 @@ struct PresetListView: View {
                     } label: {
                         Label("Add or Import Plan", systemImage: "plus")
                     }
-                    .labelStyle(.iconOnly)
                 }
             }
         }

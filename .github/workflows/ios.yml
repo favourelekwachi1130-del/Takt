@@ -22,3 +22,17 @@ jobs:
             -destination 'platform=iOS Simulator,name=iPhone 17' \
             -quiet \
             test
+
+      - name: Build for iPhone Duo when that simulator is installed
+        run: |
+          set -o pipefail
+          if xcrun simctl list devices available | grep -q "iPhone Duo"; then
+            xcodebuild \
+              -project PresentationTimer.xcodeproj \
+              -scheme PresentationTimer \
+              -destination 'platform=iOS Simulator,name=iPhone Duo' \
+              -quiet \
+              build
+          else
+            echo "iPhone Duo simulator is not installed on this runner."
+          fi

@@ -52,15 +52,22 @@ struct RunSessionView: View {
                 Color(.systemBackground)
                     .ignoresSafeArea()
 
-                Group {
-                    if timerEngine.runState == .completed {
-                        completionBlock
-                            .padding(24)
-                    } else {
-                        ScrollView {
-                            activeTimerBlock
+                GeometryReader { geo in
+                    Group {
+                        if timerEngine.runState == .completed {
+                            completionBlock
+                                .padding(24)
+                                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                        } else if TaktWindowLayout.usesTalkColumns(width: geo.size.width, height: geo.size.height) {
+                            talkColumns(size: geo.size)
                                 .padding(.horizontal, 24)
                                 .padding(.vertical, 16)
+                        } else {
+                            ScrollView {
+                                activeTimerBlock(size: geo.size)
+                                    .padding(.horizontal, 24)
+                                    .padding(.vertical, 16)
+                            }
                         }
                     }
                 }
@@ -83,7 +90,7 @@ struct RunSessionView: View {
                     .accessibilityHint("Keeps the talk running. The clock stays on the Island.")
                 }
                 ToolbarItem(placement: .topBarTrailing) {
-                    Button("End Talk", role: .destructive) {
+                    Button("End Talk", systemImage: "stop.fill", role: .destructive) {
                         confirmEndTalk = true
                     }
                 }
@@ -284,46 +291,77 @@ struct RunSessionView: View {
         }
     }
 
-    private var activeTimerBlock: some View {
+    private func talkColumns(size: CGSize) -> some View {
+        TaktTalkArrangement {
+            VStack(spacing: 18) {
+                segmentTimelineStrip
+                timerRing(size: size)
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+        } secondary: {
+            ScrollView {
+                talkDetails
+                    .padding(.vertical, 8)
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+        }
+    }
+
+    private func activeTimerBlock(size: CGSize) -> some View {
+        VStack(spacing: 22) {
+            segmentTimelineStrip
+            timerRing(size: size)
+            talkDetails
+        }
+    }
+
+    private func timerRing(size: CGSize) -> some View {
         let phase = TaktTheme.sessionRingPhase(engine: timerEngine, preset: preset)
         let ringColor = TaktTheme.sessionRingColor(for: phase)
+        let diameter = TaktWindowLayout.ringDiameter(
+            preferred: ringSize,
+            availableWidth: size.width,
+            availableHeight: size.height
+        )
+        let clock = min(clockSize, diameter * 0.28)
 
-        return VStack(spacing: 22) {
-            segmentTimelineStrip
-
-            ZStack {
-                Circle()
-                    .stroke(Color.primary.opacity(colorScheme == .dark ? 0.10 : 0.08), lineWidth: 10)
-                    .frame(width: ringSize, height: ringSize)
-                Circle()
-                    .trim(from: 0, to: segmentRingProgress)
-                    .stroke(
-                        ringColor,
-                        style: StrokeStyle(lineWidth: 10, lineCap: .round)
-                    )
-                    .rotationEffect(.degrees(-90))
-                    .frame(width: ringSize, height: ringSize)
-                    .animation(reduceMotion ? nil : .easeInOut(duration: 0.35), value: phase)
-                VStack(spacing: 4) {
-                    Text(timeRemainingLabel)
-                        .font(.system(size: clockSize, weight: .semibold))
-                        .monospacedDigit()
-                        .contentTransition(.numericText())
-                        .minimumScaleFactor(0.6)
-                        .lineLimit(1)
-                    Text(segmentProgressLabel)
-                        .font(.subheadline)
-                        .foregroundStyle(TaktTheme.secondaryLabel(for: colorScheme))
-                    Text("Talk \(talkRemainingLabel) left")
-                        .font(.caption.weight(.medium).monospacedDigit())
-                        .foregroundStyle(TaktTheme.secondaryLabel(for: colorScheme))
-                }
+        return ZStack {
+            Circle()
+                .stroke(Color.primary.opacity(colorScheme == .dark ? 0.10 : 0.08), lineWidth: 10)
+                .frame(width: diameter, height: diameter)
+            Circle()
+                .trim(from: 0, to: segmentRingProgress)
+                .stroke(
+                    ringColor,
+                    style: StrokeStyle(lineWidth: 10, lineCap: .round)
+                )
+                .rotationEffect(.degrees(-90))
+                .frame(width: diameter, height: diameter)
+                .animation(reduceMotion ? nil : .easeInOut(duration: 0.35), value: phase)
+            VStack(spacing: 4) {
+                Text(timeRemainingLabel)
+                    .font(.system(size: clock, weight: .semibold))
+                    .monospacedDigit()
+                    .contentTransition(.numericText())
+                    .minimumScaleFactor(0.6)
+                    .lineLimit(1)
+                Text(segmentProgressLabel)
+                    .font(.subheadline)
+                    .foregroundStyle(TaktTheme.secondaryLabel(for: colorScheme))
+                Text("Talk \(talkRemainingLabel) left")
+                    .font(.caption.weight(.medium).monospacedDigit())
+                    .foregroundStyle(TaktTheme.secondaryLabel(for: colorScheme))
             }
-            .padding(.vertical, 4)
-            .accessibilityElement(children: .ignore)
-            .accessibilityLabel(timerAccessibilityLabel)
-            .accessibilityAddTraits(.updatesFrequently)
+        }
+        .padding(.vertical, 4)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(timerAccessibilityLabel)
+        .accessibilityAddTraits(.updatesFrequently)
+    }
 
+    private var talkDetails: some View {
+        let phase = TaktTheme.sessionRingPhase(engine: timerEngine, preset: preset)
+        return VStack(spacing: 22) {
             VStack(spacing: 6) {
                 Text(currentTitle)
                     .font(.title3.weight(.semibold))
