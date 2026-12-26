@@ -89,7 +89,7 @@ class TaktWebTests(unittest.TestCase):
         self.assertIn("local-first", text.lower())
         self.assertIn("Messages", text)
         self.assertIn("Dynamic Island", text)
-        self.assertIn('href="/magsafe/"', text)
+        self.assertIn('href="/taktdock/"', text)
         self.assertIn("TaktDock", text)
         self.assertNotIn("MagSafe", text)
         self.assertNotIn('id="magsafe"', text)
@@ -141,7 +141,7 @@ class TaktWebTests(unittest.TestCase):
             self.assertNotIn(needle, lowered)
 
     def test_magsafe_is_its_own_page(self) -> None:
-        status, headers, body = self.fetch("/magsafe/")
+        status, headers, body = self.fetch("/taktdock/")
         text = body.decode("utf-8")
         self.assertEqual(status, 200)
         self.assertIn("text/html", headers.get("content-type", ""))
@@ -188,11 +188,19 @@ class TaktWebTests(unittest.TestCase):
         self.assertNotIn("magsafe-dark.png", text)
 
         conn = HTTPConnection("127.0.0.1", self.port, timeout=5)
-        conn.request("GET", "/magsafe")
+        conn.request("GET", "/taktdock")
         response = conn.getresponse()
         self.assertEqual(response.status, 308)
-        self.assertEqual(response.getheader("Location"), "/magsafe/")
+        self.assertEqual(response.getheader("Location"), "/taktdock/")
         conn.close()
+
+        for old_path in ("/magsafe", "/magsafe/"):
+            conn = HTTPConnection("127.0.0.1", self.port, timeout=5)
+            conn.request("GET", old_path)
+            response = conn.getresponse()
+            self.assertEqual(response.status, 308, old_path)
+            self.assertEqual(response.getheader("Location"), "/taktdock/", old_path)
+            conn.close()
 
     def test_privacy_and_import_pages_exist(self) -> None:
         privacy_status, _, privacy = self.fetch_granted("/privacy/")
@@ -271,7 +279,7 @@ class TaktWebTests(unittest.TestCase):
             "styles.css",
             "site.js",
             "privacy/index.html",
-            "magsafe/index.html",
+            "taktdock/index.html",
             "import/index.html",
             "404.html",
             "challenge.html",
@@ -352,7 +360,7 @@ class TaktWebTests(unittest.TestCase):
         sitemap = (SITE_ROOT / "sitemap.xml").read_text(encoding="utf-8")
         robots = (SITE_ROOT / "robots.txt").read_text(encoding="utf-8")
         self.assertIn("https://takt-it.com/", sitemap)
-        self.assertIn("https://takt-it.com/magsafe/", sitemap)
+        self.assertIn("https://takt-it.com/taktdock/", sitemap)
         self.assertIn("https://takt-it.com/sitemap.xml", robots)
         self.assertNotIn("takt-app.org", sitemap)
         self.assertNotIn("takt-app.org", robots)
@@ -396,7 +404,7 @@ class TaktWebTests(unittest.TestCase):
         self.assertIn("max-age=60", js_headers.get("cache-control", ""))
         self.assertIn("no-store", shot_headers.get("cache-control", ""))
         self.assertIn("max-age=604800", mark_headers.get("cache-control", ""))
-        dock_status, dock_headers, _ = self.fetch("/magsafe/")
+        dock_status, dock_headers, _ = self.fetch("/taktdock/")
         self.assertEqual(dock_status, 200)
         self.assertIn("max-age=31536000", dock_headers.get("strict-transport-security", ""))
         self.assertEqual(dock_headers.get("x-content-type-options"), "nosniff")
@@ -451,7 +459,7 @@ class TaktWebTests(unittest.TestCase):
             SITE_ROOT / "site.js",
             SITE_ROOT / "challenge.html",
             SITE_ROOT / "privacy" / "index.html",
-            SITE_ROOT / "magsafe" / "index.html",
+            SITE_ROOT / "taktdock" / "index.html",
             SITE_ROOT / "import" / "index.html",
         ]
         for path in public_files:
@@ -564,11 +572,12 @@ class TaktWebTests(unittest.TestCase):
         self.assertIn("challengeResponse", worker)
         self.assertIn("serveSite", worker)
         self.assertIn("lockedAssetResponse", worker)
+        self.assertIn('"/taktdock/"', worker)
         self.assertIn('"/magsafe/"', worker)
         self.assertIn("withSiteHeaders", worker)
         self.assertIn("Content-Security-Policy", worker)
         self.assertIn("openAssetResponse", worker)
-        magsafe_page = (SITE_ROOT / "magsafe" / "index.html").read_text(encoding="utf-8")
+        magsafe_page = (SITE_ROOT / "taktdock" / "index.html").read_text(encoding="utf-8")
         self.assertNotIn('id="visitGate"', magsafe_page)
         self.assertNotIn('id="turnstileWidget"', magsafe_page)
         self.assertNotIn("1x00000000000000000000AA", worker)
@@ -619,7 +628,7 @@ class TaktWebTests(unittest.TestCase):
         start_conn.close()
 
     def test_unverified_visit_cannot_read_the_site(self) -> None:
-        magsafe_status, magsafe_headers, magsafe_body = self.fetch("/magsafe/")
+        magsafe_status, magsafe_headers, magsafe_body = self.fetch("/taktdock/")
         magsafe_text = magsafe_body.decode("utf-8")
         self.assertEqual(magsafe_status, 200)
         self.assertIn("Coming soon for iPhone. We're still waiting to hold the hardware.", magsafe_text)
@@ -663,7 +672,7 @@ class TaktWebTests(unittest.TestCase):
         self.assertEqual(home_status, 200)
         self.assertIn("Keep the time. Hear the room.", home.decode("utf-8"))
         self.assertIn("no-store", home_headers.get("cache-control", ""))
-        magsafe_status, _, magsafe = self.fetch("/magsafe/", cookie=cookie)
+        magsafe_status, _, magsafe = self.fetch("/taktdock/", cookie=cookie)
         self.assertEqual(magsafe_status, 200)
         self.assertIn("Coming soon for iPhone. We're still waiting to hold the hardware.", magsafe.decode("utf-8"))
         shot_status, _, shot = self.fetch("/screens/talks-light.png", cookie=cookie)

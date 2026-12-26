@@ -130,7 +130,7 @@ html[data-appearance="dark"] .mark .mark-dark { display: block; }
   text-decoration: none;
   font-size: 0.95rem;
 }
-.nav nav a[href="/magsafe/"],
+.nav nav a[href="/taktdock/"],
 .nav nav a[href="/import/"] {
   white-space: nowrap;
 }
@@ -727,7 +727,7 @@ footer.site .wrap {
   gap: 1rem;
   flex-wrap: wrap;
 }
-footer.site a[href="/magsafe/"] {
+footer.site a[href="/taktdock/"] {
   white-space: nowrap;
 }
 
