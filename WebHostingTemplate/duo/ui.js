@@ -13,21 +13,79 @@ function paintCover(context, image, width, height) {
   context.drawImage(image, (width - drawWidth) / 2, (height - drawHeight) / 2, drawWidth, drawHeight);
 }
 
+function drawUprightHalf(context, pane, destX, halfWidth, canvasHeight) {
+  context.save();
+  context.translate(destX + halfWidth / 2, canvasHeight / 2);
+  context.rotate(-Math.PI / 2);
+  context.drawImage(pane, -canvasHeight / 2, -halfWidth / 2, canvasHeight, halfWidth);
+  context.restore();
+}
+
 function paintLaptop(context, image, width, height) {
-  // Inner canvas is landscape. Laptop pose rolls the phone so the hinge is
-  // horizontal; pre-rotate the portrait talk capture so it stays upright.
-  // Fit the whole capture so the timer stays on the upper half.
+  // Laptop pose rolls the phone so the hinge is horizontal. Canvas X runs
+  // across that hinge, so the left half is the lid and the right half is the base.
+  // The talk ring fills the first half; the rest of the capture fills the second.
+  const half = width / 2;
+  const paneWidth = height;
+  const paneHeight = half;
   context.fillStyle = '#000';
   context.fillRect(0, 0, width, height);
-  context.save();
-  context.translate(width / 2, height / 2);
-  context.rotate(-Math.PI / 2);
-  const scale = Math.min(height / image.width, width / image.height) * 0.92;
-  const drawWidth = image.width * scale;
-  const drawHeight = image.height * scale;
-  // Nudge the capture toward the hinge so the timer stays on the lid.
-  context.drawImage(image, -drawWidth / 2, -drawHeight / 2 + 210, drawWidth, drawHeight);
-  context.restore();
+
+  const lid = makeCanvas(paneWidth, paneHeight);
+  const lidContext = lid.getContext('2d');
+  lidContext.fillStyle = '#000';
+  lidContext.fillRect(0, 0, paneWidth, paneHeight);
+  const circle = { x: 368, y: 256, size: 484 };
+  const circleSize = Math.min(paneWidth, paneHeight) * 0.78;
+  lidContext.drawImage(
+    image,
+    circle.x,
+    circle.y,
+    circle.size,
+    circle.size,
+    (paneWidth - circleSize) / 2,
+    (paneHeight - circleSize) / 2,
+    circleSize,
+    circleSize,
+  );
+
+  const base = makeCanvas(paneWidth, paneHeight);
+  const baseContext = base.getContext('2d');
+  baseContext.fillStyle = '#000';
+  baseContext.fillRect(0, 0, paneWidth, paneHeight);
+  const topRest = { x: 24, y: 28, width: 1152, height: 220 };
+  const bottomRest = { x: 24, y: 748, width: 1152, height: 556 };
+  const inset = paneWidth * 0.03;
+  const drawWidth = paneWidth - inset * 2;
+  const topScale = drawWidth / topRest.width;
+  const bottomScale = drawWidth / bottomRest.width;
+  const topHeight = topRest.height * topScale;
+  const bottomHeight = bottomRest.height * bottomScale;
+  baseContext.drawImage(
+    image,
+    topRest.x,
+    topRest.y,
+    topRest.width,
+    topRest.height,
+    inset,
+    paneHeight * 0.03,
+    drawWidth,
+    topHeight,
+  );
+  baseContext.drawImage(
+    image,
+    bottomRest.x,
+    bottomRest.y,
+    bottomRest.width,
+    bottomRest.height,
+    inset,
+    paneHeight * 0.03 + topHeight + paneHeight * 0.03,
+    drawWidth,
+    bottomHeight,
+  );
+
+  drawUprightHalf(context, lid, 0, half, height);
+  drawUprightHalf(context, base, half, half, height);
 }
 
 function makeCanvas(width, height) {
