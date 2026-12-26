@@ -160,10 +160,10 @@ private struct TaktIslandCompactMark: View {
     var paletteRaw: String
 
     var body: some View {
-        TaktIslandWidthAwareMark(
+        TaktIslandLogo(
             paletteRaw: paletteRaw,
-            regularSize: TaktIslandCraft.compactMarkSize,
-            limitedSize: TaktIslandCraft.limitedMarkSize
+            size: TaktIslandCraft.compactMarkSize,
+            forceDarkBars: true
         )
     }
 }
@@ -172,48 +172,9 @@ private struct TaktIslandMinimalMark: View {
     var paletteRaw: String
 
     var body: some View {
-        TaktIslandWidthAwareMark(
-            paletteRaw: paletteRaw,
-            regularSize: TaktIslandCraft.minimalMarkSize,
-            limitedSize: TaktIslandCraft.limitedMarkSize
-        )
-    }
-}
-
-/// `isDynamicIslandLimitedInWidth` is iOS 27+. Older systems keep the regular mark size.
-private struct TaktIslandWidthAwareMark: View {
-    var paletteRaw: String
-    var regularSize: CGFloat
-    var limitedSize: CGFloat
-
-    var body: some View {
-        if #available(iOS 27.0, *) {
-            TaktIslandLimitedWidthMark(
-                paletteRaw: paletteRaw,
-                regularSize: regularSize,
-                limitedSize: limitedSize
-            )
-        } else {
-            TaktIslandLogo(
-                paletteRaw: paletteRaw,
-                size: regularSize,
-                forceDarkBars: true
-            )
-        }
-    }
-}
-
-@available(iOS 27.0, *)
-private struct TaktIslandLimitedWidthMark: View {
-    var paletteRaw: String
-    var regularSize: CGFloat
-    var limitedSize: CGFloat
-    @Environment(\.isDynamicIslandLimitedInWidth) private var limitedWidth
-
-    var body: some View {
         TaktIslandLogo(
             paletteRaw: paletteRaw,
-            size: limitedWidth ? limitedSize : regularSize,
+            size: TaktIslandCraft.minimalMarkSize,
             forceDarkBars: true
         )
     }
