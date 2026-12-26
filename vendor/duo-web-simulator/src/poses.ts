@@ -83,20 +83,3 @@ export const poses: readonly Pose[] = [
 export function clampFold(value: number) {
   return Number.isFinite(value) ? Math.max(0, Math.min(180, value)) : 150;
 }
-
-export type DuoMode = 'outer' | 'inner' | 'book' | 'laptop';
-
-export const taktPoseIds: Record<DuoMode, string> = {
-  outer: 'closed',
-  inner: 'landscape',
-  book: 'unfold',
-  laptop: 'seated',
-};
-
-export function isDuoMode(value: string | null): value is DuoMode {
-  return value === 'outer' || value === 'inner' || value === 'book' || value === 'laptop';
-}
-
-export function poseById(id: string) {
-  return poses.find((pose) => pose.id === id) ?? poses[0];
-}
