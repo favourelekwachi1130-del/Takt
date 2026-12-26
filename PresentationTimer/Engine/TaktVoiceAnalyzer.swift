@@ -275,16 +275,28 @@ enum TaktVoiceAnalyzer {
         return (sampleRate / Double(bestLag), harmonicity)
     }
 
-    /// Coarse centroid from first-difference energy. Speech sits lower than a scream.
+    /// Magnitude-weighted frequency centroid. Speech sits lower than a scream.
     static func spectralCentroid(_ samples: [Float]) -> Double {
-        guard samples.count > 2 else { return 0 }
+        let count = samples.count
+        guard count > 2 else { return 0 }
         var weighted = 0.0
         var total = 0.0
-        for index in 1..<samples.count {
-            let delta = Double(samples[index] - samples[index - 1])
-            let energy = delta * delta
-            weighted += energy * (sampleRate / 2) * Double(index) / Double(samples.count)
-            total += energy
+        let half = count / 2
+        for bin in 1...half {
+            var real = 0.0
+            var imaginary = 0.0
+            let step = 2.0 * Double.pi * Double(bin) / Double(count)
+            for index in 0..<count {
+                let window = 0.5 - 0.5 * cos(2.0 * Double.pi * Double(index) / Double(count - 1))
+                let sample = Double(samples[index]) * window
+                let angle = step * Double(index)
+                real += sample * cos(angle)
+                imaginary -= sample * sin(angle)
+            }
+            let magnitude = sqrt(real * real + imaginary * imaginary)
+            let frequency = Double(bin) * sampleRate / Double(count)
+            weighted += magnitude * frequency
+            total += magnitude
         }
         guard total > 1e-12 else { return 0 }
         return weighted / total
@@ -357,7 +369,11 @@ enum TaktVoiceAnalyzer {
     private static func looksLikeScream(_ frames: [TaktVoiceFrame]) -> Bool {
         let loud = frames.filter { $0.rms >= 0.12 }
         guard loud.count >= 3 else { return false }
-        let highPitch = loud.filter { ($0.f0 ?? 0) >= 380 || $0.centroid >= 2_400 }
+        let highPitch = loud.filter { frame in
+            if (frame.f0 ?? 0) >= 380 { return true }
+            // Broadband noise can sit high in the spectrum without being a scream.
+            return frame.centroid >= 2_400 && frame.harmonicity >= 0.28
+        }
         return highPitch.count >= max(2, loud.count / 2)
     }
 
