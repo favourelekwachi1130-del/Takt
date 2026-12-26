@@ -654,6 +654,9 @@
         copy.textContent = next.getAttribute("data-copy") || "";
         copy.setAttribute("aria-labelledby", next.id);
       }
+      if (window.taktDuoViewer && typeof window.taktDuoViewer.setMode === "function") {
+        window.taktDuoViewer.setMode(mode);
+      }
       if (focusTab) next.focus();
     }
 

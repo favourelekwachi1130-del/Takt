@@ -10,3 +10,7 @@ takt-web.zip
 
 # Python bytecode
 __pycache__/
+
+# Duo viewer rebuild artifacts
+vendor/duo-web-simulator/node_modules/
+vendor/duo-web-simulator/dist/
