@@ -124,6 +124,9 @@ objects = {
 		A100000000000000000000B8 /* TaktShiftPolicy.swift in Sources */ = {isa = PBXBuildFile; fileRef = B100000000000000000000B8 /* TaktShiftPolicy.swift */; };
 		A100000000000000000000B9 /* TaktLiveListenStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = B100000000000000000000B9 /* TaktLiveListenStore.swift */; };
 		A100000000000000000000BA /* TaktFirstTalkTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B100000000000000000000BA /* TaktFirstTalkTests.swift */; };
+		A100000000000000000000BB /* TaktVoiceAnalyzer.swift in Sources */ = {isa = PBXBuildFile; fileRef = B100000000000000000000BB /* TaktVoiceAnalyzer.swift */; };
+		A100000000000000000000BC /* TaktMeetingVoiceSense.swift in Sources */ = {isa = PBXBuildFile; fileRef = B100000000000000000000BC /* TaktMeetingVoiceSense.swift */; };
+		A100000000000000000000BD /* TaktVoiceAnalyzerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B100000000000000000000BD /* TaktVoiceAnalyzerTests.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -240,6 +243,9 @@ objects = {
 		B100000000000000000000B6 /* TaktLiveTalkStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TaktLiveTalkStore.swift; sourceTree = "<group>"; };
 		B100000000000000000000B7 /* TaktShiftSurvivalTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TaktShiftSurvivalTests.swift; sourceTree = "<group>"; };
 		B100000000000000000000BA /* TaktFirstTalkTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TaktFirstTalkTests.swift; sourceTree = "<group>"; };
+		B100000000000000000000BB /* TaktVoiceAnalyzer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TaktVoiceAnalyzer.swift; sourceTree = "<group>"; };
+		B100000000000000000000BC /* TaktMeetingVoiceSense.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TaktMeetingVoiceSense.swift; sourceTree = "<group>"; };
+		B100000000000000000000BD /* TaktVoiceAnalyzerTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TaktVoiceAnalyzerTests.swift; sourceTree = "<group>"; };
 		B100000000000000000000B8 /* TaktShiftPolicy.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TaktShiftPolicy.swift; sourceTree = "<group>"; };
 		B100000000000000000000B9 /* TaktLiveListenStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TaktLiveListenStore.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
@@ -358,6 +364,7 @@ objects = {
 				B100000000000000000000A8 /* TaktMeetingInterpreterSlot.swift */,
 				B100000000000000000000B5 /* TaktListenInterruption.swift */,
 				B100000000000000000000B8 /* TaktShiftPolicy.swift */,
+				B100000000000000000000BB /* TaktVoiceAnalyzer.swift */,
 				B10000000000000000000085 /* TaktCoachDeck.swift */,
 			);
 			path = Engine;
@@ -395,6 +402,7 @@ objects = {
 				B1000000000000000000007B /* TaktMeetingAssistant.swift */,
 				B1000000000000000000009E /* TaktMeetingDiarizer.swift */,
 				B1000000000000000000009F /* TaktMeetingSampleStore.swift */,
+				B100000000000000000000BC /* TaktMeetingVoiceSense.swift */,
 				B100000000000000000000B6 /* TaktLiveTalkStore.swift */,
 				B100000000000000000000B9 /* TaktLiveListenStore.swift */,
 				B10000000000000000000081 /* TaktMicrophoneGate.swift */,
@@ -467,6 +475,7 @@ objects = {
 				B100000000000000000000B4 /* TaktLiveSessionTests.swift */,
 				B100000000000000000000B7 /* TaktShiftSurvivalTests.swift */,
 				B100000000000000000000BA /* TaktFirstTalkTests.swift */,
+				B100000000000000000000BD /* TaktVoiceAnalyzerTests.swift */,
 			);
 			path = PresentationTimerTests;
 			sourceTree = "<group>";
@@ -703,10 +712,12 @@ objects = {
 				A100000000000000000000A8 /* TaktMeetingInterpreterSlot.swift in Sources */,
 				A100000000000000000000B5 /* TaktListenInterruption.swift in Sources */,
 				A100000000000000000000B8 /* TaktShiftPolicy.swift in Sources */,
+				A100000000000000000000BB /* TaktVoiceAnalyzer.swift in Sources */,
 				A100000000000000000000B6 /* TaktLiveTalkStore.swift in Sources */,
 				A100000000000000000000B9 /* TaktLiveListenStore.swift in Sources */,
 				A1000000000000000000009E /* TaktMeetingDiarizer.swift in Sources */,
 				A1000000000000000000009F /* TaktMeetingSampleStore.swift in Sources */,
+				A100000000000000000000BC /* TaktMeetingVoiceSense.swift in Sources */,
 				A10000000000000000000080 /* TaktMicrophoneGate.swift in Sources */,
 				A10000000000000000000082 /* TaktMeetingAudio.swift in Sources */,
 				A10000000000000000000084 /* TaktCoachDeck.swift in Sources */,
@@ -736,6 +747,7 @@ objects = {
 				A100000000000000000000B4 /* TaktLiveSessionTests.swift in Sources */,
 				A100000000000000000000B7 /* TaktShiftSurvivalTests.swift in Sources */,
 				A100000000000000000000BA /* TaktFirstTalkTests.swift in Sources */,
+				A100000000000000000000BD /* TaktVoiceAnalyzerTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

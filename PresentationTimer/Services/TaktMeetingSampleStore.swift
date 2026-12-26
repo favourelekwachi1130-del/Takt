@@ -75,6 +75,7 @@ final class TaktMeetingSampleStore: @unchecked Sendable {
         defer { lock.unlock() }
         guard active else { return }
         samples.append(contentsOf: chunk)
+        TaktMeetingVoiceSense.shared.ingest(chunk)
         if samples.count > maxSamples {
             let drop = samples.count - maxSamples
             samples.removeFirst(drop)

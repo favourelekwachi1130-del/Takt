@@ -250,6 +250,11 @@ struct TaktMeetingsView: View {
         return "Waiting for speech…"
     }
 
+    private func capturedSoundSummary(_ events: [TaktCapturedSound]) -> String {
+        let names = events.suffix(4).map(\.kind.displayName)
+        return names.joined(separator: " · ")
+    }
+
     private func recoveryCopy(for meeting: TaktMeetingRecord) -> String {
         if meeting.lines.isEmpty {
             return "The recording so far is saved. Resume listening, interpret it, or discard it."
@@ -292,8 +297,18 @@ struct TaktMeetingsView: View {
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
-            if let status = assistant.listenStatus {
+            if let notice = assistant.soundNotice {
+                Label(notice, systemImage: assistant.voiceActive ? "waveform" : "ear")
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(.primary)
+                    .accessibilityAddTraits(.updatesFrequently)
+            } else if let status = assistant.listenStatus {
                 Text(status)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+            if !assistant.capturedSounds.isEmpty {
+                Text(capturedSoundSummary(assistant.capturedSounds))
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
@@ -418,6 +433,7 @@ struct TaktMeetingRecapView: View {
                 if let meeting = draft {
                     interpretationSection(meeting)
                     transcriptSection(meeting)
+                    soundsSection(meeting)
                     citedNotes(meeting)
                     noteSection("Remembered from earlier meetings", meeting.interpretation?.remembered ?? [])
                     audioSection(meeting)
@@ -562,6 +578,27 @@ struct TaktMeetingRecapView: View {
             editableNotes("Decisions", decisions, bucket: .decision)
             editableNotes("Actions", actions, bucket: .action)
             editableNotes("Open questions", questions, bucket: .question)
+        }
+    }
+
+    @ViewBuilder
+    private func soundsSection(_ meeting: TaktMeetingRecord) -> some View {
+        let events = meeting.soundEvents ?? []
+        if !events.isEmpty {
+            Section("Sounds") {
+                ForEach(events) { event in
+                    HStack {
+                        Text(event.kind.displayName)
+                        Spacer()
+                        Text(TaktTimeDisplay.elapsedClock(event.startedAt))
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                            .monospacedDigit()
+                    }
+                    .accessibilityElement(children: .combine)
+                    .accessibilityLabel("\(event.kind.displayName) at \(TaktTimeDisplay.elapsedClock(event.startedAt))")
+                }
+            }
         }
     }
 
