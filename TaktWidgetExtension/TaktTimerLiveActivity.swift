@@ -50,7 +50,6 @@ struct TaktTimerLiveActivityWidget: Widget {
                         .monospacedDigit()
                         .foregroundStyle(context.state.isPaused ? Color.orange : .white)
                         .lineLimit(1)
-                        .minimumScaleFactor(0.5)
                         .frame(maxWidth: .infinity)
                 }
                 DynamicIslandExpandedRegion(.bottom) {
@@ -71,7 +70,6 @@ struct TaktTimerLiveActivityWidget: Widget {
                     .font(.caption.weight(.bold).monospacedDigit())
                     .foregroundStyle(context.state.isPaused ? Color.orange : .white)
                     .lineLimit(1)
-                    .minimumScaleFactor(0.5)
                     .frame(width: 44, alignment: .trailing)
             } minimal: {
                 TaktIslandMinimalMark(paletteRaw: context.state.accentPaletteRaw)
@@ -126,7 +124,6 @@ struct TaktMeetingLiveActivityWidget: Widget {
                         .monospacedDigit()
                         .foregroundStyle(.white)
                         .lineLimit(1)
-                        .minimumScaleFactor(0.5)
                         .frame(maxWidth: .infinity)
                 }
                 DynamicIslandExpandedRegion(.bottom) {
@@ -140,12 +137,11 @@ struct TaktMeetingLiveActivityWidget: Widget {
             } compactLeading: {
                 TaktIslandCompactMark(paletteRaw: context.state.accentPaletteRaw)
             } compactTrailing: {
-                meetingElapsedText(context.state)
+                meetingElapsedText(context.state, showsHours: false)
                     .font(.caption.weight(.bold).monospacedDigit())
                     .foregroundStyle(.white)
                     .lineLimit(1)
-                    .minimumScaleFactor(0.5)
-                    .frame(width: 44, alignment: .trailing)
+                    .frame(width: 52, alignment: .trailing)
             } minimal: {
                 TaktIslandMinimalMark(paletteRaw: context.state.accentPaletteRaw)
             }
@@ -253,7 +249,8 @@ private struct TaktIslandExpandedMark: View {
         }
         .frame(width: size, height: size)
         .animation(conversionAnimation, value: convertedToMic)
-        .onAppear(perform: startConversion)
+        .onAppear { conversionID += 1 }
+        .task(id: conversionID) { await startConversion() }
         .onDisappear(perform: restoreMark)
     }
 
@@ -265,9 +262,7 @@ private struct TaktIslandExpandedMark: View {
         (skipsMotion || !animateConversion) ? nil : .timingCurve(0.22, 0.08, 0.16, 1.0, duration: TaktIslandCraft.conversionDuration)
     }
 
-    private func startConversion() {
-        conversionID += 1
-        let id = conversionID
+    private func startConversion() async {
         animateConversion = false
         convertedToMic = false
         if skipsMotion {
@@ -275,16 +270,13 @@ private struct TaktIslandExpandedMark: View {
             return
         }
         animateConversion = true
-        Task { @MainActor in
-            try? await Task.sleep(for: .milliseconds(TaktIslandCraft.conversionHoldMilliseconds))
-            guard id == conversionID else { return }
-            convertedToMic = true
-        }
+        try? await Task.sleep(for: .milliseconds(TaktIslandCraft.conversionHoldMilliseconds))
+        guard !Task.isCancelled else { return }
+        convertedToMic = true
     }
 
     /// Collapse restores the mark immediately so the next expand starts from the same object.
     private func restoreMark() {
-        conversionID += 1
         animateConversion = false
         convertedToMic = false
     }
@@ -339,11 +331,14 @@ private func islandTimerText(_ state: TaktTimerAttributes.ContentState, isStale:
 }
 
 @ViewBuilder
-private func meetingElapsedText(_ state: TaktMeetingAttributes.ContentState) -> some View {
+private func meetingElapsedText(
+    _ state: TaktMeetingAttributes.ContentState,
+    showsHours: Bool = true
+) -> some View {
     Text(
         timerInterval: TaktTimeDisplay.countUpInterval(startedAt: state.startedAt),
         countsDown: false,
-        showsHours: true
+        showsHours: showsHours
     )
     .contentTransition(.numericText())
 }
@@ -488,7 +483,6 @@ private struct TaktLiveActivityLockView: View {
                     .monospacedDigit()
                     .foregroundStyle(state.isPaused ? Color.orange : primaryText)
                     .lineLimit(1)
-                    .minimumScaleFactor(0.6)
             }
             TaktIslandProgressBar(state: state, isStale: isStale, accent: accent)
             TaktIslandPauseButton(isPaused: state.isPaused, fillsWidth: true, accent: accent)
@@ -535,7 +529,6 @@ private struct TaktMeetingLiveActivityLockView: View {
                 .monospacedDigit()
                 .foregroundStyle(primaryText)
                 .lineLimit(1)
-                .minimumScaleFactor(0.6)
         }
         .padding(.horizontal, 16)
         .padding(.vertical, 14)

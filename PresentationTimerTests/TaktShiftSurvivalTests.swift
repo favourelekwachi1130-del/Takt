@@ -76,9 +76,15 @@ final class TaktShiftSurvivalTests: XCTestCase {
         let start = Date(timeIntervalSince1970: 20_000)
         let now = start.addingTimeInterval(3_661)
         XCTAssertEqual(TaktTimeDisplay.islandMeetingElapsedSeconds(startedAt: start, now: now), 3_661)
-        let interval = TaktTimeDisplay.countUpInterval(startedAt: start)
+        let interval = TaktTimeDisplay.countUpInterval(startedAt: start, now: now)
         XCTAssertEqual(interval.lowerBound, start)
         XCTAssertEqual(interval.upperBound, start.addingTimeInterval(8 * 3600))
+        let future = TaktTimeDisplay.countUpInterval(
+            startedAt: start.addingTimeInterval(120),
+            now: start
+        )
+        XCTAssertEqual(future.lowerBound, start)
+        XCTAssertGreaterThan(future.upperBound, start)
     }
 
     func testMeetingLiveActivityStateKeepsStartedAt() throws {

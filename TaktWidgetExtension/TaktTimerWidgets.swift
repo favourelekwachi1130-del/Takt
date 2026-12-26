@@ -61,9 +61,11 @@ private struct TaktTimerWidgetView: View {
                 timerOrStatic(entry.snapshot)
                     .font(.caption.weight(.bold).monospacedDigit())
             }
-            .minimumScaleFactor(0.8)
         }
         .widgetAccentable()
+        .containerBackground(for: .widget) {
+            Color.clear
+        }
     }
 
     private var systemSmallView: some View {
