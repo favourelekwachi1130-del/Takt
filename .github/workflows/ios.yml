@@ -9,7 +9,7 @@ on:
 jobs:
   build-test:
     runs-on: xcode-27
-    timeout-minutes: 40
+    timeout-minutes: 55
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -23,16 +23,16 @@ jobs:
             -destination 'platform=iOS Simulator,name=iPhone 17' \
             test
 
-      - name: Build for iPhone Duo when that simulator is installed
+      - name: Test and capture the iPhone Duo simulator
         run: |
           set -o pipefail
-          if xcrun simctl list devices available | grep -q "iPhone Duo"; then
-            xcodebuild \
-              -project PresentationTimer.xcodeproj \
-              -scheme PresentationTimer \
-              -destination 'platform=iOS Simulator,name=iPhone Duo' \
-              -quiet \
-              build
-          else
-            echo "iPhone Duo simulator is not installed on this runner."
-          fi
+          chmod +x scripts/ci_duo_simulator.sh
+          ./scripts/ci_duo_simulator.sh
+
+      - name: Upload iPhone Duo simulator screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: iphone-duo-simulator
+          path: ci-artifacts/duo/
+          if-no-files-found: warn

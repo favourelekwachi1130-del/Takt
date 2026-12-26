@@ -54,7 +54,7 @@ The suite builds DSP fixtures and, when English system voices are installed, syn
 
 ## iPhone Duo
 
-Build with Xcode 27.1 or later so Takt can use the full outer and inner displays, vertical bars, and the fold. In Xcode, run the iPhone Duo simulator and check:
+Build with Xcode 27.1 or later so Takt can use the full outer and inner displays, vertical bars, and the fold. GitHub CI boots that simulator, runs the unit tests on it, and uploads a launch screenshot. In Xcode, run the iPhone Duo simulator and check:
 
 - Closed outer display, portrait and landscape
 - Open inner display, upright and turned

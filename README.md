@@ -170,6 +170,8 @@ xcodebuild \
   test
 ```
 
+CI also boots the iPhone Duo simulator, runs the same tests there, and uploads a screenshot of the launched app.
+
 ## Repository layout
 
 | Path | What it is |
