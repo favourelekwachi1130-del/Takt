@@ -40,3 +40,14 @@ A personal-team Debug install can run talks and meetings on the iPhone. It will 
 - Share App Group state with widgets the way a paid-team Release build does
 
 Simulator builds can still run unsigned.
+
+## Listener stress loop
+
+On the Mac, after pulling this branch:
+
+```bash
+cd /Users/manny/Takt
+./scripts/stress_listener.sh
+```
+
+The suite builds DSP fixtures and, when English system voices are installed, synthesized multi-voice meetings. It scores word error, speaker stability, and sound-event hits. Audio stays on the Mac.

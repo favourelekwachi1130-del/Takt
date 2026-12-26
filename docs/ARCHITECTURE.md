@@ -25,7 +25,7 @@ the territory. When they disagree, fix one of them.
 │  TaktRootedMeetingInterpreter  TaktKnowledgeLearner              │
 │  TaktMeetingInterpreterSlot  TaktMeetingToolDispatcher           │
 │  TaktMeetingTools  TaktMeetingChat  TaktTranscriptLanguage       │
-│  TaktSpeakerTurns  TaktVoiceAnalyzer                             │
+│  TaktSpeakerTurns  TaktVoiceAnalyzer  TaktListenerStress         │
 │  Models/Preset  Services/TaktPresetURL  TaktPresetMermaid        │
 │  — fully unit-testable without a simulator                       │
 ├──────────────────────────────────────────────────────────────────┤
@@ -216,7 +216,9 @@ TaktMeetingStore.knowledge  ◄──  TaktKnowledgeLearner
   or "hold on" stay their own turns. The interpreter may cite `Speaker N` or a name
   the user typed; it never maps a voice to a person. The live card reports voice
   and music as soon as they are heard, and stores laughter, coughs, screams, and
-  similar sounds with the meeting.
+  similar sounds with the meeting. `TaktListenerStress` builds DSP and
+  synthesized multi-voice fixtures, then scores word error, speaker stability,
+  and sound-event hits. Run `scripts/stress_listener.sh` on a Mac.
 - **Meeting tools** (`TaktMeetingTools`): on-device APIs for the full verbatim
   transcript, ordered turns, messages by speaker, phrase search, surrounding context,
   speaker list, and languages present. The interpreter reads these records instead of
