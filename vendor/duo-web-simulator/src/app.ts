@@ -1,4 +1,9 @@
-import { isDuoMode, type DuoMode } from './poses';
+import {
+  isDuoMode,
+  poseById,
+  taktPoseIds,
+  type DuoMode,
+} from './poses';
 import { PhoneScene } from './scene';
 
 const LICENSE_NOTICE =
@@ -34,16 +39,20 @@ function mount() {
     window.taktDuoViewer = undefined;
   };
 
+  const showMode = (mode: DuoMode, immediate = false) => {
+    scene?.setPose(poseById(taktPoseIds[mode]), immediate);
+  };
+
   try {
     scene = new PhoneScene(canvas, () => {
-      /* Orbit stays inside the GitHub renderer; the page keeps Takt mode buttons. */
+      /* Orbit stays on the prototype canvas. */
     });
-    scene.setMode(currentMode(stage), true);
+    showMode(currentMode(stage), true);
     canvas.hidden = false;
     canvas.dataset.license = LICENSE_NOTICE;
     stage.dataset.viewer = 'ready';
     scene.loadScreens().catch(() => {
-      /* Keep the GitHub phone even if a Talks capture is late. */
+      /* Keep the prototype phone even if a Talks capture is late. */
     });
   } catch {
     fallback();
@@ -58,7 +67,7 @@ function mount() {
   window.taktDuoViewer = {
     setMode(mode: string) {
       if (!scene || !isDuoMode(mode)) return;
-      scene.setMode(mode);
+      showMode(mode);
     },
     dispose() {
       fallback();
