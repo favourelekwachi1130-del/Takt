@@ -312,7 +312,7 @@ final class TaktMeetingAssistant: ObservableObject {
         lastFinishedMeeting = nil
         isPausedForInterruption = false
         isListening = true
-        listenStatus = resetTranscript ? nil : "Listening again."
+        listenStatus = "Preparing listening…"
         var live = meeting
         live.listeningWasActive = true
         live.lastLiveCaptureAt = now()
@@ -1134,6 +1134,11 @@ final class TaktMeetingAssistant: ObservableObject {
     private func ingest(_ chunk: TaktTranscriptChunk) {
         let text = chunk.text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !text.isEmpty else { return }
+        if listenStatus == "Preparing listening…"
+            || listenStatus == "Trying another listening path on this iPhone."
+            || listenStatus == "Using Apple on-device speech." {
+            listenStatus = "Listening."
+        }
         if chunk.isFinal {
             let spokenAt: Date
             if let offset = chunk.audioOffset, let startedAt {

@@ -203,10 +203,49 @@ final class TaktSpeechEngineTests: XCTestCase {
                 "Listening footer leaked a brand: \(kind.settingsFooter)"
             )
         }
-        XCTAssertEqual(TaktSpeechEngineKind.automatic.displayName, "Automatic")
+        XCTAssertEqual(TaktSpeechEngineKind.automatic.displayName, "Enhanced")
         XCTAssertEqual(TaktSpeechEngineKind.fluidAudio.displayName, "Enhanced")
-        XCTAssertEqual(TaktSpeechEngineKind.whisperKit.displayName, "Alternate")
+        XCTAssertEqual(TaktSpeechEngineKind.whisperKit.displayName, "Enhanced")
         XCTAssertEqual(TaktSpeechEngineKind.appleOnDevice.displayName, "Apple on-device")
+        XCTAssertEqual(TaktSpeechEngineKind.pickerCases, [.automatic, .appleOnDevice])
+        XCTAssertEqual(TaktSpeechEngineKind.fluidAudio.pickerValue, .automatic)
+        XCTAssertEqual(TaktSpeechEngineKind.whisperKit.pickerValue, .automatic)
+    }
+
+    func testSilenceFilterKeepsASpokenWindow() {
+        XCTAssertTrue(TaktWhisperSegmentFilter.keep(text: "We should ship on Friday.", noSpeechProb: 0.91))
+        XCTAssertFalse(TaktWhisperSegmentFilter.keep(text: "Thank you.", noSpeechProb: 0.91))
+        XCTAssertFalse(TaktWhisperSegmentFilter.keep(text: "[BLANK_AUDIO]", noSpeechProb: 0.1))
+        XCTAssertTrue(TaktWhisperSegmentFilter.keep(text: "Thank you.", noSpeechProb: 0.2))
+    }
+
+    func testRoutedStreamFallsBackWhenTheFirstEngineNeverHearsSpeech() async throws {
+        let whisper = FakePreparingEngine(
+            name: "whisper",
+            prepareError: nil,
+            chunks: [],
+            streamError: TaktTranscriberError.localModelsUnavailable
+        )
+        let fluid = FakePreparingEngine(
+            name: "fluid",
+            prepareError: nil,
+            chunks: [TaktTranscriptChunk(text: "from fluid", isFinal: true)]
+        )
+        let apple = FakeEngine(chunks: [TaktTranscriptChunk(text: "from apple", isFinal: true)])
+        let availability = allLinked
+        let routed = TaktRoutedSpeechTranscriber(
+            preferenceProvider: { .automatic },
+            availabilityProvider: { availability },
+            fluidAudio: fluid,
+            whisperKit: whisper,
+            apple: apple
+        )
+
+        var heard: [String] = []
+        for try await chunk in routed.transcriptStream(preferMagSafeListener: false, recordingURL: nil) {
+            heard.append(chunk.text)
+        }
+        XCTAssertEqual(heard, ["from fluid"])
     }
 
     func testUserFacingSpeechCopyStripsBrandNamesFromErrors() {
@@ -243,12 +282,14 @@ private final class FakePreparingEngine: TaktSpeechModelPreparing, @unchecked Se
     let name: String
     let prepareError: Error?
     let chunks: [TaktTranscriptChunk]
+    let streamError: Error?
     private(set) var prepareCount = 0
 
-    init(name: String, prepareError: Error?, chunks: [TaktTranscriptChunk]) {
+    init(name: String, prepareError: Error?, chunks: [TaktTranscriptChunk], streamError: Error? = nil) {
         self.name = name
         self.prepareError = prepareError
         self.chunks = chunks
+        self.streamError = streamError
     }
 
     func prepareModels() async throws {
@@ -263,6 +304,10 @@ private final class FakePreparingEngine: TaktSpeechModelPreparing, @unchecked Se
         recordingURL: URL?
     ) -> AsyncThrowingStream<TaktTranscriptChunk, Error> {
         AsyncThrowingStream { continuation in
+            if let streamError {
+                continuation.finish(throwing: streamError)
+                return
+            }
             for chunk in chunks {
                 continuation.yield(chunk)
             }
