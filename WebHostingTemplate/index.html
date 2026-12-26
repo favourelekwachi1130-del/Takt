@@ -138,43 +138,41 @@
 
       <section class="band" id="duo">
         <h2>On iPhone Duo, the fold decides the layout.</h2>
-        <p>Takt is a Productivity app. On the Duo home screen it sits with the other apps. Open it, and Talks fills the display, with the clock and controls on the side rail. Closed, the same talk stays on the outer display. Book pose keeps one column. Laptop pose splits the window.</p>
-        <div class="duo-samples">
-          <figure class="phone duo">
-            <img src="/screens/duo-home.png" width="1600" height="1125" alt="iPhone Duo home screen with the Takt icon in the App Library." />
-            <figcaption>Home screen, with Takt ready to open.</figcaption>
+        <p>Closed, Talks stays on the outer display. Open, the same talk uses the inner display. Book pose keeps one column. Laptop pose splits the window. Choose a mode and the phone folds to match.</p>
+        <div class="duo-stage" data-duo-stage data-mode="outer">
+          <figure class="duo-rig">
+            <div class="duo-rig-world">
+              <div class="duo-fold">
+                <div class="duo-panel duo-panel-a">
+                  <div class="duo-screen">
+                    <img class="shot-outer" src="/screens/duo-outer.png" width="1398" height="2034" alt="Takt Talks on the folded iPhone Duo outer display, with the clock and controls on the side rail." />
+                    <img class="shot-open" src="/screens/duo-open.png" width="1600" height="1126" alt="" />
+                    <img class="shot-talk" src="/screens/duo-talk.png" width="1200" height="1706" alt="" />
+                  </div>
+                </div>
+                <div class="duo-panel duo-panel-b" aria-hidden="true">
+                  <div class="duo-screen">
+                    <img class="shot-open" src="/screens/duo-open.png" width="1600" height="1126" alt="" />
+                    <img class="shot-talk" src="/screens/duo-talk.png" width="1200" height="1706" alt="" />
+                  </div>
+                </div>
+                <span class="duo-hinge" aria-hidden="true"></span>
+                <div class="duo-flat" aria-hidden="true">
+                  <img src="/screens/duo-open.png" width="1600" height="1126" alt="" />
+                </div>
+              </div>
+            </div>
+            <figcaption data-duo-stage-caption>Folded outer display.</figcaption>
           </figure>
-          <figure class="phone duo">
-            <img src="/screens/duo-open.png" width="1600" height="1126" alt="Takt Talks open on iPhone Duo, with Start and the side-rail controls." />
-            <figcaption>Talks, open on iPhone Duo.</figcaption>
-          </figure>
-          <figure class="phone duo">
-            <img src="/screens/duo-talk.png" width="1200" height="1706" alt="A live talk on the open iPhone Duo inner display, with the ring above the controls." />
-            <figcaption>Live talk, open on the inner display.</figcaption>
-          </figure>
+          <div class="duo-modes" role="tablist" aria-label="iPhone Duo modes">
+            <button type="button" role="tab" id="duo-tab-outer" aria-controls="duo-mode-copy" aria-selected="true" data-duo-mode="outer" data-caption="Folded outer display." data-copy="Talks, the live clock, and the vertical controls stay on the folded phone.">Outer display</button>
+            <button type="button" role="tab" id="duo-tab-inner" aria-controls="duo-mode-copy" aria-selected="false" tabindex="-1" data-duo-mode="inner" data-caption="Open inner display." data-copy="Talks fills the open display, with the clock and controls on the side rail.">Inner display</button>
+            <button type="button" role="tab" id="duo-tab-book" aria-controls="duo-mode-copy" aria-selected="false" tabindex="-1" data-duo-mode="book" data-caption="Book pose." data-copy="The hinge stays vertical. Talks, Plans, and Meetings keep one column.">Book pose</button>
+            <button type="button" role="tab" id="duo-tab-laptop" aria-controls="duo-mode-copy" aria-selected="false" tabindex="-1" data-duo-mode="laptop" data-caption="Laptop pose." data-copy="The hinge is horizontal. What you watch stays above it. What you touch stays below it.">Laptop pose</button>
+          </div>
+          <p class="duo-mode-copy" id="duo-mode-copy" role="tabpanel" aria-labelledby="duo-tab-outer">Talks, the live clock, and the vertical controls stay on the folded phone.</p>
         </div>
-        <ul class="group">
-          <li>
-            <strong>Home screen</strong>
-            <span>Takt is a Productivity app. It sits on the Duo home screen, then opens onto Talks.</span>
-          </li>
-          <li>
-            <strong>Outer display</strong>
-            <span>Talks, the live clock, and the vertical controls stay on the folded phone.</span>
-          </li>
-          <li>
-            <strong>Inner display</strong>
-            <span>The talk ring sits beside the controls when the open window is wider than it is tall. On a tall window it stacks.</span>
-          </li>
-          <li>
-            <strong>Book pose</strong>
-            <span>The hinge stays vertical. Talks, Plans, and Meetings keep one column.</span>
-          </li>
-          <li>
-            <strong>Laptop pose</strong>
-            <span>The hinge is horizontal. What you watch stays above it. What you touch stays below it.</span>
-          </li>
-        </ul>
+        <p class="note">Takt is a Productivity app. Open it on Duo and Talks fills the display that is facing you.</p>
       </section>
 
       <section class="band" id="local">
