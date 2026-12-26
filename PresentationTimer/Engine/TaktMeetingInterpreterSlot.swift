@@ -100,6 +100,10 @@ struct TaktMeetingToolDispatcher: Sendable {
         ]
     }
 
+    func invoke(_ name: TaktMeetingToolName, arguments: [String: String] = [:]) -> TaktMeetingToolResult {
+        invoke(TaktMeetingToolCall(name: name, arguments: arguments))
+    }
+
     func invoke(_ call: TaktMeetingToolCall) -> TaktMeetingToolResult {
         switch call.name {
         case .messages:
