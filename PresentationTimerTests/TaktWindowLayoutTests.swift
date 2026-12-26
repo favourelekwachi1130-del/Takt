@@ -14,9 +14,19 @@ final class TaktWindowLayoutTests: XCTestCase {
         XCTAssertFalse(TaktWindowLayout.usesTalkColumns(width: 669, height: 951))
     }
 
-    func testLaptopPoseUsesTalkPanes() {
-        XCTAssertTrue(TaktWindowLayout.usesTalkPanes(width: 669, height: 951))
+    func testOpenTurnedWindowStaysStackedWithoutALaptopFold() {
+        XCTAssertFalse(TaktWindowLayout.usesTalkPanes(width: 669, height: 951))
         XCTAssertFalse(TaktWindowLayout.usesTalkPanes(width: 466, height: 678))
+    }
+
+    func testLaptopFoldUsesTalkPanesAndBookFoldDoesNot() {
+        let laptop = CGRect(x: 0, y: 455.5, width: 669, height: 40)
+        let book = CGRect(x: 455.5, y: 0, width: 40, height: 669)
+        XCTAssertTrue(TaktWindowLayout.usesLaptopSplit([laptop]))
+        XCTAssertFalse(TaktWindowLayout.usesLaptopSplit([book]))
+        XCTAssertFalse(TaktWindowLayout.usesLaptopSplit([]))
+        XCTAssertTrue(TaktWindowLayout.usesTalkPanes(width: 669, height: 951, divisions: [laptop]))
+        XCTAssertFalse(TaktWindowLayout.usesTalkPanes(width: 951, height: 669, divisions: [book]))
     }
 
     func testBookFoldIsVerticalAndLaptopFoldIsHorizontal() {

@@ -29,18 +29,10 @@ struct TaktHomeView: View {
         NavigationStack(path: $path) {
             TaktFoldSplit {
                 talksList(includeSubject: true, includeActions: true, includeSupport: true)
-            } primary: { fold in
-                talksList(
-                    includeSubject: true,
-                    includeActions: TaktWindowLayout.foldIsVertical(fold),
-                    includeSupport: false
-                )
-            } secondary: { fold in
-                talksList(
-                    includeSubject: false,
-                    includeActions: !TaktWindowLayout.foldIsVertical(fold),
-                    includeSupport: true
-                )
+            } primary: {
+                talksList(includeSubject: true, includeActions: false, includeSupport: false)
+            } secondary: {
+                talksList(includeSubject: false, includeActions: true, includeSupport: true)
             }
             .navigationTitle("Talks")
             .navigationBarTitleDisplayMode(.large)

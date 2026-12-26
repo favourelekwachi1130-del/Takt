@@ -23,10 +23,18 @@ enum TaktWindowLayout {
         width >= 640 && width > height
     }
 
-    /// Inner Duo stays regular in both directions. Laptop pose is about 669×951 pt, with the fold across the middle.
-    /// Use two panes there too, so the ring can sit above the hinge and the controls below it.
-    static func usesTalkPanes(width: CGFloat, height: CGFloat) -> Bool {
-        usesTalkColumns(width: width, height: height) || min(width, height) >= 640
+    /// A laptop fold is the horizontal hinge. Book pose keeps a vertical hinge and stays one layout.
+    static func usesLaptopSplit(_ divisions: [CGRect]) -> Bool {
+        guard let fold = divisions.first else { return false }
+        return !foldIsVertical(fold)
+    }
+
+    /// A flat wide window keeps the side-by-side talk. A laptop fold stacks the ring above the hinge and the controls below it.
+    /// Book pose keeps one talk layout, even though that window is also wide.
+    static func usesTalkPanes(width: CGFloat, height: CGFloat, divisions: [CGRect] = []) -> Bool {
+        if usesLaptopSplit(divisions) { return true }
+        if let fold = divisions.first, foldIsVertical(fold) { return false }
+        return usesTalkColumns(width: width, height: height)
     }
 
     /// Keep the live ring readable on the outer display and in a short landscape window.

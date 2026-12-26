@@ -21,18 +21,10 @@ struct PresetListView: View {
                 } else {
                     TaktFoldSplit {
                         plansList(showsStart: true, selectable: false)
-                    } primary: { fold in
-                        if TaktWindowLayout.foldIsVertical(fold) {
-                            plansList(showsStart: false, selectable: true)
-                        } else {
-                            selectedPlanPane(showsActions: false)
-                        }
-                    } secondary: { fold in
-                        if TaktWindowLayout.foldIsVertical(fold) {
-                            selectedPlanPane(showsActions: true)
-                        } else {
-                            plansList(showsStart: true, selectable: true)
-                        }
+                    } primary: {
+                        selectedPlanPane(showsActions: false)
+                    } secondary: {
+                        plansList(showsStart: true, selectable: true)
                     }
                 }
             }

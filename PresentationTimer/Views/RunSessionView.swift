@@ -58,7 +58,11 @@ struct RunSessionView: View {
                             completionBlock
                                 .padding(24)
                                 .frame(maxWidth: .infinity, maxHeight: .infinity)
-                        } else if TaktWindowLayout.usesTalkPanes(width: geo.size.width, height: geo.size.height) {
+                        } else if TaktWindowLayout.usesTalkPanes(
+                            width: geo.size.width,
+                            height: geo.size.height,
+                            divisions: TaktDuoChrome.reservedFrames(in: geo).divisions
+                        ) {
                             talkColumns(size: geo.size)
                                 .padding(.horizontal, 24)
                                 .padding(.vertical, 16)

@@ -20,17 +20,17 @@ struct TaktMeetingsView: View {
         NavigationStack {
             TaktFoldSplit {
                 meetingsList(includeListen: true, includeHistory: true)
-            } primary: { fold in
-                if TaktWindowLayout.foldIsVertical(fold) {
-                    meetingsList(includeListen: true, includeHistory: false)
+            } primary: {
+                if assistant.isCapturingMeeting || assistant.isFinishing {
+                    meetingsList(includeListen: true, includeHistory: false, includeListenActions: false)
                 } else {
-                    meetingsList(includeListen: assistant.isCapturingMeeting || assistant.isFinishing, includeHistory: false, watchOnly: true)
+                    meetingsList(includeListen: false, includeHistory: false, watchOnly: true)
                 }
-            } secondary: { fold in
-                if TaktWindowLayout.foldIsVertical(fold) {
-                    meetingsList(includeListen: false, includeHistory: true)
+            } secondary: {
+                if assistant.isCapturingMeeting || assistant.isFinishing {
+                    meetingsList(includeListen: false, includeHistory: true, includeStop: true)
                 } else {
-                    meetingsList(includeListen: !(assistant.isCapturingMeeting || assistant.isFinishing), includeHistory: true)
+                    meetingsList(includeListen: true, includeHistory: true)
                 }
             }
             .navigationTitle("Meetings")
@@ -67,11 +67,23 @@ struct TaktMeetingsView: View {
         }
     }
 
-    private func meetingsList(includeListen: Bool, includeHistory: Bool, watchOnly: Bool = false) -> some View {
+    private func meetingsList(
+        includeListen: Bool,
+        includeHistory: Bool,
+        watchOnly: Bool = false,
+        includeListenActions: Bool = true,
+        includeStop: Bool = false
+    ) -> some View {
         List {
             if includeListen {
-                recoverySection
-                listenSection
+                if includeListenActions {
+                    recoverySection
+                }
+                listenSection(includeActions: includeListenActions)
+            } else if includeStop {
+                Section {
+                    stopListeningButton
+                }
             } else if watchOnly {
                 Section("Listen") {
                     if let latest = store.meetings.first(where: { !$0.isUnfinished }) {
@@ -81,11 +93,8 @@ struct TaktMeetingsView: View {
                             .font(.subheadline)
                             .foregroundStyle(.secondary)
                     } else {
-                        Text("Listen when the room knows.")
+                        Text("Listen")
                             .font(.title3.weight(.semibold))
-                        Text("Start stays on the lower half.")
-                            .font(.subheadline)
-                            .foregroundStyle(.secondary)
                     }
                 }
             }
@@ -151,17 +160,19 @@ struct TaktMeetingsView: View {
         }
     }
 
-    private var listenSection: some View {
+    private func listenSection(includeActions: Bool) -> some View {
         Section {
             if assistant.isCapturingMeeting || assistant.isFinishing {
-                listeningCard
+                listeningCard(showsStop: includeActions)
             } else {
                 startCard
             }
         } header: {
             Text("Listen")
         } footer: {
-            Text("Audio stays on this iPhone. Start after the room knows you are listening. Stop and Interpret opens the recap.")
+            if includeActions {
+                Text("Audio stays on this iPhone. Start after the room knows you are listening. Stop and Interpret opens the recap.")
+            }
         }
     }
 
@@ -301,7 +312,7 @@ struct TaktMeetingsView: View {
         return "\(count) \(lineWord) were saved. Resume listening to keep this meeting, or interpret it."
     }
 
-    private var listeningCard: some View {
+    private func listeningCard(showsStop: Bool) -> some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(alignment: .center, spacing: 10) {
                 TaktListeningMark()
@@ -372,24 +383,30 @@ struct TaktMeetingsView: View {
             if assistant.isFinishing {
                 finishingProgress(assistant.stopPhase.progressCopy(fraction: assistant.stopProgressFraction) ?? "Finishing the transcript…")
             }
-            Button {
-                HapticsService.listenStopped()
-                Task {
-                    if let finished = await assistant.stopAndInterpret() {
-                        selected = finished
-                        consent = false
-                    }
-                }
-            } label: {
-                Text(assistant.isFinishing ? "Finishing…" : "Stop and Interpret")
-                    .frame(maxWidth: .infinity)
+            if showsStop {
+                stopListeningButton
             }
-            .buttonStyle(.borderedProminent)
-            .controlSize(.large)
-            .tint(TaktTheme.accent)
-            .disabled(assistant.isFinishing)
-            .accessibilityHint("Stops listening, finishes the transcript, and opens the recap.")
         }
+    }
+
+    private var stopListeningButton: some View {
+        Button {
+            HapticsService.listenStopped()
+            Task {
+                if let finished = await assistant.stopAndInterpret() {
+                    selected = finished
+                    consent = false
+                }
+            }
+        } label: {
+            Text(assistant.isFinishing ? "Finishing…" : "Stop and Interpret")
+                .frame(maxWidth: .infinity)
+        }
+        .buttonStyle(.borderedProminent)
+        .controlSize(.large)
+        .tint(TaktTheme.accent)
+        .disabled(assistant.isFinishing)
+        .accessibilityHint("Stops listening, finishes the transcript, and opens the recap.")
     }
 
     private func finishingProgress(_ copy: String) -> some View {

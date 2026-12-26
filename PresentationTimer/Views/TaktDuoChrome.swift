@@ -53,21 +53,21 @@ private struct TaktVerticalBarReaderAvailable<Content: View>: View {
 }
 #endif
 
-/// When the Duo hinge divides the display, show two balanced panes. Otherwise keep the single-screen layout.
+/// Laptop pose is the only fold that splits the app. Book pose and a flat display keep the single layout.
 struct TaktFoldSplit<Single: View, Primary: View, Secondary: View>: View {
     @ViewBuilder var single: () -> Single
-    @ViewBuilder var primary: (CGRect) -> Primary
-    @ViewBuilder var secondary: (CGRect) -> Secondary
+    @ViewBuilder var primary: () -> Primary
+    @ViewBuilder var secondary: () -> Secondary
 
     var body: some View {
         GeometryReader { geo in
-            let fold = TaktDuoChrome.reservedFrames(in: geo).divisions.first
+            let divisions = TaktDuoChrome.reservedFrames(in: geo).divisions
             Group {
-                if let fold {
+                if TaktWindowLayout.usesLaptopSplit(divisions) {
                     TaktTalkArrangement {
-                        primary(fold)
+                        primary()
                     } secondary: {
-                        secondary(fold)
+                        secondary()
                     }
                 } else {
                     single()

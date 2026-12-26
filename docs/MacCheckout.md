@@ -58,7 +58,8 @@ Build with Xcode 27.1 or later so Takt can use the full outer and inner displays
 
 - Closed outer display, portrait and landscape
 - Open inner display, upright and turned
-- Book pose, hinge vertical, and laptop pose, hinge horizontal, with each half holding its own part of Talks, Plans, Meetings, and the live talk
+- Book pose, hinge vertical, keeps the single Talks, Plans, and Meetings layout
+- Laptop pose, hinge horizontal, with the watched half on top and the touched half on the bottom
 - Talks, Plans, and Meetings, including a live meeting and a minimized talk
 
-Layout follows the window size. The talk ring stacks on the compact outer display and sits beside the controls when the inner display is wider than it is tall. When the hinge splits the display, the app splits with it: book pose puts the subject on the left and the supporting list on the right; laptop pose puts what you watch on top and what you touch on the bottom.
+Layout follows the window size. The talk ring stacks on the compact outer display, in book pose, and on a flat turned inner display. It sits beside the controls when the open inner display is wider than it is tall. Only the laptop fold splits the app: what you watch stays on the upper half, and what you touch stays on the lower half.
