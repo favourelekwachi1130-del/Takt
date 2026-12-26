@@ -127,7 +127,10 @@ the iPhone.
 The public face of Takt lives in `WebHostingTemplate/`: home, TaktDock, privacy,
 shared-plan fallback, and the Apple App Site Association file. The home page
 shows the Talks, timer, and Meetings screens in light and dark, Takt on the
-iPhone Duo home screen under Productivity, and the app open on Duo. TaktDock is its own coming-soon page at `/taktdock/`.
+iPhone Duo home screen under Productivity, and the app open on Duo. The Duo
+section uses the iPhone Duo fold viewer: the cover half rotates, the flexible
+inner display bends, and Takt’s captures stay on the screens. TaktDock is its
+own coming-soon page at `/taktdock/`.
 We're still waiting to hold the hardware. Run it locally:
 
 ```bash
@@ -224,6 +227,7 @@ already configured in `PresentationTimer/PresentationTimer.entitlements`. See
 | `scripts/configure_web_template.py` | Fill `TEAM_ID` / `APPSTORE_NUMERIC_ID` placeholders and package the web template for upload |
 | `scripts/build_alternate_app_icons.py` | Regenerate alternate app icon PNGs from the master `AppIcon.png` |
 | `scripts/generate_app_icon.py` | Thin wrapper that runs the alternate-icon builder |
+| `scripts/prepare_duo_assets.py` | Prepare the iPhone Duo USD model and body textures for the public fold viewer |
 
 ## Privacy & architecture
 

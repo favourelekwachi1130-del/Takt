@@ -286,247 +286,56 @@ h1 {
 }
 .duo-rig {
   margin: 0;
-  width: min(520px, 100%);
+  width: min(720px, 100%);
 }
 .duo-rig-world {
-  min-height: 520px;
+  position: relative;
+  min-height: 580px;
   display: grid;
   place-items: center;
-  perspective: 1400px;
-  perspective-origin: 50% 42%;
 }
-.duo-fold {
-  position: relative;
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 0fr);
-  grid-template-rows: minmax(0, 1fr);
-  width: 220px;
-  height: 313px;
-  transform-style: preserve-3d;
-  transform: rotateX(0deg) rotateY(0deg);
-  transition:
-    width 720ms cubic-bezier(0.16, 1, 0.3, 1),
-    height 720ms cubic-bezier(0.16, 1, 0.3, 1),
-    grid-template-columns 720ms cubic-bezier(0.16, 1, 0.3, 1),
-    grid-template-rows 720ms cubic-bezier(0.16, 1, 0.3, 1),
-    transform 720ms cubic-bezier(0.16, 1, 0.3, 1);
-}
-.duo-panel {
-  position: relative;
-  min-width: 0;
-  min-height: 0;
-  padding: 0;
-  border: 8px solid #1c1c1e;
-  background: #1c1c1e;
-  box-shadow: 0 18px 28px rgba(0, 0, 0, 0.16);
-  transform-style: preserve-3d;
-  backface-visibility: hidden;
-  transition:
-    transform 720ms cubic-bezier(0.16, 1, 0.3, 1),
-    border-radius 720ms cubic-bezier(0.16, 1, 0.3, 1),
-    border-width 720ms cubic-bezier(0.16, 1, 0.3, 1);
-}
-.duo-panel-a { border-radius: 36px; }
-.duo-panel-b {
-  overflow: hidden;
-  border-radius: 0 36px 36px 0;
-}
-.duo-screen {
-  position: relative;
-  width: 100%;
-  height: 100%;
-  overflow: hidden;
-  border-radius: 28px;
-  background: #000;
-}
-.duo-screen img {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  max-width: none;
-  max-height: none;
-  object-fit: fill;
-  opacity: 0;
-  border-radius: 0;
-  transition: opacity 180ms ease;
-}
-.duo-hinge {
-  position: absolute;
-  background: #3a3a3c;
-  opacity: 0;
-  pointer-events: none;
-  transition: opacity 240ms ease, inset 720ms cubic-bezier(0.16, 1, 0.3, 1);
-}
-.duo-flat {
-  position: absolute;
-  inset: 8px;
-  z-index: 2;
-  overflow: hidden;
-  border-radius: 22px;
-  opacity: 0;
-  pointer-events: none;
-  transition: opacity 220ms ease;
-}
-.duo-flat img {
+.duo-viewport,
+#duoCanvas {
   display: block;
   width: 100%;
-  height: 100%;
-  max-width: none;
-  object-fit: fill;
+  height: 580px;
+  touch-action: none;
+  cursor: grab;
 }
-.duo-stage[data-mode="inner"] .duo-flat {
-  opacity: 1;
-  transition: opacity 220ms ease 380ms;
+#duoCanvas:active { cursor: grabbing; }
+#duoCanvas:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 4px;
 }
-.duo-stage[data-mode="outer"] .shot-outer,
-.duo-stage[data-mode="inner"] .shot-open,
-.duo-stage[data-mode="book"] .shot-open,
-.duo-stage[data-mode="laptop"] .shot-talk {
-  opacity: 1;
-}
-.duo-stage[data-mode="inner"] .duo-fold,
-.duo-stage[data-mode="book"] .duo-fold {
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  width: min(480px, 100%);
-  height: 331px;
-}
-.duo-stage[data-mode="inner"] .duo-panel-a,
-.duo-stage[data-mode="book"] .duo-panel-a {
-  border-right-width: 0;
-  border-radius: 28px 0 0 28px;
-}
-.duo-stage[data-mode="inner"] .duo-panel-b,
-.duo-stage[data-mode="book"] .duo-panel-b {
-  border-left-width: 0;
-  border-radius: 0 28px 28px 0;
-}
-.duo-stage[data-mode="inner"] .duo-screen,
-.duo-stage[data-mode="book"] .duo-panel-a .duo-screen {
-  border-radius: 22px 2px 2px 22px;
-}
-.duo-stage[data-mode="inner"] .duo-panel-b .duo-screen,
-.duo-stage[data-mode="book"] .duo-panel-b .duo-screen {
-  border-radius: 2px 22px 22px 2px;
-}
-.duo-stage[data-mode="inner"] .duo-panel-a .shot-open,
-.duo-stage[data-mode="book"] .duo-panel-a .shot-open {
-  width: 200%;
-  left: 0;
-  right: auto;
-}
-.duo-stage[data-mode="inner"] .duo-panel-b .shot-open,
-.duo-stage[data-mode="book"] .duo-panel-b .shot-open {
-  width: 200%;
-  left: -100%;
-  right: auto;
-}
-.duo-stage[data-mode="book"] .duo-fold {
-  transform: rotateX(8deg) rotateY(-18deg);
-}
-.duo-stage[data-mode="book"] .duo-panel-a {
-  transform-origin: right center;
-  transform: rotateY(38deg);
-}
-.duo-stage[data-mode="book"] .duo-panel-b {
-  transform-origin: left center;
-  transform: rotateY(-38deg);
-}
-.duo-stage[data-mode="laptop"] .duo-fold {
-  grid-template-columns: minmax(0, 1fr);
-  grid-template-rows: minmax(0, 55fr) minmax(0, 45fr);
-  width: 292px;
-  height: 424px;
-  transform: rotateX(18deg) rotateY(-16deg);
-}
-.duo-stage[data-mode="laptop"] .duo-panel-a {
-  border-bottom-width: 3px;
-  border-radius: 28px 28px 4px 4px;
-  transform-origin: center bottom;
-  transform: rotateX(-48deg);
-}
-.duo-stage[data-mode="laptop"] .duo-panel-b {
-  border-top-width: 3px;
-  border-radius: 4px 4px 28px 28px;
-  transform-origin: center top;
-  transform: rotateX(18deg);
-}
-.duo-stage[data-mode="outer"] .duo-panel-a {
-  border-radius: 36px;
-}
-.duo-stage[data-mode="outer"] .duo-panel-b {
-  border-width: 0;
-  box-shadow: none;
-  transform: none;
-}
-.duo-stage[data-mode="laptop"] .duo-panel-a .duo-screen {
-  border-radius: 22px 22px 2px 2px;
-}
-.duo-stage[data-mode="laptop"] .duo-panel-b .duo-screen {
-  border-radius: 2px 2px 22px 22px;
-}
-.duo-stage[data-mode="laptop"] .duo-panel-a .shot-talk,
-.duo-stage[data-mode="laptop"] .duo-panel-b .shot-talk {
-  width: 100%;
-  left: 0;
-  right: auto;
-  bottom: auto;
-}
-.duo-stage[data-mode="laptop"] .duo-panel-a .shot-talk {
-  height: calc(100% * 100 / 55);
-  top: 0;
-}
-.duo-stage[data-mode="laptop"] .duo-panel-b .shot-talk {
-  height: calc(100% * 100 / 45);
-  top: calc(-100% * 55 / 45);
-}
-.duo-stage[data-mode="book"] .duo-hinge,
-.duo-stage[data-mode="laptop"] .duo-hinge,
-.duo-stage[data-mode="inner"] .duo-hinge {
-  opacity: 1;
-}
-.duo-stage[data-mode="inner"] .duo-hinge,
-.duo-stage[data-mode="book"] .duo-hinge {
-  top: 18px;
-  bottom: 18px;
-  left: 50%;
-  width: 4px;
-  margin-left: -2px;
-  border-radius: 4px;
-}
-.duo-stage[data-mode="laptop"] .duo-hinge {
-  left: 18px;
-  right: 18px;
-  top: 55%;
-  height: 4px;
-  margin-top: -2px;
-  border-radius: 4px;
-}
-.duo-stage[data-mode="inner"] .duo-hinge {
-  opacity: 0;
-}
-.duo-stage[data-mode="book"] .duo-hinge {
-  opacity: 1;
-  width: 10px;
-  margin-left: -5px;
-  background: linear-gradient(90deg, rgba(0, 0, 0, 0.28), #2c2c2e 42%, #3a3a3c 58%, rgba(0, 0, 0, 0.28));
-}
-.duo-stage[data-mode="book"] .duo-panel-a .duo-screen::after,
-.duo-stage[data-mode="book"] .duo-panel-b .duo-screen::after,
-.duo-stage[data-mode="laptop"] .duo-panel-a .duo-screen::after {
-  content: "";
+.duo-loading,
+.duo-hint {
   position: absolute;
-  inset: 0;
+  left: 0;
+  right: 0;
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.82rem;
+  text-align: center;
   pointer-events: none;
 }
-.duo-stage[data-mode="book"] .duo-panel-a .duo-screen::after {
-  background: linear-gradient(90deg, transparent 62%, rgba(0, 0, 0, 0.28));
+.duo-loading { top: 50%; transform: translateY(-50%); }
+.duo-hint { bottom: 10px; }
+.duo-hint.interacted { opacity: 0; }
+.duo-fallback {
+  display: grid;
+  place-items: center;
+  width: min(280px, 78%);
 }
-.duo-stage[data-mode="book"] .duo-panel-b .duo-screen::after {
-  background: linear-gradient(90deg, rgba(0, 0, 0, 0.28), transparent 38%);
+.duo-fallback img { display: none; width: 100%; height: auto; }
+.duo-stage[data-mode="outer"] .duo-fallback .shot-outer,
+.duo-stage[data-mode="inner"] .duo-fallback .shot-open,
+.duo-stage[data-mode="book"] .duo-fallback .shot-open,
+.duo-stage[data-mode="laptop"] .duo-fallback .shot-talk {
+  display: block;
 }
-.duo-stage[data-mode="laptop"] .duo-panel-a .duo-screen::after {
-  background: linear-gradient(180deg, transparent 58%, rgba(0, 0, 0, 0.32));
+.duo-stage[data-mode="inner"] .duo-fallback,
+.duo-stage[data-mode="book"] .duo-fallback {
+  width: min(480px, 100%);
 }
 .duo-rig figcaption {
   margin: 12px 6px 0;
@@ -1113,17 +922,9 @@ footer.site a[href="/taktdock/"] {
     display: none;
   }
   .showcase { grid-template-columns: 1fr; }
-  .duo-rig-world { min-height: 360px; }
-  .duo-fold { width: 188px; height: 268px; }
-  .duo-stage[data-mode="inner"] .duo-fold,
-  .duo-stage[data-mode="book"] .duo-fold {
-    width: min(340px, 92vw);
-    height: calc(min(340px, 92vw) * 0.69);
-  }
-  .duo-stage[data-mode="laptop"] .duo-fold {
-    width: min(236px, 70vw);
-    height: calc(min(236px, 70vw) * 1.45);
-  }
+  .duo-rig-world { min-height: 380px; }
+  .duo-viewport,
+  #duoCanvas { height: 380px; }
   .duo-modes {
     width: min(360px, 100%);
     border-radius: 22px;
@@ -1177,22 +978,9 @@ footer.site a[href="/taktdock/"] {
     transform: none;
     width: 100%;
   }
-  .duo-fold,
-  .duo-panel,
-  .duo-screen img,
-  .duo-flat,
-  .duo-hinge,
   .duo-modes button,
-  .duo-stage[data-mode="inner"] .duo-flat {
+  .duo-hint {
     transition: none;
-  }
-  .duo-stage[data-mode="book"] .duo-fold,
-  .duo-stage[data-mode="laptop"] .duo-fold,
-  .duo-stage[data-mode="book"] .duo-panel-a,
-  .duo-stage[data-mode="book"] .duo-panel-b,
-  .duo-stage[data-mode="laptop"] .duo-panel-a,
-  .duo-stage[data-mode="laptop"] .duo-panel-b {
-    transform: none;
   }
   .magsafe-stage.is-away .magsafe-phone,
   .magsafe-stage.is-away .magsafe-ring,

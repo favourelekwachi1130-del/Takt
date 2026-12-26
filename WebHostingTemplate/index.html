@@ -139,28 +139,17 @@
       <section class="band" id="duo">
         <h2>On iPhone Duo, the fold decides the layout.</h2>
         <p>Closed, Talks stays on the outer display. Open, the same talk uses the inner display. Book pose keeps the hinge vertical. Laptop pose splits the window. Choose a mode and the phone folds to match.</p>
-        <div class="duo-stage" data-duo-stage data-mode="outer">
+        <div class="duo-stage" data-duo-stage data-mode="outer" data-ready="false">
           <figure class="duo-rig">
             <div class="duo-rig-world">
-              <div class="duo-fold">
-                <div class="duo-panel duo-panel-a">
-                  <div class="duo-screen">
-                    <img class="shot-outer" src="/screens/duo-outer.png" width="1398" height="2034" alt="Takt Talks on the folded iPhone Duo outer display, with the clock and controls on the side rail." />
-                    <img class="shot-open" src="/screens/duo-open.png" width="1600" height="1126" alt="" />
-                    <img class="shot-talk" src="/screens/duo-talk.png" width="1200" height="1706" alt="" />
-                  </div>
-                </div>
-                <div class="duo-panel duo-panel-b" aria-hidden="true">
-                  <div class="duo-screen">
-                    <img class="shot-open" src="/screens/duo-open.png" width="1600" height="1126" alt="" />
-                    <img class="shot-talk" src="/screens/duo-talk.png" width="1200" height="1706" alt="" />
-                  </div>
-                </div>
-                <span class="duo-hinge" aria-hidden="true"></span>
-                <div class="duo-flat" aria-hidden="true">
-                  <img src="/screens/duo-open.png" width="1600" height="1126" alt="" />
-                </div>
+              <div id="duoViewport" class="duo-viewport" hidden></div>
+              <p class="duo-loading" data-duo-loading role="status">Preparing the fold…</p>
+              <div class="duo-fallback" data-duo-fallback hidden>
+                <img class="shot-outer" src="/screens/duo-outer.png" width="1398" height="2034" alt="Takt Talks on the folded iPhone Duo outer display, with the clock and controls on the side rail." />
+                <img class="shot-open" src="/screens/duo-open.png" width="1600" height="1126" alt="Takt Talks open on iPhone Duo, with the clock and controls on the side rail." />
+                <img class="shot-talk" src="/screens/duo-talk.png" width="1200" height="1706" alt="Takt live talk split across iPhone Duo in laptop pose." />
               </div>
+              <p class="duo-hint" data-duo-hint>Choose a view · drag to turn</p>
             </div>
             <figcaption data-duo-stage-caption>Folded outer display.</figcaption>
           </figure>
@@ -211,5 +200,6 @@
     </div>
   </div>
   <script src="/site.js"></script>
+  <script type="module" src="/duo/main.js"></script>
 </body>
 </html>

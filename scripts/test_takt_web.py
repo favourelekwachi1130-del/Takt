@@ -132,7 +132,8 @@ class TaktWebTests(unittest.TestCase):
         self.assertIn('src="/screens/duo-outer.png"', duo)
         self.assertIn("data-duo-pair", text)
         self.assertIn("data-duo-stage", duo)
-        self.assertIn("duo-fold", duo)
+        self.assertIn('id="duoViewport"', duo)
+        self.assertIn('src="/duo/main.js"', text)
         self.assertIn('data-duo-mode="outer"', duo)
         self.assertIn('data-duo-mode="inner"', duo)
         self.assertIn('data-duo-mode="book"', duo)
@@ -296,6 +297,9 @@ class TaktWebTests(unittest.TestCase):
             "index.html",
             "styles.css",
             "site.js",
+            "duo/main.js",
+            "duo/ui.js",
+            "duo/assets/iPhone_Duo_Render.usdc",
             "privacy/index.html",
             "taktdock/index.html",
             "import/index.html",
@@ -374,6 +378,9 @@ class TaktWebTests(unittest.TestCase):
         self.assertIn("data-duo-pair", script)
         self.assertIn("data-duo-stage", script)
         self.assertIn("data-duo-mode", script)
+        self.assertIn("taktDuoViewer", script)
+        self.assertIn("taktDuoViewerBoot", script)
+        self.assertIn("takt-duo-mode", script)
         self.assertIn("Catch the bounce", (SITE_ROOT / "index.html").read_text(encoding="utf-8"))
         unlock = script[script.index("function unlockVisit()") : script.index("function checkSession()")]
         self.assertIn("playWhenVisible", unlock)
@@ -411,8 +418,20 @@ class TaktWebTests(unittest.TestCase):
         self.assertEqual(js_status, 200)
         self.assertIn("text/css", css_headers.get("content-type", ""))
         self.assertIn("javascript", js_headers.get("content-type", ""))
+        locked_viewer_status, _, _ = self.fetch("/duo/main.js")
+        self.assertEqual(locked_viewer_status, 403)
+        locked_model_status, _, _ = self.fetch("/duo/assets/iPhone_Duo_Render.usdc")
+        self.assertEqual(locked_model_status, 403)
         locked_shot_status, _, _ = self.fetch("/screens/talks-light.png")
         self.assertEqual(locked_shot_status, 403)
+        viewer_status, viewer_headers, viewer = self.fetch_granted("/duo/main.js")
+        self.assertEqual(viewer_status, 200)
+        self.assertIn("javascript", viewer_headers.get("content-type", ""))
+        self.assertGreater(len(viewer), 10000)
+        model_status, model_headers, model = self.fetch_granted("/duo/assets/iPhone_Duo_Render.usdc")
+        self.assertEqual(model_status, 200)
+        self.assertGreater(len(model), 10000)
+        self.assertIn("no-store", model_headers.get("cache-control", ""))
         shot_status, shot_headers, shot = self.fetch_granted("/screens/talks-light.png")
         self.assertEqual(shot_status, 200)
         self.assertIn("image/png", shot_headers.get("content-type", ""))
@@ -439,6 +458,35 @@ class TaktWebTests(unittest.TestCase):
         self.assertIn("default-src 'none'", dock_headers.get("content-security-policy", ""))
         self.assertIn("frame-ancestors 'none'", dock_headers.get("content-security-policy", ""))
         self.assertIn("no-store", dock_headers.get("cache-control", ""))
+
+    def test_duo_section_uses_iphone_duo_fold_model(self) -> None:
+        source = (SITE_ROOT / "duo" / "main.js").read_text(encoding="utf-8")
+        ui = (SITE_ROOT / "duo" / "ui.js").read_text(encoding="utf-8")
+        self.assertIn("USDLoader", source)
+        self.assertIn("./assets/iPhone_Duo_Render.usdc", source)
+        self.assertIn("upTUAKvMVkPOMKq", source)
+        self.assertIn("UXtsBZYlaUvHoEh", source)
+        self.assertIn("hhgAIoCGsHXeDPY", source)
+        self.assertIn("bendStrip", source)
+        self.assertIn("rotateHinge", source)
+        self.assertIn("takt-duo-mode", source)
+        self.assertIn("if (mode === currentMode && ready) return;", source)
+        self.assertNotIn("playing = true", source)
+        self.assertNotIn("MODE_ORDER", source)
+        self.assertIn("/screens/duo-open.png", ui)
+        self.assertIn("/screens/duo-outer.png", ui)
+        self.assertIn("/screens/duo-talk.png", ui)
+        self.assertNotIn("wallpaper-inner.avif", ui)
+        self.assertNotIn("launcher-inner.png", ui)
+        self.assertNotIn("lotus.js", source)
+        self.assertNotIn(".lsd", source)
+        self.assertFalse((SITE_ROOT / "duo-viewer.js").exists())
+        self.assertFalse((SITE_ROOT / "duo" / "assets" / "ui").exists())
+        html = (SITE_ROOT / "index.html").read_text(encoding="utf-8")
+        self.assertNotIn("lotus.js", html)
+        self.assertNotIn("cdn.jsdelivr.net", html)
+        self.assertNotIn("unpkg.com", html)
+        self.assertNotIn("importmap", html)
 
     def test_generated_human_photos_are_not_public(self) -> None:
         home_status, _, home = self.fetch_granted("/")

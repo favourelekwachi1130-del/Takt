@@ -244,6 +244,9 @@
     if (window.taktDuoPairs && typeof window.taktDuoPairs.playWhenVisible === "function") {
       window.taktDuoPairs.playWhenVisible();
     }
+    if (typeof window.taktDuoViewerBoot === "function") {
+      window.taktDuoViewerBoot();
+    }
   }
 
   function noteActivity() {
@@ -654,8 +657,19 @@
         copy.textContent = next.getAttribute("data-copy") || "";
         copy.setAttribute("aria-labelledby", next.id);
       }
+      if (window.taktDuoViewer && typeof window.taktDuoViewer.setMode === "function") {
+        window.taktDuoViewer.setMode(mode);
+      }
+      var hint = stage.querySelector("[data-duo-hint]");
+      if (hint) hint.classList.add("interacted");
       if (focusTab) next.focus();
     }
+
+    stage.addEventListener("takt-duo-mode", function (event) {
+      var mode = event.detail && event.detail.mode;
+      var next = stage.querySelector('[data-duo-mode="' + mode + '"]');
+      if (next) selectMode(next, false);
+    });
 
     for (var t = 0; t < tabs.length; t += 1) {
       tabs[t].addEventListener("pointerdown", function (event) {
