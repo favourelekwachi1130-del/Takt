@@ -36,11 +36,23 @@ final class TaktListenerStressTests: XCTestCase {
         try XCTSkipIf(voices.isEmpty, "No on-device English speech voice is installed.")
 
         let full = ProcessInfo.processInfo.environment["TAKT_STRESS_FULL"] == "1"
+        executionTimeAllowance = full ? 600 : 90
         let report = await TaktListenerStressRunner.runSynthesizedSpeech(transcribe: full)
         print(report.text)
         XCTAssertFalse(report.scores.isEmpty)
 
+        let synthesisFailed = report.scores.allSatisfy { score in
+            score.notes.contains { $0.hasPrefix("Speech synthesis failed") }
+        }
+        if synthesisFailed, !full {
+            throw XCTSkip("On-device speech synthesis produced no audio on this simulator.")
+        }
+
         for score in report.scores {
+            XCTAssertFalse(
+                score.notes.contains { $0.hasPrefix("Speech synthesis failed") },
+                score.notes.joined(separator: " ")
+            )
             XCTAssertGreaterThanOrEqual(score.soundHitRate, 0.5, score.summaryLine)
             if full, let wer = score.wordErrorRate {
                 XCTAssertLessThan(wer, 0.65, score.summaryLine)

@@ -46,6 +46,9 @@ enum TaktSpeechFixtureRenderer {
         return try await write(utterance)
     }
 
+    /// Simulator speech can stall without calling back. CI must not wait on that.
+    static let renderTimeout: TimeInterval = 8
+
     static func writeCAF(_ samples: [Float], to url: URL) throws {
         guard let format = AVAudioFormat(
             commonFormat: .pcmFormatFloat32,
@@ -68,37 +71,59 @@ enum TaktSpeechFixtureRenderer {
     }
 
     private static func write(_ utterance: AVSpeechUtterance) async throws -> [Float] {
-        try await withCheckedThrowingContinuation { continuation in
+        let samples: [Float] = try await withCheckedThrowingContinuation { continuation in
             let box = WriteBox()
-            box.synthesizer.write(utterance) { buffer in
-                guard let pcm = buffer as? AVAudioPCMBuffer else { return }
-                if pcm.frameLength == 0 {
-                    box.finish(continuation)
-                    return
-                }
-                box.samples.append(contentsOf: TaktAudioResampler.mono16kSamples(from: pcm))
-            }
             box.retainUntilFinished = box
-            DispatchQueue.global().asyncAfter(deadline: .now() + 20) {
-                box.finish(continuation, fallback: box.samples)
+            // Arm the timeout before write(). On the simulator, write() can block
+            // and never call back, so a timeout scheduled afterward never starts.
+            DispatchQueue.global(qos: .userInitiated).asyncAfter(deadline: .now() + renderTimeout) {
+                DispatchQueue.main.async {
+                    box.synthesizer.stopSpeaking(at: .immediate)
+                }
+                box.finish(continuation)
+            }
+            DispatchQueue.main.async {
+                box.synthesizer.write(utterance) { buffer in
+                    guard let pcm = buffer as? AVAudioPCMBuffer else { return }
+                    if pcm.frameLength == 0 {
+                        box.finish(continuation)
+                        return
+                    }
+                    box.append(TaktAudioResampler.mono16kSamples(from: pcm))
+                }
             }
         }
+        guard samples.count >= Int(TaktAudioResampler.whisperSampleRate * 0.2) else {
+            throw TaktSpeechFixtureError.noAudio
+        }
+        return samples
     }
+}
+
+enum TaktSpeechFixtureError: Error {
+    case noAudio
 }
 
 private final class WriteBox: @unchecked Sendable {
     let synthesizer = AVSpeechSynthesizer()
-    var samples: [Float] = []
+    private var samples: [Float] = []
     var retainUntilFinished: WriteBox?
     private let lock = NSLock()
     private var finished = false
 
-    func finish(_ continuation: CheckedContinuation<[Float], Error>, fallback: [Float]? = nil) {
+    func append(_ chunk: [Float]) {
+        lock.lock()
+        defer { lock.unlock() }
+        guard !finished else { return }
+        samples.append(contentsOf: chunk)
+    }
+
+    func finish(_ continuation: CheckedContinuation<[Float], Error>) {
         lock.lock()
         defer { lock.unlock() }
         guard !finished else { return }
         finished = true
         retainUntilFinished = nil
-        continuation.resume(returning: fallback ?? samples)
+        continuation.resume(returning: samples)
     }
 }
