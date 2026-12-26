@@ -1,8 +1,8 @@
 import Foundation
 import Speech
 
-/// User-facing listening engine. Automatic prefers a downloaded local model,
-/// then the other local model, then Apple's on-device recognizer.
+/// User-facing listening engine. Enhanced is the local path. Apple on-device
+/// is the shuttle when the local models cannot load.
 enum TaktSpeechEngineKind: String, CaseIterable, Identifiable, Sendable {
     case automatic
     case fluidAudio
@@ -11,23 +11,32 @@ enum TaktSpeechEngineKind: String, CaseIterable, Identifiable, Sendable {
 
     var id: String { rawValue }
 
+    /// Settings shows one local choice and Apple on-device. Older Enhanced and
+    /// Alternate picks map onto Enhanced.
+    static let pickerCases: [TaktSpeechEngineKind] = [.automatic, .appleOnDevice]
+
+    var pickerValue: TaktSpeechEngineKind {
+        switch self {
+        case .automatic, .fluidAudio, .whisperKit:
+            return .automatic
+        case .appleOnDevice:
+            return .appleOnDevice
+        }
+    }
+
     var displayName: String {
         switch self {
-        case .automatic: return "Automatic"
-        case .fluidAudio: return "Enhanced"
-        case .whisperKit: return "Alternate"
-        case .appleOnDevice: return "Apple on-device"
+        case .automatic, .fluidAudio, .whisperKit:
+            return "Enhanced"
+        case .appleOnDevice:
+            return "Apple on-device"
         }
     }
 
     var settingsFooter: String {
         switch self {
-        case .automatic:
-            return "Tries the stronger local multilingual model first, then Enhanced, then Apple on-device speech. First use may download model weights. Meeting audio never leaves this iPhone."
-        case .fluidAudio:
-            return "Enhanced listening on this iPhone. If the model cannot load, Takt falls back to Alternate, then Apple on-device speech."
-        case .whisperKit:
-            return "Alternate listening on this iPhone. If the model cannot load, Takt falls back to Enhanced, then Apple on-device speech."
+        case .automatic, .fluidAudio, .whisperKit:
+            return "Enhanced listening stays on this iPhone. If it cannot load, Takt uses Apple on-device speech."
         case .appleOnDevice:
             return "Apple's on-device speech recognizer. Meeting audio stays on this iPhone."
         }
@@ -110,12 +119,8 @@ enum TaktSpeechEngineSelector {
     /// local picks still end with Apple on-device so a missing model download
     /// does not strand listening.
     static func candidateOrder(for preference: TaktSpeechEngineKind) -> [TaktSpeechEngineKind] {
-        switch preference {
-        case .automatic:
-            return [.whisperKit, .fluidAudio, .appleOnDevice]
-        case .fluidAudio:
-            return [.fluidAudio, .whisperKit, .appleOnDevice]
-        case .whisperKit:
+        switch preference.pickerValue {
+        case .automatic, .fluidAudio, .whisperKit:
             return [.whisperKit, .fluidAudio, .appleOnDevice]
         case .appleOnDevice:
             return [.appleOnDevice]
@@ -185,7 +190,7 @@ enum TaktSpeechEnginePreference {
     static var current: TaktSpeechEngineKind {
         get {
             let raw = UserDefaults.standard.string(forKey: TaktUserSettings.speechEngineKey)
-            return TaktSpeechEngineKind(rawValue: raw ?? "") ?? .automatic
+            return (TaktSpeechEngineKind(rawValue: raw ?? "") ?? .automatic).pickerValue
         }
         set {
             UserDefaults.standard.set(newValue.rawValue, forKey: TaktUserSettings.speechEngineKey)

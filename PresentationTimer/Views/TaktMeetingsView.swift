@@ -18,13 +18,20 @@ struct TaktMeetingsView: View {
 
     var body: some View {
         NavigationStack {
-            List {
-                recoverySection
-                listenSection
-                if !store.knowledge.isEmpty {
-                    knowledgeSection
+            TaktFoldSplit {
+                meetingsList(includeListen: true, includeHistory: true)
+            } primary: {
+                if assistant.isCapturingMeeting || assistant.isFinishing {
+                    meetingsList(includeListen: true, includeHistory: false, includeListenActions: false)
+                } else {
+                    meetingsList(includeListen: false, includeHistory: false, watchOnly: true)
                 }
-                meetingsSection
+            } secondary: {
+                if assistant.isCapturingMeeting || assistant.isFinishing {
+                    meetingsList(includeListen: false, includeHistory: true, includeStop: true)
+                } else {
+                    meetingsList(includeListen: true, includeHistory: true)
+                }
             }
             .navigationTitle("Meetings")
             .toolbar {
@@ -45,7 +52,6 @@ struct TaktMeetingsView: View {
                     } label: {
                         Label("Meeting Actions", systemImage: "ellipsis.circle")
                     }
-                    .labelStyle(.iconOnly)
                 }
             }
             .sheet(item: $selected) { meeting in
@@ -58,6 +64,46 @@ struct TaktMeetingsView: View {
                 TaktKnowledgeEditorView(card: nil)
             }
             .onAppear { assistant.refreshHardware() }
+        }
+    }
+
+    private func meetingsList(
+        includeListen: Bool,
+        includeHistory: Bool,
+        watchOnly: Bool = false,
+        includeListenActions: Bool = true,
+        includeStop: Bool = false
+    ) -> some View {
+        List {
+            if includeListen {
+                if includeListenActions {
+                    recoverySection
+                }
+                listenSection(includeActions: includeListenActions)
+            } else if includeStop {
+                Section {
+                    stopListeningButton
+                }
+            } else if watchOnly {
+                Section("Listen") {
+                    if let latest = store.meetings.first(where: { !$0.isUnfinished }) {
+                        Text(latest.title)
+                            .font(.title2.weight(.semibold))
+                        Text(meetingLine(latest))
+                            .font(.subheadline)
+                            .foregroundStyle(.secondary)
+                    } else {
+                        Text("Listen")
+                            .font(.title3.weight(.semibold))
+                    }
+                }
+            }
+            if includeHistory {
+                if !store.knowledge.isEmpty {
+                    knowledgeSection
+                }
+                meetingsSection
+            }
         }
     }
 
@@ -114,17 +160,19 @@ struct TaktMeetingsView: View {
         }
     }
 
-    private var listenSection: some View {
+    private func listenSection(includeActions: Bool) -> some View {
         Section {
             if assistant.isCapturingMeeting || assistant.isFinishing {
-                listeningCard
+                listeningCard(showsStop: includeActions)
             } else {
                 startCard
             }
         } header: {
             Text("Listen")
         } footer: {
-            Text("Audio stays on this iPhone. Start after the room knows you are listening. Stop and Interpret opens the recap.")
+            if includeActions {
+                Text("Audio stays on this iPhone. Start after the room knows you are listening. Stop and Interpret opens the recap.")
+            }
         }
     }
 
@@ -238,7 +286,21 @@ struct TaktMeetingsView: View {
     private var listeningHeadline: String {
         if assistant.isFinishing { return "Finishing" }
         if assistant.isPausedForInterruption { return "Paused" }
+        if assistant.listenStatus == "Preparing listening…" { return "Preparing" }
         return "Listening"
+    }
+
+    private var listeningPlaceholder: String {
+        if assistant.isFinishing { return "Finishing the transcript…" }
+        if let status = assistant.listenStatus, !status.isEmpty {
+            return status
+        }
+        return "Waiting for speech…"
+    }
+
+    private func capturedSoundSummary(_ events: [TaktCapturedSound]) -> String {
+        let names = events.suffix(4).map(\.kind.displayName)
+        return names.joined(separator: " · ")
     }
 
     private func recoveryCopy(for meeting: TaktMeetingRecord) -> String {
@@ -250,7 +312,7 @@ struct TaktMeetingsView: View {
         return "\(count) \(lineWord) were saved. Resume listening to keep this meeting, or interpret it."
     }
 
-    private var listeningCard: some View {
+    private func listeningCard(showsStop: Bool) -> some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(alignment: .center, spacing: 10) {
                 TaktListeningMark()
@@ -283,8 +345,18 @@ struct TaktMeetingsView: View {
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
-            if let status = assistant.listenStatus {
+            if let notice = assistant.soundNotice {
+                Label(notice, systemImage: assistant.voiceActive ? "waveform" : "ear")
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(.primary)
+                    .accessibilityAddTraits(.updatesFrequently)
+            } else if let status = assistant.listenStatus {
                 Text(status)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+            if !assistant.capturedSounds.isEmpty {
+                Text(capturedSoundSummary(assistant.capturedSounds))
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
@@ -294,7 +366,7 @@ struct TaktMeetingsView: View {
                     .foregroundStyle(.red)
             }
             if assistant.liveLines.isEmpty && assistant.partialText.isEmpty {
-                Text(assistant.isFinishing ? "Finishing the transcript…" : "Waiting for speech…")
+                Text(listeningPlaceholder)
                     .foregroundStyle(.secondary)
             } else {
                 TaktMeetingChatTranscript(
@@ -311,24 +383,30 @@ struct TaktMeetingsView: View {
             if assistant.isFinishing {
                 finishingProgress(assistant.stopPhase.progressCopy(fraction: assistant.stopProgressFraction) ?? "Finishing the transcript…")
             }
-            Button {
-                HapticsService.listenStopped()
-                Task {
-                    if let finished = await assistant.stopAndInterpret() {
-                        selected = finished
-                        consent = false
-                    }
-                }
-            } label: {
-                Text(assistant.isFinishing ? "Finishing…" : "Stop and Interpret")
-                    .frame(maxWidth: .infinity)
+            if showsStop {
+                stopListeningButton
             }
-            .buttonStyle(.borderedProminent)
-            .controlSize(.large)
-            .tint(TaktTheme.accent)
-            .disabled(assistant.isFinishing)
-            .accessibilityHint("Stops listening, finishes the transcript, and opens the recap.")
         }
+    }
+
+    private var stopListeningButton: some View {
+        Button {
+            HapticsService.listenStopped()
+            Task {
+                if let finished = await assistant.stopAndInterpret() {
+                    selected = finished
+                    consent = false
+                }
+            }
+        } label: {
+            Text(assistant.isFinishing ? "Finishing…" : "Stop and Interpret")
+                .frame(maxWidth: .infinity)
+        }
+        .buttonStyle(.borderedProminent)
+        .controlSize(.large)
+        .tint(TaktTheme.accent)
+        .disabled(assistant.isFinishing)
+        .accessibilityHint("Stops listening, finishes the transcript, and opens the recap.")
     }
 
     private func finishingProgress(_ copy: String) -> some View {
@@ -409,6 +487,7 @@ struct TaktMeetingRecapView: View {
                 if let meeting = draft {
                     interpretationSection(meeting)
                     transcriptSection(meeting)
+                    soundsSection(meeting)
                     citedNotes(meeting)
                     noteSection("Remembered from earlier meetings", meeting.interpretation?.remembered ?? [])
                     audioSection(meeting)
@@ -426,7 +505,7 @@ struct TaktMeetingRecapView: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Done") {
+                    Button("Done", systemImage: "checkmark") {
                         persist()
                         dismiss()
                     }
@@ -456,10 +535,10 @@ struct TaktMeetingRecapView: View {
                     .navigationTitle("Edit Note")
                     .toolbar {
                         ToolbarItem(placement: .cancellationAction) {
-                            Button("Cancel") { editingNote = nil }
+                            Button("Cancel", systemImage: "xmark") { editingNote = nil }
                         }
                         ToolbarItem(placement: .confirmationAction) {
-                            Button("Save") { applyEdit() }
+                            Button("Save", systemImage: "checkmark") { applyEdit() }
                         }
                     }
                 }
@@ -553,6 +632,27 @@ struct TaktMeetingRecapView: View {
             editableNotes("Decisions", decisions, bucket: .decision)
             editableNotes("Actions", actions, bucket: .action)
             editableNotes("Open questions", questions, bucket: .question)
+        }
+    }
+
+    @ViewBuilder
+    private func soundsSection(_ meeting: TaktMeetingRecord) -> some View {
+        let events = meeting.soundEvents ?? []
+        if !events.isEmpty {
+            Section("Sounds") {
+                ForEach(events) { event in
+                    HStack {
+                        Text(event.kind.displayName)
+                        Spacer()
+                        Text(TaktTimeDisplay.elapsedClock(event.startedAt))
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                            .monospacedDigit()
+                    }
+                    .accessibilityElement(children: .combine)
+                    .accessibilityLabel("\(event.kind.displayName) at \(TaktTimeDisplay.elapsedClock(event.startedAt))")
+                }
+            }
         }
     }
 
@@ -863,47 +963,9 @@ struct TaktMeetingChatTranscript: View {
 
     private func transcriptToolbar(mixedLanguages: Bool, typedNames: Bool) -> some View {
         VStack(alignment: .leading, spacing: 8) {
-            HStack(spacing: 4) {
-                toolbarToggle(
-                    title: "Time",
-                    systemImage: "clock",
-                    isOn: display.showsTimestamps,
-                    hint: display.showsTimestamps ? "Hides timestamps" : "Shows timestamps"
-                ) {
-                    display.toggleTimestamps()
-                    persistDisplay()
-                }
-                toolbarToggle(
-                    title: "Speakers",
-                    systemImage: "person.2",
-                    isOn: display.showsSpeakerLabels,
-                    hint: display.showsSpeakerLabels ? "Hides speaker labels" : "Shows speaker labels"
-                ) {
-                    display.toggleSpeakerLabels()
-                    persistDisplay()
-                }
-                if mixedLanguages {
-                    toolbarToggle(
-                        title: "Language",
-                        systemImage: "globe",
-                        isOn: display.showsLanguageTags,
-                        hint: display.showsLanguageTags ? "Hides language tags" : "Shows language tags"
-                    ) {
-                        display.toggleLanguageTags()
-                        persistDisplay()
-                    }
-                }
-                toolbarToggle(
-                    title: display.collapsesClusters ? "Expand" : "Collapse",
-                    systemImage: display.collapsesClusters ? "rectangle.expand.vertical" : "rectangle.compress.vertical",
-                    isOn: display.collapsesClusters,
-                    hint: display.collapsesClusters ? "Expands speaker turns" : "Collapses speaker turns"
-                ) {
-                    display.toggleCollapsedClusters()
-                    expandedClusterIDs.removeAll()
-                    persistDisplay()
-                }
-                Spacer(minLength: 0)
+            ViewThatFits(in: .horizontal) {
+                transcriptToggleRow(mixedLanguages: mixedLanguages)
+                transcriptToggleGrid(mixedLanguages: mixedLanguages)
             }
             if typedNames {
                 Picker("Speaker names", selection: Binding(
@@ -921,6 +983,62 @@ struct TaktMeetingChatTranscript: View {
             }
         }
         .accessibilityElement(children: .contain)
+    }
+
+    private func transcriptToggleRow(mixedLanguages: Bool) -> some View {
+        HStack(spacing: 4) {
+            transcriptToggles(mixedLanguages: mixedLanguages)
+            Spacer(minLength: 0)
+        }
+    }
+
+    private func transcriptToggleGrid(mixedLanguages: Bool) -> some View {
+        LazyVGrid(columns: [GridItem(.adaptive(minimum: 44), spacing: 4)], alignment: .leading, spacing: 4) {
+            transcriptToggles(mixedLanguages: mixedLanguages)
+        }
+    }
+
+    @ViewBuilder
+    private func transcriptToggles(mixedLanguages: Bool) -> some View {
+        toolbarToggle(
+            title: "Time",
+            systemImage: "clock",
+            isOn: display.showsTimestamps,
+            hint: display.showsTimestamps ? "Hides timestamps" : "Shows timestamps"
+        ) {
+            display.toggleTimestamps()
+            persistDisplay()
+        }
+        toolbarToggle(
+            title: "Speakers",
+            systemImage: "person.2",
+            isOn: display.showsSpeakerLabels,
+            hint: display.showsSpeakerLabels ? "Hides speaker labels" : "Shows speaker labels"
+        ) {
+            display.toggleSpeakerLabels()
+            persistDisplay()
+        }
+        if mixedLanguages {
+            toolbarToggle(
+                title: "Language",
+                systemImage: "globe",
+                isOn: display.showsLanguageTags,
+                hint: display.showsLanguageTags ? "Hides language tags" : "Shows language tags"
+            ) {
+                display.toggleLanguageTags()
+                persistDisplay()
+            }
+        }
+        toolbarToggle(
+            title: display.collapsesClusters ? "Expand" : "Collapse",
+            systemImage: display.collapsesClusters ? "rectangle.expand.vertical" : "rectangle.compress.vertical",
+            isOn: display.collapsesClusters,
+            hint: display.collapsesClusters ? "Expands speaker turns" : "Collapses speaker turns"
+        ) {
+            display.toggleCollapsedClusters()
+            expandedClusterIDs.removeAll()
+            persistDisplay()
+        }
     }
 
     private func toolbarToggle(
@@ -1195,10 +1313,10 @@ struct TaktKnowledgeEditorView: View {
             .navigationTitle(card == nil ? "Add Knowledge" : "Edit Knowledge")
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("Cancel") { dismiss() }
+                    Button("Cancel", systemImage: "xmark") { dismiss() }
                 }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Save") { save() }
+                    Button("Save", systemImage: "checkmark") { save() }
                         .disabled(note.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                 }
             }

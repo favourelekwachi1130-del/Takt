@@ -37,8 +37,8 @@ stay on the iPhone and read back as Messages.
   Takt restores the unfinished meeting and continues listening when that is still
   safe. Live sample memory stays bounded; the CAF file keeps the opening. Recaps can
   be corrected, and you can add people, projects, vocabulary, and standing decisions.
-  Listening uses a local model when one is available, then Apple on-device speech.
-  Automatic prefers the stronger local multilingual model. Stop re-reads the saved
+  Listening uses Enhanced on-device models when they can load, then Apple on-device
+  speech. Settings shows those two choices. Stop re-reads the saved
   recording. Saved vocabulary can hint the decoder. The meeting transcript is verbatim
   in the language that was spoken.
   Each line is tagged with that language when the engine or on-device text detection
@@ -169,6 +169,8 @@ xcodebuild \
   -destination 'platform=iOS Simulator,name=iPhone 17' \
   test
 ```
+
+CI also boots the iPhone Duo simulator, launches Takt there, and uploads a screenshot. The unit tests run on the iPhone 17 simulator.
 
 ## Repository layout
 

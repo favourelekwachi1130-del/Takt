@@ -49,6 +49,9 @@ final class TaktMeetingAssistant: ObservableObject {
     @Published private(set) var hardware = TaktMagSafeListener.status()
     @Published private(set) var listenerCheckMessage: String?
     @Published private(set) var speakerSense: TaktSpeakerSense = .pause
+    @Published private(set) var soundNotice: String?
+    @Published private(set) var capturedSounds: [TaktCapturedSound] = []
+    @Published private(set) var voiceActive = false
     @Published private(set) var interpreterCapability: TaktMeetingInterpreterCapability = .localChildModelNotInstalled
     @Published private(set) var resumeDecision: TaktListenResumeDecision = .none
 
@@ -290,6 +293,7 @@ final class TaktMeetingAssistant: ObservableObject {
         startedAt = meeting.startedAt
         elapsed = max(0, now().timeIntervalSince(meeting.startedAt))
         speakerSense = meeting.speakerSense ?? .pause
+        capturedSounds = meeting.soundEvents ?? []
         lastFinishedMeeting = nil
     }
 
@@ -304,15 +308,19 @@ final class TaktMeetingAssistant: ObservableObject {
             elapsed = 0
             speakerSense = .pause
             liveSegments = []
+            soundNotice = nil
+            capturedSounds = []
+            voiceActive = false
         } else {
             elapsed = max(0, now().timeIntervalSince(meeting.startedAt))
+            capturedSounds = meeting.soundEvents ?? []
         }
         lastError = nil
         lastStopWarning = nil
         lastFinishedMeeting = nil
         isPausedForInterruption = false
         isListening = true
-        listenStatus = resetTranscript ? nil : "Listening again."
+        listenStatus = "Preparing listening…"
         var live = meeting
         live.listeningWasActive = true
         live.lastLiveCaptureAt = now()
@@ -330,6 +338,7 @@ final class TaktMeetingAssistant: ObservableObject {
             }
         }
         TaktMeetingSampleStore.shared.start()
+        startVoiceSense()
         startLiveDiarization()
 
         let recordingURL = meeting.audioFileName.map { store.audioFileURL(named: $0) }
@@ -396,6 +405,7 @@ final class TaktMeetingAssistant: ObservableObject {
         }
         meeting.lines = lines
         meeting.speakerSense = speakerSense
+        meeting.soundEvents = capturedSounds
         meeting.lastLiveCaptureAt = now()
         meeting.listeningWasActive = true
         activeMeeting = meeting
@@ -514,6 +524,7 @@ final class TaktMeetingAssistant: ObservableObject {
             TaktMeetingAudioLoader.mergeResumeSidecarIfNeeded(onto: store.audioFileURL(named: name))
             store.protectRecordingAudio(named: name)
         }
+        stopVoiceSense()
         TaktMeetingSampleStore.shared.stop()
     }
 
@@ -534,6 +545,7 @@ final class TaktMeetingAssistant: ObservableObject {
             partialLanguage = nil
         }
         meeting.lines = lines
+        meeting.soundEvents = capturedSounds
         meeting.endedAt = nil
         meeting.listeningWasActive = false
         meeting.lastLiveCaptureAt = now()
@@ -611,6 +623,7 @@ final class TaktMeetingAssistant: ObservableObject {
             activeSource = nil
         }
         TaktListenStatusRelay.setHandler(nil)
+        stopVoiceSense()
         if let name = activeMeeting?.audioFileName {
             TaktMeetingAudioLoader.mergeResumeSidecarIfNeeded(onto: store.audioFileURL(named: name))
             store.protectStoredAudio(named: name)
@@ -635,6 +648,7 @@ final class TaktMeetingAssistant: ObservableObject {
         }
         meeting.endedAt = now()
         meeting.lines = liveLines
+        meeting.soundEvents = capturedSounds
         store.upsert(meeting)
 
         let recovered = await recoverTranscriptAndTurns(meeting: meeting, liveLines: liveLines)
@@ -652,6 +666,7 @@ final class TaktMeetingAssistant: ObservableObject {
         liveSegments = []
         listenStatus = nil
         liveListenStore.clear()
+        stopVoiceSense()
         TaktMeetingSampleStore.shared.stop()
         finishStopProgress()
         return meeting
@@ -687,6 +702,7 @@ final class TaktMeetingAssistant: ObservableObject {
         }
         lastFinishedMeeting = recovered
         liveListenStore.clear()
+        stopVoiceSense()
         finishStopProgress()
         return recovered
     }
@@ -748,7 +764,27 @@ final class TaktMeetingAssistant: ObservableObject {
                     incoming: spans,
                     windowStart: window.startOffset
                 )
-                self.applyLiveSegments(shifted, windowStart: window.startOffset)
+                let prior = self.liveSegments.filter { $0.end < window.startOffset }
+                let identified = TaktVoiceIdentity.unify(
+                    prior + shifted,
+                    samples: window.samples,
+                    sampleStart: window.startOffset
+                )
+                var remap: [String: String] = [:]
+                for (old, next) in zip(prior, identified.prefix(prior.count)) {
+                    remap[old.clusterID] = next.clusterID
+                }
+                self.liveSegments = self.liveSegments.map { span in
+                    var next = span
+                    if let mapped = remap[span.clusterID] {
+                        next.clusterID = mapped
+                    }
+                    return next
+                }
+                self.applyLiveSegments(
+                    Array(identified.suffix(shifted.count)),
+                    windowStart: window.startOffset
+                )
             }
         }
     }
@@ -793,7 +829,46 @@ final class TaktMeetingAssistant: ObservableObject {
         let sensed = await sensedTurns(for: recovered, liveLines: recovered.lines)
         recovered.lines = TaktMeetingChat.restoreSpeakerLabels(from: previousLines, onto: sensed.lines)
         recovered.speakerSense = sensed.sense
+        recovered.soundEvents = capturedSounds.isEmpty ? recovered.soundEvents : capturedSounds
         return (recovered, lastStopWarning)
+    }
+
+    private func startVoiceSense() {
+        TaktMeetingVoiceSense.shared.setUpdateHandler { [weak self] snapshot in
+            Task { @MainActor in
+                self?.applyVoiceSense(snapshot)
+            }
+        }
+        TaktMeetingVoiceSense.shared.start()
+    }
+
+    private func stopVoiceSense() {
+        let events = TaktMeetingVoiceSense.shared.stop()
+        TaktMeetingVoiceSense.shared.setUpdateHandler(nil)
+        if !events.isEmpty {
+            capturedSounds = events
+        }
+        voiceActive = false
+        soundNotice = nil
+        guard var meeting = activeMeeting else { return }
+        meeting.soundEvents = capturedSounds
+        activeMeeting = meeting
+        store.upsert(meeting)
+    }
+
+    private func applyVoiceSense(_ snapshot: TaktVoiceSenseSnapshot) {
+        guard isListening else { return }
+        let firstVoice = snapshot.voiceActive && !voiceActive
+        soundNotice = snapshot.notice
+        capturedSounds = snapshot.events
+        voiceActive = snapshot.voiceActive
+        if firstVoice {
+            HapticsService.voiceDetected()
+        }
+        if var meeting = activeMeeting {
+            meeting.soundEvents = capturedSounds
+            activeMeeting = meeting
+        }
     }
 
     private func interpretAndLearn(_ meeting: TaktMeetingRecord) async -> TaktMeetingRecord {
@@ -913,13 +988,17 @@ final class TaktMeetingAssistant: ObservableObject {
                     let full = await diarizer.diarize(samples: liveWindow)
                     if !full.isEmpty {
                         let offset = max(0, TaktMeetingSampleStore.shared.capturedDuration - Double(liveWindow.count) / TaktAudioResampler.whisperSampleRate)
-                        segments = full.map {
-                            TaktTimedSpeaker(
-                                clusterID: $0.clusterID,
-                                start: $0.start + offset,
-                                end: $0.end + offset
-                            )
-                        }
+                        segments = TaktVoiceIdentity.unify(
+                            full.map {
+                                TaktTimedSpeaker(
+                                    clusterID: $0.clusterID,
+                                    start: $0.start + offset,
+                                    end: $0.end + offset
+                                )
+                            },
+                            samples: liveWindow,
+                            sampleStart: offset
+                        )
                         sense = .diarization
                     }
                 }
@@ -945,6 +1024,7 @@ final class TaktMeetingAssistant: ObservableObject {
         isListening = false
         isPausedForInterruption = false
         activeSource = nil
+        stopVoiceSense()
         TaktMeetingSampleStore.shared.stop()
         microphoneGate.release(.meeting)
         persistListenSnapshot(listeningActive: false, userStopped: false, interruptionPaused: false)
@@ -982,7 +1062,8 @@ final class TaktMeetingAssistant: ObservableObject {
         if total <= TaktMeetingAudioLoader.fullDiarizationSeconds {
             let samples = TaktMeetingAudioLoader.mono16kSamples(from: url)
             if !samples.isEmpty {
-                return await diarizer.diarize(samples: samples)
+                let spans = await diarizer.diarize(samples: samples)
+                return TaktVoiceIdentity.unify(spans, samples: samples)
             }
         }
         return await diarizeRecordingWindows(meeting: meeting)
@@ -1002,10 +1083,15 @@ final class TaktMeetingAssistant: ObservableObject {
             let samples = TaktMeetingAudioLoader.mono16kSamples(from: url, start: start, duration: window)
             if samples.isEmpty { break }
             let local = await diarizer.diarize(samples: samples)
-            spans.append(contentsOf: TaktSpeakerTurns.stitch(
+            let stitched = TaktSpeakerTurns.stitch(
                 existing: spans,
                 incoming: local,
                 windowStart: start
+            )
+            spans.append(contentsOf: TaktVoiceIdentity.unify(
+                stitched,
+                samples: samples,
+                sampleStart: start
             ))
             if start + window >= total { break }
             start += hop
@@ -1134,6 +1220,13 @@ final class TaktMeetingAssistant: ObservableObject {
     private func ingest(_ chunk: TaktTranscriptChunk) {
         let text = chunk.text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !text.isEmpty else { return }
+        if listenStatus == "Preparing listening…"
+            || listenStatus == "Trying another listening path on this iPhone."
+            || listenStatus == "Using Apple on-device speech."
+            || listenStatus == "Voice detected."
+            || listenStatus == "Music detected." {
+            listenStatus = "Listening."
+        }
         if chunk.isFinal {
             let spokenAt: Date
             if let offset = chunk.audioOffset, let startedAt {

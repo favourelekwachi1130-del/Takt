@@ -29,5 +29,8 @@ final class TaktLiveSessionTests: XCTestCase {
         XCTAssertEqual(TaktIslandCraft.compactMarkSize, 22)
         XCTAssertLessThanOrEqual(TaktIslandCraft.limitedMarkSize, 28)
         XCTAssertLessThanOrEqual(TaktIslandCraft.minimalMarkSize, 28)
+        XCTAssertLessThan(TaktIslandCraft.limitedTimerWidth, TaktIslandCraft.compactTimerWidth)
+        XCTAssertLessThan(TaktIslandCraft.limitedTimerWidth, TaktIslandCraft.meetingTimerWidth)
+        XCTAssertLessThanOrEqual(TaktIslandCraft.limitedTimerWidth, 32)
     }
 }

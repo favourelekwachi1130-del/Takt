@@ -6,19 +6,40 @@ on:
   pull_request:
     branches: [main, master]
 
+concurrency:
+  group: ios-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   build-test:
     runs-on: xcode-27
+    timeout-minutes: 40
     steps:
       - name: Checkout
         uses: actions/checkout@v4
 
       - name: Build and test
+        env:
+          TEST_RUNNER_TAKT_CI_SKIP_SYNTH: "1"
         run: |
           set -o pipefail
           xcodebuild \
             -project PresentationTimer.xcodeproj \
             -scheme PresentationTimer \
             -destination 'platform=iOS Simulator,name=iPhone 17' \
-            -quiet \
+            -derivedDataPath build/ci \
             test
+
+      - name: Launch Takt on the iPhone Duo simulator
+        run: |
+          set -o pipefail
+          chmod +x scripts/ci_duo_simulator.sh
+          ./scripts/ci_duo_simulator.sh
+
+      - name: Upload iPhone Duo simulator screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: iphone-duo-simulator
+          path: ci-artifacts/duo/
+          if-no-files-found: warn

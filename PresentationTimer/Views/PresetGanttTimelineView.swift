@@ -1,5 +1,4 @@
 import SwiftUI
-import UIKit
 
 /// Built-in **Gantt-style** presentation timeline (segment bars on a shared time axis) plus PNG / Markdown export.
 struct PresetGanttTimelineView: View {
@@ -68,7 +67,6 @@ private struct PresetGanttChartBlock: View {
     /// When set (e.g. PNG export), skips `GeometryReader` so `ImageRenderer` gets a deterministic layout.
     var layoutWidth: CGFloat?
 
-    private let labelColumnWidth: CGFloat = 118
     private let durationColumnWidth: CGFloat = 44
     private let rowHeight: CGFloat = 44
     private let axisHeight: CGFloat = 28
@@ -119,6 +117,7 @@ private struct PresetGanttChartBlock: View {
 
     @ViewBuilder
     private func chartSectionContent(totalWidth: CGFloat) -> some View {
+        let labelColumnWidth = TaktWindowLayout.ganttLabelWidth(totalWidth: totalWidth)
         let chartWidth = max(1, totalWidth - labelColumnWidth - 8 - durationColumnWidth)
         VStack(alignment: .leading, spacing: 0) {
             timeAxis(width: chartWidth)
@@ -131,7 +130,8 @@ private struct PresetGanttChartBlock: View {
                     title: row.title,
                     start: row.start,
                     duration: row.duration,
-                    chartWidth: chartWidth
+                    chartWidth: chartWidth,
+                    labelColumnWidth: labelColumnWidth
                 )
             }
         }
@@ -177,7 +177,8 @@ private struct PresetGanttChartBlock: View {
         title: String,
         start: TimeInterval,
         duration: TimeInterval,
-        chartWidth: CGFloat
+        chartWidth: CGFloat,
+        labelColumnWidth: CGFloat
     ) -> some View {
         let startFrac = CGFloat(start / chartScale)
         let widthFrac = CGFloat(duration / chartScale)
@@ -332,7 +333,7 @@ enum PresetGanttImageExport {
         guard !preset.segments.isEmpty else { return nil }
         let card = PresetGanttShareCard(preset: preset)
         let renderer = ImageRenderer(content: card)
-        renderer.scale = UIScreen.main.scale
+        renderer.scale = TaktDisplayScale.current
         guard let uiImage = renderer.uiImage, let data = uiImage.pngData() else { return nil }
         let base = sanitizeFilename(preset.name)
         let url = FileManager.default.temporaryDirectory.appendingPathComponent("\(base)-timeline.png")
