@@ -104,7 +104,6 @@ final class TaktWhisperKitTranscriber: TaktSpeechTranscribing, @unchecked Sendab
     ) async throws {
         #if canImport(WhisperKit)
         try await TaktSpeechPermissions.requestMicrophone()
-        let kit = try await loadKit()
         let capture = TaktLiveAudioCapture()
         let samples = SampleBox()
         live.attach(capture: capture, samples: samples)
@@ -113,12 +112,14 @@ final class TaktWhisperKitTranscriber: TaktSpeechTranscribing, @unchecked Sendab
             samples.stopped = true
         }
 
+        // Record first so a slow or failed model download still keeps the meeting.
         try capture.start(
             preferMagSafeListener: preferMagSafeListener,
             recordingURL: recordingURL
         ) { buffer in
             samples.append(TaktAudioResampler.mono16kSamples(from: buffer))
         }
+        let kit = try await loadKit()
 
         var lastPartial = ""
         var lastLanguage: String?
@@ -280,11 +281,12 @@ final class TaktWhisperKitTranscriber: TaktSpeechTranscribing, @unchecked Sendab
             ?? TaktSpokenLanguage.detect(in: text)
         let rawSegments = results.flatMap(\.segments)
         let segments = rawSegments.compactMap { segment -> HeardSegment? in
-            if segment.noSpeechProb >= 0.6 { return nil }
             let piece = segment.text
                 .replacingOccurrences(of: "[BLANK_AUDIO]", with: "")
                 .trimmingCharacters(in: .whitespacesAndNewlines)
-            guard !piece.isEmpty else { return nil }
+            guard TaktWhisperSegmentFilter.keep(text: piece, noSpeechProb: Double(segment.noSpeechProb)) else {
+                return nil
+            }
             let pieceLanguage = TaktSpokenLanguage.detect(in: piece) ?? language
             return HeardSegment(
                 text: piece,
@@ -297,6 +299,9 @@ final class TaktWhisperKitTranscriber: TaktSpeechTranscribing, @unchecked Sendab
             return HeardWindow(text: text, language: language, segments: [])
         }
         let kept = segments.map(\.text).joined(separator: " ")
+        if kept.isEmpty, TaktWhisperSegmentFilter.keep(text: text, noSpeechProb: 0) {
+            return HeardWindow(text: text, language: language, segments: [])
+        }
         return HeardWindow(text: kept, language: language, segments: segments)
     }
 
@@ -361,6 +366,20 @@ final class TaktWhisperKitTranscriber: TaktSpeechTranscribing, @unchecked Sendab
         return chunks
     }
     #endif
+}
+
+/// Drops silence hallucinations without throwing away a real spoken window.
+enum TaktWhisperSegmentFilter {
+    static func keep(text: String, noSpeechProb: Double) -> Bool {
+        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return false }
+        if trimmed == "[BLANK_AUDIO]" { return false }
+        let words = trimmed.split { !$0.isLetter && !$0.isNumber }
+        if noSpeechProb >= 0.6, words.count <= 2 {
+            return false
+        }
+        return true
+    }
 }
 
 private struct HeardSegment {

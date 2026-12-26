@@ -115,16 +115,25 @@ final class TaktFluidAudioTranscriber: TaktSpeechTranscribing, @unchecked Sendab
     ) async throws {
         #if canImport(FluidAudio)
         try await TaktSpeechPermissions.requestMicrophone()
-        let models = try await AsrModels.downloadAndLoad(version: .ultra)
-        let manager = SlidingWindowAsrManager(config: .streaming)
-        try await manager.loadModels(models)
-        try await manager.startStreaming(source: .system)
-
         let capture = TaktLiveAudioCapture()
         live.attach(capture)
         state.cleanup = {
             capture.stop()
         }
+
+        let audioBox = FluidAudioBufferStream()
+        // Record first so a slow or failed model download still keeps the meeting.
+        try capture.start(
+            preferMagSafeListener: preferMagSafeListener,
+            recordingURL: recordingURL
+        ) { buffer in
+            audioBox.yield(buffer)
+        }
+
+        let models = try await AsrModels.downloadAndLoad(version: .ultra)
+        let manager = SlidingWindowAsrManager(config: .streaming)
+        try await manager.loadModels(models)
+        try await manager.startStreaming(source: .system)
 
         // Subscribe before audio so the opening windows are not missed.
         var lastConfirmed = ""
@@ -159,14 +168,6 @@ final class TaktFluidAudioTranscriber: TaktSpeechTranscribing, @unchecked Sendab
                     continuation.yield(TaktTranscriptChunk(text: volatile, isFinal: false, language: language))
                 }
             }
-        }
-
-        let audioBox = FluidAudioBufferStream()
-        try capture.start(
-            preferMagSafeListener: preferMagSafeListener,
-            recordingURL: recordingURL
-        ) { buffer in
-            audioBox.yield(buffer)
         }
 
         let feeder = Task {
