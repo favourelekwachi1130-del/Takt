@@ -14,6 +14,11 @@ final class TaktWindowLayoutTests: XCTestCase {
         XCTAssertFalse(TaktWindowLayout.usesTalkColumns(width: 669, height: 951))
     }
 
+    func testLaptopPoseUsesTalkPanes() {
+        XCTAssertTrue(TaktWindowLayout.usesTalkPanes(width: 669, height: 951))
+        XCTAssertFalse(TaktWindowLayout.usesTalkPanes(width: 466, height: 678))
+    }
+
     func testRingShrinksOnTheOuterDisplay() {
         let diameter = TaktWindowLayout.ringDiameter(preferred: 236, availableWidth: 320, availableHeight: 420)
         XCTAssertLessThan(diameter, 236)
@@ -43,6 +48,20 @@ final class TaktWindowLayoutTests: XCTestCase {
             verticalBar: nil
         )
         XCTAssertEqual(chrome.bottom, 83)
+    }
+
+    func testMiniBarMovesOffAHorizontalFold() {
+        let bounds = CGRect(x: 0, y: 0, width: 669, height: 951)
+        let bar = CGRect(x: 180, y: 430, width: 280, height: 72)
+        let fold = CGRect(x: 0, y: 455.5, width: 669, height: 40)
+        let placed = TaktWindowLayout.frameAvoidingReservedRegions(
+            bar,
+            divisions: [fold],
+            occlusions: [],
+            in: bounds
+        )
+        XCTAssertFalse(placed.intersects(fold))
+        XCTAssertTrue(bounds.contains(placed))
     }
 
     func testMiniBarMovesOffAVerticalFold() {

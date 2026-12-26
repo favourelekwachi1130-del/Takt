@@ -76,9 +76,18 @@ struct TaktTalkArrangement<Primary: View, Secondary: View>: View {
     }
 
     private var fallback: some View {
-        HStack(alignment: .center, spacing: 28) {
-            primary
-            secondary
+        GeometryReader { geo in
+            if geo.size.width > geo.size.height {
+                HStack(alignment: .center, spacing: 28) {
+                    primary
+                    secondary
+                }
+            } else {
+                VStack(spacing: 20) {
+                    primary
+                    secondary
+                }
+            }
         }
     }
 }

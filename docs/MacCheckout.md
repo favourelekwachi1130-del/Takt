@@ -58,7 +58,7 @@ Build with Xcode 27.1 or later so Takt can use the full outer and inner displays
 
 - Closed outer display, portrait and landscape
 - Open inner display, upright and turned
-- Partially folded, with the live talk and the floating timer clear of the hinge
+- Book pose, hinge vertical, and laptop pose, hinge horizontal, with the live talk and the floating timer clear of the hinge
 - Talks, Plans, and Meetings, including a live meeting and a minimized talk
 
-Layout follows the window size. The talk ring stacks on the compact outer display and sits beside the controls when the inner display is wider than it is tall.
+Layout follows the window size. The talk ring stacks on the compact outer display and sits beside the controls when the inner display is wider than it is tall. In laptop pose the ring stays on the upper half and the controls stay on the lower half.
