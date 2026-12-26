@@ -87,10 +87,6 @@ let transition = null;
 let ready = false;
 let currentMode = 'outer';
 const screens = {};
-const uiReferenceEye = new THREE.Vector3(0, 0, 40);
-const innerUIFrame = new THREE.Vector4(-7.89935, .34562 - 5.8974, 15.7987, 11.1035);
-const outerUIFrame = new THREE.Vector4(.23396, .27173 - 5.8974, 7.73936, 11.2513)
-  .multiplyScalar((uiReferenceEye.z - .24948) / (uiReferenceEye.z - .825538));
 const taktUIs = await loadTaktUIs();
 let uiTheme = 'talks';
 for (const kind of ['inner', 'outer']) {
@@ -99,23 +95,15 @@ for (const kind of ['inner', 'outer']) {
     const texture = new THREE.CanvasTexture(canvases[kind]);
     texture.colorSpace = THREE.SRGBColorSpace;
     texture.anisotropy = renderer.capabilities.getMaxAnisotropy();
+    texture.needsUpdate = true;
     defaultTextures[theme] = texture;
   }
   const material = new THREE.MeshBasicMaterial({ map: defaultTextures[uiTheme], toneMapped: false });
-  screens[kind] = {
-    material, defaultTextures,
-    frame: { value: (kind === 'inner' ? innerUIFrame : outerUIFrame).clone() },
-    gradient: { value: new THREE.Vector2(kind === 'inner' ? .5 : 0, kind === 'inner' ? 0 : 1) },
-    pixel: { value: new THREE.Vector2(1 / taktUIs[uiTheme][kind].width, 1 / taktUIs[uiTheme][kind].height) },
-  };
+  screens[kind] = { material, defaultTextures };
 }
 function showDefaultUI() {
-  for (const [kind, screen] of Object.entries(screens)) {
-    const texture = screen.defaultTextures[uiTheme];
-    screen.material.map = texture;
-    screen.pixel.value.set(1 / texture.image.width, 1 / texture.image.height);
-    screen.frame.value.copy(kind === 'inner' ? innerUIFrame : outerUIFrame);
-    screen.gradient.value.set(kind === 'inner' ? .5 : 0, kind === 'inner' ? 0 : 1);
+  for (const screen of Object.values(screens)) {
+    screen.material.map = screen.defaultTextures[uiTheme];
   }
 }
 
@@ -189,62 +177,9 @@ function resize() {
 new ResizeObserver(resize).observe(viewport);
 
 const screenShader = `
-uniform float foldAngle;
-uniform vec2 uiPixel;
-uniform vec4 uiFrame;
-uniform vec2 uiGradient;
-uniform vec3 uiReferenceEye;
-varying vec3 vUIPosition;
 vec3 screenColor() {
-  // Intersect the fixed front-view ray with the unfolded inner-screen plane.
-  float depth = (0.24948 - uiReferenceEye.z) / (vUIPosition.z - uiReferenceEye.z);
-  vec2 projected = uiReferenceEye.xy + (vUIPosition.xy - uiReferenceEye.xy) * depth;
-  vec2 sourceUV = (projected - uiFrame.xy) / uiFrame.zw;
-  #ifdef INNER_UI
-    float progress = clamp(foldAngle / 1.570796327, 0.0, 1.0);
-  #else
-    // Anchor the image to the projected hinge-side edge of the outer screen.
-    float c = cos(foldAngle), s = sin(foldAngle);
-    vec2 hingeEdge = vec2(-0.23396, -0.27463 - 0.275454);
-    vec2 foldedEdge = vec2(c * hingeEdge.x + s * hingeEdge.y,
-      -s * hingeEdge.x + c * hingeEdge.y + 0.275454);
-    float edgeDepth = (0.24948 - uiReferenceEye.z) / (foldedEdge.y - uiReferenceEye.z);
-    float anchorX = uiReferenceEye.x + (foldedEdge.x - uiReferenceEye.x) * edgeDepth;
-    sourceUV.x = uiGradient.x + (projected.x - anchorX) / uiFrame.z;
-    float progress = clamp((3.141592654 - foldAngle) / 1.570796327, 0.0, 1.0);
-  #endif
-  float edge = (sourceUV.x - uiGradient.x) / (uiGradient.y - uiGradient.x);
-  float motion = smoothstep(0.0, 1.0, progress);
-  float blurGradient = clamp(edge, 0.0, 1.0);
-  float darkenGradient = clamp((edge - 0.2) / 0.8, 0.0, 1.0);
-  float effect = motion * pow(darkenGradient, 1.35);
-  float radius = 72.0 * motion * pow(blurGradient, 1.35);
-  vec2 aa = max(fwidth(sourceUV), uiPixel * 0.5);
-  vec2 dx = dFdx(sourceUV) / uiPixel;
-  vec2 dy = dFdy(sourceUV) / uiPixel;
-  float baseLod = log2(max(1.0, max(length(dx), length(dy))));
-  vec2 coverage = smoothstep(-aa, aa, sourceUV)
-    * (1.0 - smoothstep(vec2(1.0) - aa, vec2(1.0) + aa, sourceUV));
-  vec3 color = textureLod(map, clamp(sourceUV, vec2(0.0), vec2(1.0)), baseLod).rgb * coverage.x * coverage.y;
-  if (radius > 0.0) {
-    // Use the same mip level at zero blur, then increase it continuously.
-    float lod = max(baseLod, log2(max(1.0, radius)));
-    vec2 footprint = max(aa, uiPixel * radius * 0.75);
-    color = vec3(0.0);
-    for (int y = -2; y <= 2; y++) {
-      for (int x = -2; x <= 2; x++) {
-        float wx = x == 0 ? 6.0 : (abs(x) == 1 ? 4.0 : 1.0);
-        float wy = y == 0 ? 6.0 : (abs(y) == 1 ? 4.0 : 1.0);
-        vec2 sampleUV = sourceUV + vec2(float(x), float(y)) * uiPixel * radius;
-        // Blur the image and its coverage together so color spreads into the black margin.
-        vec2 coverage = smoothstep(-footprint, footprint, sampleUV)
-          * (1.0 - smoothstep(vec2(1.0) - footprint, vec2(1.0) + footprint, sampleUV));
-        color += textureLod(map, clamp(sampleUV, vec2(0.0), vec2(1.0)), lod).rgb
-          * coverage.x * coverage.y * wx * wy / 256.0;
-      }
-    }
-  }
-  return color * (1.0 - min(1.0, effect * 2.0));
+  // Keep the Takt capture glued to the display UVs as the panel folds.
+  return texture2D(map, vMapUv).rgb;
 }
 `;
 
@@ -301,20 +236,10 @@ try {
       material.onBeforeCompile = shader => {
         shader.uniforms.foldAngle = bend;
         if (kind) {
-          shader.uniforms.uiFrame = screens[kind].frame;
-          shader.uniforms.uiGradient = screens[kind].gradient;
-          shader.uniforms.uiReferenceEye = { value: uiReferenceEye };
-          shader.uniforms.uiPixel = screens[kind].pixel;
           shader.fragmentShader = shader.fragmentShader.replace('#include <map_pars_fragment>', `
             #include <map_pars_fragment>
-            ${kind === 'inner' ? '#define INNER_UI' : ''}
             ${screenShader}
           `).replace('#include <map_fragment>', 'diffuseColor.rgb *= screenColor();');
-          shader.vertexShader = `varying vec3 vUIPosition;\n${shader.vertexShader}`;
-          shader.vertexShader = shader.vertexShader.replace('#include <project_vertex>', `
-            vUIPosition = transformed;
-            #include <project_vertex>
-          `);
         }
         shader.vertexShader = `${flexible ? '#define FLEXIBLE_SCREEN\n' : ''}${foldShader}\n${shader.vertexShader}`;
         shader.vertexShader = shader.vertexShader.replace('#include <begin_vertex>', flexible ? `
