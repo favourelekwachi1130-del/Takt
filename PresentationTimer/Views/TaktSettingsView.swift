@@ -150,7 +150,7 @@ struct TaktSettingsView: View {
                 } header: {
                     Text("Timer session")
                 } footer: {
-                    Text("Countdown: 3-2-1 before the segment timer runs. Rehearsal: after a talk, the recap can show planned vs actual time per segment. Vocal coach listens on-device and nudges when time and coverage disagree. Focus reminder stays off so Start opens the talk.")
+                    Text("These apply when a talk starts.")
                 }
 
                 Section {
@@ -168,29 +168,25 @@ struct TaktSettingsView: View {
                 }
 
                 Section {
-                    VStack(alignment: .leading, spacing: 8) {
-                        Text("Lift above tab bar")
-                            .font(.subheadline)
-                        Slider(value: $miniBarExtraBottom, in: 0...28, step: 2)
-                            .tint(TaktTheme.accent)
+                    LabeledContent("Lift above tab bar") {
                         Text("\(Int(miniBarExtraBottom)) pt")
-                            .font(.caption)
                             .foregroundStyle(.secondary)
+                            .monospacedDigit()
                     }
+                    Slider(value: $miniBarExtraBottom, in: 0...28, step: 2)
+                        .tint(TaktTheme.accent)
+                        .accessibilityLabel("Lift above tab bar")
+                        .accessibilityValue("\(Int(miniBarExtraBottom)) points")
                 } header: {
                     Text("Mini timer bar")
                 } footer: {
-                    Text(
-                        "When you minimize a live talk, drag the bar along the top or bottom edge so it doesn’t cover your plans. Tap once to open the full-screen timer. Use Lift if the bottom edge still feels tight near the Home indicator or tabs."
-                    )
+                    Text("Drag the minimized timer to the top or bottom edge. Tap it to open the talk.")
                 }
 
                 Section {
                     LabeledContent("iCloud sync", value: iCloudStatusLabel)
                 } footer: {
-                    Text(
-                        "Plans sync to your private iCloud database (CloudKit). Completed-talk counts stay on this device. Sign in to iCloud on your device for plan sync; Takt never creates its own account. Widgets and Live Activities use the App Group on this device only."
-                    )
+                    Text("Plans sync to your private iCloud. Talk counts stay on this iPhone.")
                 }
 
                 Section {
@@ -210,43 +206,32 @@ struct TaktSettingsView: View {
                 } header: {
                     Text("Look")
                 } footer: {
-                    Text("Accent updates tabs, buttons, timer rings, and—when supported—the Home Screen app icon. Dark is the default appearance.")
+                    Text("Accent colors the tabs, buttons, and timer ring.")
                 }
 
                 Section {
-                    VStack(alignment: .leading, spacing: 10) {
-                        Text("First cue")
-                            .font(.subheadline.weight(.semibold))
-                        Slider(
-                            value: firstCueBinding,
-                            in: TaktUserSettings.cueTimingMinFraction ... TaktUserSettings.cueTimingMaxFraction,
-                            step: 0.01
-                        )
-                        .tint(TaktTheme.accent)
-                        Text(cuePercentLabel(storedFirstCueFraction))
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                    }
-                    VStack(alignment: .leading, spacing: 10) {
-                        Text("Second cue")
-                            .font(.subheadline.weight(.semibold))
-                        Slider(
-                            value: secondCueBinding,
-                            in: TaktUserSettings.cueTimingMinFraction ... TaktUserSettings.cueTimingMaxFraction,
-                            step: 0.01
-                        )
-                        .tint(TaktTheme.accent)
-                        Text(cuePercentLabel(storedSecondCueFraction))
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                    }
+                    LabeledContent("First cue", value: cuePercentLabel(storedFirstCueFraction))
+                    Slider(
+                        value: firstCueBinding,
+                        in: TaktUserSettings.cueTimingMinFraction ... TaktUserSettings.cueTimingMaxFraction,
+                        step: 0.01
+                    )
+                    .tint(TaktTheme.accent)
+                    .accessibilityLabel("First cue")
+                    .accessibilityValue(cuePercentLabel(storedFirstCueFraction))
+                    LabeledContent("Second cue", value: cuePercentLabel(storedSecondCueFraction))
+                    Slider(
+                        value: secondCueBinding,
+                        in: TaktUserSettings.cueTimingMinFraction ... TaktUserSettings.cueTimingMaxFraction,
+                        step: 0.01
+                    )
+                    .tint(TaktTheme.accent)
+                    .accessibilityLabel("Second cue")
+                    .accessibilityValue(cuePercentLabel(storedSecondCueFraction))
                 } header: {
                     Text("Cue timing")
                 } footer: {
-                    Text(
-                        "Both cues use the same allowed range (10%–95% of each segment). The second cue must come after the first. These times apply to all plans."
-                    )
-                    .font(.footnote)
+                    Text("The second cue stays after the first. These times apply to every plan.")
                 }
 
                 Section {
@@ -269,30 +254,24 @@ struct TaktSettingsView: View {
                 } header: {
                     Text("Cues")
                 } footer: {
-                    Text("Haptics work best while Takt is open. Intensity follows your setting above.")
+                    Text("Preview plays the cue at the intensity above.")
                 }
 
                 Section {
                     Toggle("Cue sounds", isOn: $cueSounds)
                         .tint(TaktTheme.accent)
                 } footer: {
-                    Text("Short taps when a cue fires. Respects your device volume and silent mode behavior.")
+                    Text("Short taps when a cue fires.")
                 }
 
                 Section {
                     Toggle("Background notifications", isOn: $bgNotifications)
                         .tint(TaktTheme.accent)
                 } footer: {
-                    Text("When off, Takt will not schedule the next lock-screen alert while the timer runs in the background.")
+                    Text("Alerts the next cue while Takt is in the background.")
                 }
 
                 Section {
-                    Text(
-                        "Focus and Do Not Disturb apply system-wide. Takt cannot override them or guarantee vibration when another app is in front."
-                    )
-                    .font(.footnote)
-                    .foregroundStyle(.secondary)
-
                     Button {
                         if let url = URL(string: UIApplication.openSettingsURLString) {
                             UIApplication.shared.open(url)
@@ -300,14 +279,10 @@ struct TaktSettingsView: View {
                     } label: {
                         Label("Open Settings", systemImage: "gearshape")
                     }
-
-                    Text(
-                        "To improve alerts: Settings → Focus → choose your Focus → Apps → allow Takt. Also ensure Notifications are allowed for Takt under Settings → Notifications."
-                    )
-                    .font(.footnote)
-                    .foregroundStyle(.secondary)
                 } header: {
                     Text("Focus & notifications")
+                } footer: {
+                    Text("Focus and notifications are controlled in iPhone Settings.")
                 }
 
                 if #available(iOS 16.2, *) {
@@ -316,8 +291,7 @@ struct TaktSettingsView: View {
                     } header: {
                         Text("Lock Screen & Dynamic Island")
                     } footer: {
-                        Text("The timer uses a Live Activity. Dynamic Island appears on iPhone 14 Pro and newer; use an iPhone Pro simulator to preview it. Non‑Pro simulators have no Island.")
-                            .font(.footnote)
+                        Text("The live timer uses a Live Activity on the Lock Screen and Dynamic Island.")
                     }
                 }
 
@@ -343,7 +317,7 @@ struct TaktSettingsView: View {
             .toolbar {
                 if showsDoneButton {
                     ToolbarItem(placement: .confirmationAction) {
-                        Button("Done", systemImage: "checkmark") { dismiss() }
+                        Button("Done") { dismiss() }
                     }
                 }
             }

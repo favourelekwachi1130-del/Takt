@@ -47,11 +47,6 @@ struct TaktHomeView: View {
                     Button("Draft a Pitch") {
                         showPitchBrief = true
                     }
-                    if presetStore.presets.count > 1 {
-                        Button("All Plans") {
-                            selectTab?(1)
-                        }
-                    }
                 }
 
                 Section {
@@ -75,7 +70,7 @@ struct TaktHomeView: View {
                     .labelStyle(.iconOnly)
                 }
                 ToolbarItem(placement: .primaryAction) {
-                    Button("New Plan", systemImage: "note.text") {
+                    Button("New Plan", systemImage: "square.and.pencil") {
                         createNewPresentation()
                     }
                     .labelStyle(.iconOnly)
@@ -135,8 +130,6 @@ struct TaktHomeView: View {
             .buttonStyle(.borderedProminent)
             .controlSize(.large)
             .tint(TaktTheme.accent)
-        } footer: {
-            Text("The same clock stays on the Island while this talk is live.")
         }
     }
 
@@ -169,7 +162,7 @@ struct TaktHomeView: View {
     private var nextTalkSection: some View {
         if let preset = nextPreset {
             Section {
-                VStack(alignment: .leading, spacing: 10) {
+                VStack(alignment: .leading, spacing: 6) {
                     Text(preset.name)
                         .font(.title2.weight(.semibold))
                     Text(TaktTimeDisplay.elapsedClock(preset.plannedDuration))
@@ -180,18 +173,8 @@ struct TaktHomeView: View {
                     Text(planCaption(preset))
                         .font(.subheadline)
                         .foregroundStyle(.secondary)
-                    ForEach(preset.segments.prefix(4)) { segment in
-                        HStack(alignment: .firstTextBaseline) {
-                            Text(segment.title)
-                            Spacer()
-                            Text(TaktTimeDisplay.elapsedClock(segment.durationSeconds))
-                                .font(.subheadline.monospacedDigit())
-                                .foregroundStyle(.secondary)
-                        }
-                        .font(.subheadline)
-                    }
                 }
-                .padding(.vertical, 6)
+                .padding(.vertical, 4)
                 .accessibilityElement(children: .combine)
 
                 Button {
@@ -211,8 +194,6 @@ struct TaktHomeView: View {
                 }
             } header: {
                 Text("Next Talk")
-            } footer: {
-                Text("Minimize after Start and the clock stays on the Island.")
             }
         } else {
             Section {
@@ -241,7 +222,7 @@ struct TaktHomeView: View {
         let recaps = TaktLiveTalkStore.shared.recaps
         if !recaps.isEmpty {
             Section("Recent Talks") {
-                ForEach(recaps.prefix(8)) { recap in
+                ForEach(recaps.prefix(3)) { recap in
                     VStack(alignment: .leading, spacing: 4) {
                         Text(recap.presetName)
                             .font(.headline)

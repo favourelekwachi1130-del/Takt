@@ -36,7 +36,7 @@ enum TaktSpeechEngineKind: String, CaseIterable, Identifiable, Sendable {
     var settingsFooter: String {
         switch self {
         case .automatic, .fluidAudio, .whisperKit:
-            return "Enhanced listening stays on this iPhone. If a local model cannot load, Takt uses Apple on-device speech. First use may download model weights. Meeting audio never leaves this iPhone."
+            return "Enhanced listening stays on this iPhone. If it cannot load, Takt uses Apple on-device speech."
         case .appleOnDevice:
             return "Apple's on-device speech recognizer. Meeting audio stays on this iPhone."
         }
