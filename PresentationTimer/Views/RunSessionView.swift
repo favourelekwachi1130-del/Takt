@@ -141,7 +141,7 @@ struct RunSessionView: View {
             case .idle:
                 guard !didBeginSession else { break }
                 didBeginSession = true
-                coachEnabled = coachDefaultEnabled
+                coachEnabled = coachDefaultEnabled || TaktUserSettings.consumeGeneratedPitchRehearsal()
                 timerEngine.loadPreset(preset)
                 if countdownRitualEnabled {
                     prelaunch = .countdown(3)

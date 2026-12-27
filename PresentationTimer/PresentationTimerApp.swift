@@ -18,7 +18,13 @@ struct PresentationTimerApp: App {
         _timerEngine = StateObject(wrappedValue: engine)
         _meetingStore = StateObject(wrappedValue: store)
         _microphoneGate = StateObject(wrappedValue: gate)
-        _meetingAssistant = StateObject(wrappedValue: TaktMeetingAssistant(store: store, microphoneGate: gate))
+        _meetingAssistant = StateObject(
+            wrappedValue: TaktMeetingAssistant(
+                store: store,
+                interpreterSlot: TaktMeetingInterpreterSlot(child: TaktOfficeMeetingInterpreter()),
+                microphoneGate: gate
+            )
+        )
         let coach = TaktRehearsalCoach(
             engine: engine,
             transcriber: TaktSpeechEngines.makeDefault(),
@@ -29,6 +35,7 @@ struct PresentationTimerApp: App {
         }
         _rehearsalCoach = StateObject(wrappedValue: coach)
         TaktLiveSessionCommand.startObserving()
+        Task { await TaktOfficeModel.shared.prepare() }
     }
 
     var body: some Scene {

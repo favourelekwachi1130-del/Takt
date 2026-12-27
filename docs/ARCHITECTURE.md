@@ -11,7 +11,7 @@ the territory. When they disagree, fix one of them.
 │  — renders state, owns *local* 1 Hz beats, no persistence, no I/O│
 ├──────────────────────────────────────────────────────────────────┤
 │ Application (orchestration, @MainActor)                          │
-│  PresetStore  SessionStats  TaktWidgetSyncService                │
+│  PresetStore  SessionStats  TaktWidgetSyncService  TaktOfficeModel│
 │  NotificationCueScheduler  TaktICloudSyncService                 │
 │  TaktRehearsalCoach (conductor: ears → judgment → mouth)         │
 │  TaktMeetingAssistant  TaktMeetingStore  TaktMagSafeListener     │
@@ -23,6 +23,7 @@ the territory. When they disagree, fix one of them.
 │  TaktCoverageTracker  TaktCoachPolicy  TaktCoachPhrases          │
 │  TaktRAGStore  TaktRAGEmbedder  TaktTextTokens                   │
 │  TaktRootedMeetingInterpreter  TaktKnowledgeLearner              │
+│  TaktOfficeReasoner  TaktOfficeRuntime  TaktOfficeGrounding      │
 │  TaktMeetingInterpreterSlot  TaktMeetingToolDispatcher           │
 │  TaktMeetingTools  TaktMeetingChat  TaktTranscriptLanguage       │
 │  TaktSpeakerTurns  TaktVoiceAnalyzer  TaktListenerStress         │
@@ -103,9 +104,9 @@ Dependencies point DOWN only. Domain never imports SwiftUI or talks to the syste
    and laughter, coughs, screams, and similar sounds are stored on the meeting. Interjections stay their own short turns. The meeting listener
    and the stage coach cannot hold the microphone at the same time. Stop and Interpret
    persists the meeting before the recap opens. The rooted interpreter is the default.
-   A later local child model may use the same tools; ungrounded notes are rejected.
+   The office model may use the same tools; ungrounded notes are rejected.
 
-## The pitch agent seam (neural engine ready)
+## The pitch agent seam
 
 Two protocols split the agent's job the way speakers think about it — **numbers** and
 **words** — plus a composer that fuses them:
@@ -119,30 +120,42 @@ protocol TaktPitchWriterEngine: Sendable {   // WHAT to say on each slide
 }
 ```
 
-- **Today:** `TaktHeuristicPitchPacingEngine` (position-weighted shares, per-slide floor
-  via water-filling, largest-remainder rounding — allocations always sum exactly to the
-  talk total) and `TaktTemplatePitchWriter` (role/tone-keyed rhetorical templates:
-  opening/core/closing × keynote/investor/lecture/celebration).
-  `TaktPitchDeckComposer` runs both concurrently, applies role-based default emphasis
-  (closings run long, openings tight — explicit user emphasis always wins), validates
-  1:1 slide coverage, and returns a `TaktPitchDeck` with `averageSecondsPerSlide`.
+- **Shipping:** `TaktPresentationAnalyzer` reads a PDF, PowerPoint deck, slide image,
+  or text deck on this iPhone. PDF text comes from PDFKit; a page with almost no text
+  is rendered and read with Vision OCR. The extracted title and body land in
+  `TaktPitchSlide`. `TaktHeuristicPitchPacingEngine` still assigns the seconds.
+  `TaktOfficeRuntime` indexes original slide text, meeting lines, and knowledge.
+  The office writer speaks the slide claim, proof, ask, and any overlapping
+  meeting line. Hooks are the slide facts, not template wrappers. After writing,
+  `TaktOfficeGrounding` drops any hook or point that
+  invents a number or leaves the slide text. A claim must share enough of its
+  own words with the source; one overlapping token is not enough. Remembered
+  lines stay only when they overlap that slide. Original analyzed decks are
+  stored in `TaktOfficeDeckStore` with the same Data Protection as meetings,
+  and each deck keeps its own slide IDs so two talks cannot overwrite each
+  other in the index. `TaktOfficeModel` is the main-actor facade.
+  The office model loads on this iPhone and runs on every supported OS.
+  Meeting interpretation reads `TaktMeetingTools` through the dispatcher,
+  adds imperative actions that quote a captured line, drops a question once a
+  later line answers it, then the citation gate. Catch-up uses that same gate.
+  The office interpreter reports `officeRuntimeReady`. It is the on-device
+  office runtime, not a neural child model. Summary lines that
+  quote a decision, action, or assigned task stay only when the quoted words
+  are in the captured transcript. A task is assigned from a nearby line only
+  when that line addresses you.
+  After launch, the office model interprets a finished meeting that still has
+  no recap and writes a Now briefing: what is unfinished, what you own, and
+  which pitch has not been rehearsed.
+  `TaktTemplatePitchWriter` stays the draft for a count-only brief with no slide text.
+  `TaktPitchDeckComposer` runs pacing and writing concurrently, applies role-based
+  default emphasis and word-count emphasis from the extracted text, validates 1:1
+  slide coverage, and returns a `TaktPitchDeck` with `averageSecondsPerSlide`.
   `Preset(pitchDeck:name:)` turns a deck into a runnable preset with each slide's **hook
   as the live speaker note** — the generated pitch appears on the timer at exactly the
-  right moment.
-- **Tomorrow:** a neural engine (Core ML / Foundation Models on the ANE) conforms to the
-  same two protocols. Vision over slide renders lands in `TaktPitchSlide.text`
-  (OCR/vision-extracted slide content); a content-aware model additionally sets
-  per-slide `emphasis` and titles for the pacer, and writes hooks/bullets for the
-  writer. One swap at the composer call site; keep the template implementations as the
-  offline/model-unavailable fallback. Already text-aware: core slides with known text
-  get a "don't read it verbatim" coaching bullet, and every speaker note carries its
-  time target (`Target ~M:SS — …`).
+  right moment. Every speaker note carries its time target (`Target ~M:SS — …`).
 
-Rules for neural implementations: keep both protocols `Sendable`; run inference off the
-main actor; emit structured output that validates against `TaktSlidePitch` (1:1 slide
-coverage or throw `.slideCoverageMismatch` via the composer); honor
-`minimumSecondsPerSlide`; stay deterministic for identical inputs (seed any sampling);
-degrade to the template writer rather than failing the whole compose.
+`TaktOfficeModel` keeps both protocols `Sendable` and writes from the extracted
+slide text on this iPhone. Compose does not wait for Apple Intelligence.
 
 ## Rehearsal coach (ears → judgment → mouth)
 
@@ -192,7 +205,9 @@ TaktMagSafeListener (fail closed)  or  iPhone microphone
 TaktRoutedSpeechTranscriber (on-device local models, Apple fallback)
         │
         ▼
-TaktMeetingRecord.lines  ──►  TaktMeetingTools  ──►  TaktRootedMeetingInterpreter
+TaktMeetingRecord.lines  ──►  TaktMeetingTools  ──►  TaktMeetingInterpreterSlot
+                                                      ├─ TaktOfficeMeetingInterpreter
+                                                      └─ TaktRootedMeetingInterpreter
         ▲                              │
         │                              ▼
 TaktMeetingStore.knowledge  ◄──  TaktKnowledgeLearner
@@ -242,8 +257,9 @@ TaktMeetingStore.knowledge  ◄──  TaktKnowledgeLearner
 - **Coach on the live talk:** `RunSessionView` starts `TaktRehearsalCoach` against
   `TaktCoachDeckBuilder.deck(from:)`. Talking points saved on the preset win; otherwise
   the speaker note or title is the coverage target.
-- **Pitch brief:** Home and Plans compose a deck with `TaktPitchDeckComposer` and save
-  `Preset(pitchDeck:)`, including talking points.
+- **Pitch brief:** Home and Plans read a presentation on this iPhone, compose a deck
+  with `TaktPitchDeckComposer` and `TaktOnDevicePitchWriter`, and save
+  `Preset(pitchDeck:)`, including talking points taken from the slide text.
 
 A later neural interpreter conforms to `TaktMeetingInterpreting` and must keep the
 same citation rule: every claim points at a transcript line or a stored card.
@@ -290,7 +306,7 @@ The niche is **owning your time on stage**. Takt is not a slide tool and not a n
 app — it is the only artifact that closes this loop on-device:
 
 ```
-        slides ─────────────────────────────────────────────┐
+        presentation ─► on-device analyzer ─► slides ───────┐
           │                                                 │
           ▼                                                 │
   TaktPitchDeckComposer ──► pitch deck (hook, bullets,      │
@@ -318,10 +334,11 @@ Why this grows the app and stays in niche:
 3. **Productivity math a user can feel.** Building a run-of-show by hand is 30–45 minutes
   per talk; the composer drafts one in seconds and the human edits minutes. The recap
   then proves the value (planned vs actual) in the app's own Gantt export.
-4. **Growth vectors that compound the niche** (in rough order): slide-file import
-  (PDF/PPTX → `TaktPitchBrief`), pace-fingerprint analytics on rehearsal recaps, tone-
-  specific pacing curves, shareable rehearsal reports (Gantt PNG exists), Siri/Shortcuts
-  start (exists), Live Activity (exists).
+4. **Growth vectors that compound the niche** (in rough order): pace-fingerprint
+  analytics on rehearsal recaps, tone-specific pacing curves, shareable rehearsal
+  reports (Gantt PNG exists), Siri/Shortcuts start (exists), Live Activity (exists).
+  Slide-file import now ships: a presentation becomes a pitch, and that pitch can
+  be rehearsed.
 5. **Explicit non-goals** (scope discipline): slide design/authoring, video teleprompting,
   social/sharing networks, anything requiring an account to function.
 

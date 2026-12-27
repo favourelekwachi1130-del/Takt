@@ -26,6 +26,9 @@
     if (window.taktTurnstile && typeof window.taktTurnstile.syncTheme === "function") {
       window.taktTurnstile.syncTheme(appearance);
     }
+    if (window.taktDuoViewer && typeof window.taktDuoViewer.setAppearance === "function") {
+      window.taktDuoViewer.setAppearance(appearance);
+    }
   }
 
   applyAppearance(appearance);
@@ -228,9 +231,6 @@
     if (window.taktMagSafe && typeof window.taktMagSafe.hold === "function") {
       window.taktMagSafe.hold();
     }
-    if (window.taktDuoPairs && typeof window.taktDuoPairs.hold === "function") {
-      window.taktDuoPairs.hold();
-    }
   }
 
   function unlockVisit() {
@@ -240,9 +240,6 @@
     setTurnstileMessage("");
     if (window.taktMagSafe && typeof window.taktMagSafe.playWhenVisible === "function") {
       window.taktMagSafe.playWhenVisible();
-    }
-    if (window.taktDuoPairs && typeof window.taktDuoPairs.playWhenVisible === "function") {
-      window.taktDuoPairs.playWhenVisible();
     }
     if (typeof window.taktDuoViewerBoot === "function") {
       window.taktDuoViewerBoot();
@@ -494,147 +491,6 @@
       if (!verified) prepareTurnstile();
     });
   }
-
-  (function alignDuoPairs() {
-    var pairs = document.querySelectorAll("[data-duo-pair]");
-    if (!pairs.length) return;
-    var reduce = window.matchMedia("(prefers-reduced-motion: reduce)");
-    var states = [];
-
-    function visitLocked() {
-      return document.body.classList.contains("visit-locked");
-    }
-
-    function setOpen(state, open) {
-      state.open = open;
-      state.pair.classList.toggle("is-open", open);
-      state.button.setAttribute("aria-pressed", open ? "true" : "false");
-      state.button.setAttribute(
-        "aria-label",
-        open ? state.closeLabel : state.openLabel
-      );
-      if (state.caption) {
-        state.caption.textContent = open ? state.openCaption : state.closedCaption;
-      }
-    }
-
-    function stopBounce(state) {
-      if (state.timer) {
-        window.clearTimeout(state.timer);
-        state.timer = null;
-      }
-      if (state.animation) {
-        state.animation.cancel();
-        state.animation = null;
-      }
-      state.bouncing = false;
-    }
-
-    function bounceOnce(state) {
-      if (reduce.matches || state.open || visitLocked() || document.hidden) return;
-      stopBounce(state);
-      state.bouncing = true;
-      state.animation = state.button.animate(
-        [
-          { transform: "translate3d(0, 0, 0) rotate(0deg)" },
-          { transform: "translate3d(-18%, -6px, 0) rotate(-3deg)", offset: 0.38 },
-          { transform: "translate3d(-8%, 2px, 0) rotate(-1deg)", offset: 0.62 },
-          { transform: "translate3d(-16%, -3px, 0) rotate(-2.4deg)", offset: 0.8 },
-          { transform: "translate3d(0, 0, 0) rotate(0deg)" }
-        ],
-        { duration: 920, easing: "cubic-bezier(0.22, 0.72, 0.18, 1)" }
-      );
-      state.animation.onfinish = function () {
-        state.bouncing = false;
-        state.animation = null;
-        schedule(state, 2400);
-      };
-    }
-
-    function schedule(state, delay) {
-      if (state.timer) window.clearTimeout(state.timer);
-      state.timer = window.setTimeout(function () {
-        state.timer = null;
-        bounceOnce(state);
-      }, delay);
-    }
-
-    function catchPair(state) {
-      if (visitLocked()) return;
-      if (state.open) {
-        stopBounce(state);
-        setOpen(state, false);
-        if (!reduce.matches) schedule(state, 1600);
-        return;
-      }
-      stopBounce(state);
-      setOpen(state, true);
-    }
-
-    for (var i = 0; i < pairs.length; i += 1) {
-      (function (pair) {
-        var button = pair.querySelector(".duo-pair-front");
-        var caption = pair.querySelector("[data-duo-caption]");
-        if (!button) return;
-        var state = {
-          pair: pair,
-          button: button,
-          caption: caption,
-          open: false,
-          bouncing: false,
-          caught: false,
-          timer: null,
-          animation: null,
-          openLabel: button.getAttribute("aria-label") || "Show Takt on iPhone Duo",
-          closeLabel: "Show the previous Takt screen",
-          closedCaption: caption ? caption.getAttribute("data-closed") || caption.textContent : "",
-          openCaption: caption ? caption.getAttribute("data-open") || caption.textContent : ""
-        };
-        button.addEventListener("pointerdown", function () {
-          if (!state.bouncing) return;
-          state.caught = true;
-          catchPair(state);
-        });
-        button.addEventListener("click", function () {
-          if (state.caught) {
-            state.caught = false;
-            return;
-          }
-          catchPair(state);
-        });
-        states.push(state);
-      })(pairs[i]);
-    }
-
-    function playWhenVisible() {
-      if (visitLocked() || reduce.matches) return;
-      for (var s = 0; s < states.length; s += 1) {
-        if (!states[s].open) schedule(states[s], 700 + s * 380);
-      }
-    }
-
-    function hold() {
-      for (var s = 0; s < states.length; s += 1) stopBounce(states[s]);
-    }
-
-    if (reduce.addEventListener) {
-      reduce.addEventListener("change", function () {
-        if (reduce.matches) hold();
-        else playWhenVisible();
-      });
-    }
-    document.addEventListener("visibilitychange", function () {
-      if (document.hidden) hold();
-      else playWhenVisible();
-    });
-
-    window.taktDuoPairs = {
-      playWhenVisible: playWhenVisible,
-      hold: hold
-    };
-
-    if (!visitLocked()) playWhenVisible();
-  })();
 
   (function alignDuoStage() {
     var stage = document.querySelector("[data-duo-stage]");

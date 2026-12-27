@@ -389,21 +389,24 @@ struct TaktRootedMeetingInterpreter: TaktMeetingInterpreting {
 
     static func isAction(_ text: String) -> Bool {
         if hasOwnershipCue(text) { return true }
+        // A question stays a question unless it also carries an ownership cue.
+        if isQuestion(text) { return false }
         let lowered = normalized(text)
-        let willCues = ["i will", "i'll", "we will", "we'll"]
+        let duty = ["follow", "send", "own", "deliver", "update", "review", "book", "by friday", "by monday", "tomorrow"]
+        let promised = duty.contains { containsCue(lowered, $0) && !isNegated(lowered, cue: $0) }
+        guard promised else { return false }
+        let willCues = ["i will", "i'll", "we will", "we'll", "will"]
         guard let will = willCues.first(where: { containsCue(lowered, $0) && !isNegated(lowered, cue: $0) }) else {
             return false
         }
-        let duty = ["follow", "send", "own", "deliver", "update", "review", "by friday", "by monday", "tomorrow"]
-        let promised = duty.contains { containsCue(lowered, $0) && !isNegated(lowered, cue: $0) }
         // "I will not send" puts the negation after the will cue.
-        if promised, let willRange = lowered.range(of: will) {
+        if let willRange = lowered.range(of: will) {
             let after = String(lowered[willRange.upperBound...])
             if after.hasPrefix(" not ") || after.hasPrefix("n't ") || after.hasPrefix(" never ") {
                 return false
             }
         }
-        return promised
+        return true
     }
 
     static func isQuestion(_ text: String) -> Bool {
@@ -431,7 +434,7 @@ struct TaktRootedMeetingInterpreter: TaktMeetingInterpreting {
         }
     }
 
-    private static func summary(
+    static func summary(
         meeting: TaktMeetingRecord,
         finals: [TaktTranscriptLine],
         decisions: [TaktCitedNote],

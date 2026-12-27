@@ -130,7 +130,13 @@ class TaktWebTests(unittest.TestCase):
         self.assertIn('src="/screens/duo-open.png"', duo)
         self.assertIn('src="/screens/duo-talk.png"', duo)
         self.assertIn('src="/screens/duo-outer.png"', duo)
-        self.assertIn("data-duo-pair", text)
+        self.assertIn('src="/screens/duo-open-light.png"', duo)
+        self.assertIn('src="/screens/duo-talk-light.png"', duo)
+        self.assertIn('src="/screens/duo-outer-light.png"', duo)
+        self.assertNotIn("data-duo-pair", text)
+        self.assertNotIn("Catch the bounce", text)
+        self.assertNotIn("duo-pair", text)
+        self.assertIn('class="phone"', text.split('id="talks"', 1)[0])
         self.assertIn("data-duo-stage", duo)
         self.assertIn('id="duoViewport"', duo)
         self.assertIn('src="/duo/main.js"', text)
@@ -138,7 +144,6 @@ class TaktWebTests(unittest.TestCase):
         self.assertIn('data-duo-mode="inner"', duo)
         self.assertIn('data-duo-mode="book"', duo)
         self.assertIn('data-duo-mode="laptop"', duo)
-        self.assertIn("Catch the bounce to show Takt open on iPhone Duo", text)
         self.assertIn("Choose a mode and the phone folds to match.", duo)
         self.assertIn('src="/mark/takt-mark-light.png"', text)
         self.assertIn('src="/mark/takt-mark-dark.png"', text)
@@ -314,9 +319,12 @@ class TaktWebTests(unittest.TestCase):
             "screens/meetings-light.png",
             "screens/meetings-dark.png",
             "screens/duo-outer.png",
+            "screens/duo-outer-light.png",
             "screens/duo-home.png",
             "screens/duo-open.png",
+            "screens/duo-open-light.png",
             "screens/duo-talk.png",
+            "screens/duo-talk-light.png",
             "mark/takt-mark-light.png",
             "mark/takt-mark-dark.png",
             "_headers",
@@ -374,14 +382,14 @@ class TaktWebTests(unittest.TestCase):
         self.assertIn("visit-locked", script)
         self.assertIn("playWhenVisible", script)
         self.assertIn("window.taktMagSafe", script)
-        self.assertIn("window.taktDuoPairs", script)
-        self.assertIn("data-duo-pair", script)
+        self.assertNotIn("window.taktDuoPairs", script)
+        self.assertNotIn("data-duo-pair", script)
         self.assertIn("data-duo-stage", script)
         self.assertIn("data-duo-mode", script)
         self.assertIn("taktDuoViewer", script)
         self.assertIn("taktDuoViewerBoot", script)
         self.assertIn("takt-duo-mode", script)
-        self.assertIn("Catch the bounce", (SITE_ROOT / "index.html").read_text(encoding="utf-8"))
+        self.assertNotIn("Catch the bounce", (SITE_ROOT / "index.html").read_text(encoding="utf-8"))
         unlock = script[script.index("function unlockVisit()") : script.index("function checkSession()")]
         self.assertIn("playWhenVisible", unlock)
         lock = script[script.index("function lockVisit()") : script.index("function unlockVisit()")]
@@ -471,11 +479,21 @@ class TaktWebTests(unittest.TestCase):
         self.assertIn("rotateHinge", source)
         self.assertIn("takt-duo-mode", source)
         self.assertIn("if (mode === currentMode && ready) return;", source)
+        self.assertIn("screens.outer.material.color.setScalar(value <= 0.5 ? 1 : 0);", source)
+        self.assertNotIn("value >= 180 ? 0 : 1", source)
         self.assertNotIn("playing = true", source)
         self.assertNotIn("MODE_ORDER", source)
-        self.assertIn("/screens/duo-open.png", ui)
-        self.assertIn("/screens/duo-outer.png", ui)
-        self.assertIn("/screens/duo-talk.png", ui)
+        self.assertIn("/screens/duo-open${suffix}.png", ui)
+        self.assertIn("/screens/duo-outer${suffix}.png", ui)
+        self.assertIn("/screens/duo-talk${suffix}.png", ui)
+        self.assertIn("appearance === 'light' ? '-light' : ''", ui)
+        self.assertIn("dataset.appearance === 'dark' ? 'dark' : 'light'", source)
+        self.assertIn("setAppearance(appearance)", (SITE_ROOT / "site.js").read_text(encoding="utf-8"))
+        self.assertIn("drawUprightHalf(context, lid, 0, half, height)", ui)
+        self.assertIn("drawUprightHalf(context, base, half, half, height)", ui)
+        self.assertIn("circleSize = Math.min(paneWidth, paneHeight) * 0.78", ui)
+        self.assertNotIn("* 0.92", ui)
+        self.assertNotIn("-drawHeight / 2 + 210", ui)
         self.assertNotIn("wallpaper-inner.avif", ui)
         self.assertNotIn("launcher-inner.png", ui)
         self.assertNotIn("lotus.js", source)

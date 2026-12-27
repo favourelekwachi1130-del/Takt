@@ -57,7 +57,9 @@ stay on the iPhone and read back as Messages.
   the stored verbatim transcript.
 - **Vocal coach** — optional on the live talk. It listens on-device and nudges when time
   and coverage disagree. It will not start while a meeting is recording.
-- **Pitch draft** — from Talks or Plans, compose a timed plan with hooks and talking points.
+- **Pitch draft** — from Talks or Plans, upload a presentation. Takt reads the slides on this iPhone, names a missing ask, composes a timed pitch, and can start a rehearsal on that pitch with the vocal coach.
+- **Your tasks** — set the name you go by in Settings. After a meeting is interpreted, Talks and Meetings list the actions assigned to that name, including due language that was spoken. Takt does not identify people from voice.
+- **Now** — Talks opens with a briefing: unfinished recordings, meetings waiting to be read, tasks you own, and a pitch that has not been rehearsed. Takt interprets a finished meeting that still has no recap.
 - **Navigation** — Talks, Plans, and Meetings are tabs. Settings opens from the toolbar gear.
 
 ## Requirements
@@ -82,13 +84,15 @@ coalesced persistence, and a fully deterministic domain layer. See
 [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) for the diagram, invariants, and the
 performance budget (10–100× reductions in per-second work).
 
-**Pitch agent (AI seam):** two protocols — `TaktPitchPacingEngine` (how *long* each slide
-gets) and `TaktPitchWriterEngine` (*what to say* per slide: hook, talking points,
-transition) — fused by `TaktPitchDeckComposer` into a rehearse-ready deck with the talk's
-average seconds-per-slide. Deterministic on-device implementations ship today; the
-planned Core ML / Neural Engine engine conforms to the same protocols and swaps in at
-one call site. `Preset(pitchDeck:)` turns a deck into a runnable preset with each slide's
-hook as the live speaker note.
+**Pitch agent:** Draft a Pitch reads a presentation on this iPhone — PDF, PowerPoint,
+a slide image, or a text deck — and writes a timed pitch from the slide text.
+`TaktPresentationAnalyzer` extracts each slide. `TaktPitchPacingEngine` assigns how
+*long* each slide gets. `TaktOfficeModel` writes *what to say* from that slide text. The office
+model loads on this iPhone and does not wait for Apple Intelligence.
+`TaktPitchDeckComposer` fuses pacing and the office model into a rehearse-ready deck.
+`Preset(pitchDeck:)` turns a deck into a runnable preset with each slide's
+hook as the live speaker note. Rehearse this pitch starts that plan with the
+vocal coach on.
 
 **Vocal coach:** the live talk can start `TaktRehearsalCoach`. Coverage comes from saved
 talking points, or from the speaker note and title when a plan has no talking points.
@@ -109,18 +113,17 @@ The EVT-0 factory prototype pack is in
 Settings can pick the listening engine. First use may download model weights; meeting
 audio is never uploaded. Open-source notices are in [`docs/ThirdPartyNotices.md`](docs/ThirdPartyNotices.md).
 
-**Local child-model slot (not installed):** `TaktMeetingInterpreterSlot` keeps the
-deterministic rooted interpreter as the default and fallback. A later on-device child
-model can plug in through `TaktLocalChildMeetingInterpreting`. It receives the meeting
-record, prior knowledge cards, and `TaktMeetingTools`, and it can list and invoke those
-tools by name through `TaktMeetingToolDispatcher` (verbatim lines, turns, speakers,
-search, surrounding context, languages, quotes, prior knowledge). Model notes are kept
-only when every decision, action, and question cites a captured line and speaker label;
-otherwise the rooted interpreter runs. After a successful interpretation, knowledge
-cards are written only from grounded notes. A future model may propose extra cards;
-they are accepted only when the note is in the transcript or matches a card already
-stored on this iPhone. No child model ships in this build. Meeting audio never leaves
-the iPhone.
+**On-device office model:** `TaktOfficeModel` loads on this iPhone and stays
+ready for pitches and meetings. The writer speaks the slide claim and any
+overlapping meeting line. Original slide text is kept on this iPhone
+with meeting-grade file protection and indexed separately for each deck.
+Meeting interpretation runs through `TaktOfficeMeetingInterpreter`, which
+cites captured lines, catches imperative actions, drops a question after a
+later line answers it, and, when your name is set, lists tasks assigned to
+that name. Notes, recap lines, and assigned-task lines are kept only when they
+quote a captured line. A nearby mention does not take someone else's task.
+This path is the office runtime on this iPhone. It is not a neural child model.
+Meeting audio never leaves the iPhone.
 
 ## Public site
 

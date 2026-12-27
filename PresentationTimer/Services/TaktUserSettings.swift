@@ -71,6 +71,26 @@ enum TaktUserSettings {
         UserDefaults.standard.object(forKey: coachEnabledKey) as? Bool ?? false
     }
 
+    static var displayName: String {
+        (UserDefaults.standard.string(forKey: displayNameKey) ?? "")
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    static let rehearseGeneratedPitchKey = "taktRehearseGeneratedPitch"
+
+    static func beginGeneratedPitchRehearsal() {
+        UserDefaults.standard.set(true, forKey: rehearseGeneratedPitchKey)
+        UserDefaults.standard.set(true, forKey: rehearsalModeKey)
+    }
+
+    static func consumeGeneratedPitchRehearsal() -> Bool {
+        let pending = UserDefaults.standard.bool(forKey: rehearseGeneratedPitchKey)
+        if pending {
+            UserDefaults.standard.set(false, forKey: rehearseGeneratedPitchKey)
+        }
+        return pending
+    }
+
     static var startCountdownRitualEnabled: Bool {
         UserDefaults.standard.object(forKey: startCountdownRitualKey) as? Bool ?? true
     }

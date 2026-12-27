@@ -3,8 +3,8 @@ import Foundation
 // MARK: - Local child-model interpreter slot
 //
 // Deterministic rooted interpretation is the default and the fallback.
-// A later on-device child model can plug in here. It is not shipped in this
-// build. Meeting audio never leaves the iPhone. The model, when present,
+// Takt's office model plugs in here and stays ready on this iPhone.
+// Meeting audio never leaves the iPhone. The model, when present,
 // receives structured meeting tools and prior knowledge cards — never UI
 // strings — and may call those tools by name. Every decision, action, and
 // question must cite a captured verbatim line and speaker label. Ungrounded
@@ -13,16 +13,22 @@ import Foundation
 // the transcript or an existing card.
 
 /// Whether a local child interpreter can run. UI, if it mentions this at all,
-/// says "On-device interpretation". No model is installed in this build.
+/// says "On-device interpretation".
 enum TaktMeetingInterpreterCapability: String, Equatable, Sendable {
     case rootedFallback
     case localChildModelReady
+    case officeRuntimeReady
     case localChildModelUnavailable
     case localChildModelNotInstalled
     case localChildModelFailed
 
+    /// True when a child or office interpreter may run instead of rooted fallback.
+    var canRunLocalInterpreter: Bool {
+        self == .localChildModelReady || self == .officeRuntimeReady
+    }
+
     var usesRootedInterpreter: Bool {
-        self != .localChildModelReady
+        !canRunLocalInterpreter
     }
 
     /// Generic status copy. Never a model or SDK brand name.
@@ -173,7 +179,7 @@ struct TaktMeetingModelOutput: Equatable, Sendable {
     }
 }
 
-/// Plug-in surface for a future on-device child interpreter. Not loaded today.
+/// Plug-in surface for the on-device child interpreter.
 protocol TaktLocalChildMeetingInterpreting: Sendable {
     var capability: TaktMeetingInterpreterCapability { get }
     func interpret(request: TaktMeetingInterpretationRequest) async throws -> TaktMeetingModelOutput
@@ -251,7 +257,7 @@ struct TaktMeetingInterpreterSlot: Sendable {
         knowledge: [TaktKnowledgeCard]
     ) async -> (interpretation: TaktMeetingInterpretation, proposedKnowledge: [TaktKnowledgeCard]) {
         let fallback = rooted.interpret(meeting: meeting, knowledge: knowledge)
-        guard let child, child.capability == .localChildModelReady else {
+        guard let child, child.capability.canRunLocalInterpreter else {
             return (fallback, [])
         }
         let request = TaktMeetingInterpretationRequest(meeting: meeting, knowledge: knowledge)

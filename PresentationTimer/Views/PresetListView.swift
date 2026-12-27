@@ -42,7 +42,7 @@ struct PresetListView: View {
                             let p = Preset(name: "Untitled talk", segments: [Segment(title: "Slide 1", durationSeconds: 180)])
                             presetStore.upsert(p)
                         }
-                        Button("Draft a Pitch") {
+                        Button("Upload a Presentation") {
                             showPitchBrief = true
                         }
                         Button("Import JSON…") {

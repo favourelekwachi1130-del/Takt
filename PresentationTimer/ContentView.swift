@@ -14,6 +14,8 @@ struct ContentView: View {
 
     @EnvironmentObject private var presetStore: PresetStore
     @EnvironmentObject private var sessionStats: SessionStats
+    @EnvironmentObject private var meetingStore: TaktMeetingStore
+    @AppStorage(TaktUserSettings.displayNameKey) private var displayName = ""
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.taktLaunchSplashDismissed) private var launchSplashDismissed
@@ -132,7 +134,10 @@ struct ContentView: View {
         .onAppear {
             TaktLiveSessionCommand.startObserving()
             restoreLiveTalkIfNeeded()
-            Task { await restoreLiveMeetingIfNeeded() }
+            Task {
+                await restoreLiveMeetingIfNeeded()
+                await catchUpOfficeModel()
+            }
             clearOrphanedLiveActivitiesIfIdle()
             consumePendingLiveSession()
             refreshIdleTimer()
@@ -180,6 +185,7 @@ struct ContentView: View {
             if phase == .active {
                 presetStore.refreshFromCloudIfNeeded()
                 meetingAssistant.refreshHardware()
+                Task { await catchUpOfficeModel() }
                 clearOrphanedLiveActivitiesIfIdle()
                 if meetingAssistant.isPausedForInterruption {
                     Task { await meetingAssistant.resumeAfterInterruptionIfPossible() }
@@ -274,6 +280,31 @@ struct ContentView: View {
             )
         }
         refreshIdleTimer()
+    }
+
+    /// Interprets finished meetings that still have no recap, then writes the Now briefing.
+    private func catchUpOfficeModel() async {
+        guard !meetingAssistant.isCapturingMeeting, !meetingAssistant.isFinishing else {
+            TaktOfficeModel.shared.reindex(
+                meetings: meetingStore.meetings,
+                knowledge: meetingStore.knowledge,
+                presets: presetStore.presets
+            )
+            TaktOfficeModel.shared.refresh(
+                meetings: meetingStore.meetings,
+                presets: presetStore.presets,
+                recapNames: TaktLiveTalkStore.shared.recaps.map(\.presetName),
+                yourName: displayName,
+                unfinishedMeetingIDs: meetingStore.unfinishedMeetings.map(\.id)
+            )
+            return
+        }
+        await TaktOfficeModel.shared.catchUp(
+            store: meetingStore,
+            presets: presetStore.presets,
+            recapNames: TaktLiveTalkStore.shared.recaps.map(\.presetName),
+            yourName: displayName
+        )
     }
 
     private func persistedScenePhase(_ phase: ScenePhase) -> TaktPersistedScenePhase {
