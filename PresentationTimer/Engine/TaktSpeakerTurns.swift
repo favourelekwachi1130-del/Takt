@@ -83,70 +83,32 @@ enum TaktSpeakerTurns {
         return next
     }
 
-    static func clusterID(
-        at time: TimeInterval,
-        in segments: [TaktTimedSpeaker],
-        slack: TimeInterval = 0.45
-    ) -> String? {
-        if isOverlap(at: time, in: segments, slack: slack) { return nil }
-        let covering = segments.filter { time >= $0.start - slack && time <= $0.end + slack }
-        // Prefer the shortest covering span so a brief interjection is not
-        // swallowed by a longer overlapping turn.
-        if let best = covering.min(by: { ($0.end - $0.start) < ($1.end - $1.start) }) {
-            return best.clusterID
-        }
-        return nil
-    }
-
-    /// Two different voices covering the same moment. The line stays unlabeled.
-    static func isOverlap(
-        at time: TimeInterval,
-        in segments: [TaktTimedSpeaker],
-        slack: TimeInterval = 0.2
-    ) -> Bool {
-        let covering = segments.filter { time >= $0.start - slack && time <= $0.end + slack }
-        return Set(covering.map(\.clusterID)).count > 1
-    }
-
-    /// Splits a timed line when the voice changes inside it. Words stay verbatim.
-    static func split(
-        _ line: TaktTranscriptLine,
-        meetingStartedAt: Date,
-        segments: [TaktTimedSpeaker]
-    ) -> [TaktTranscriptLine] {
-        guard !segments.isEmpty else { return [line] }
-        let start = max(0, line.spokenAt.timeIntervalSince(meetingStartedAt))
-        let end = max(start, (line.spokenUntil ?? line.spokenAt).timeIntervalSince(meetingStartedAt))
-        guard end - start >= 0.6 else { return [line] }
-        let words = line.text.split { $0.isWhitespace || $0.isNewline }.map(String.init)
-        guard words.count >= 2 else { return [line] }
-
-        var runs: [(cluster: String?, overlap: Bool, words: [String])] = []
-        for (index, word) in words.enumerated() {
-            let fraction = (Double(index) + 0.5) / Double(words.count)
-            let time = start + (end - start) * fraction
-            let overlap = isOverlap(at: time, in: segments)
-            let cluster = overlap ? nil : clusterID(at: time, in: segments)
-            if var last = runs.last, last.cluster == cluster, last.overlap == overlap {
-                last.words.append(word)
-                runs[runs.count - 1] = last
-            } else {
-                runs.append((cluster, overlap, [word]))
+    /// Majority voice over a whole transcript line. A near-even handoff stays
+    /// Overlap instead of cutting the words in half.
+    static func coverage(
+        from start: TimeInterval,
+        to end: TimeInterval,
+        in segments: [TaktTimedSpeaker]
+    ) -> (clusterID: String?, overlap: Bool) {
+        let duration = max(end - start, 0.05)
+        var seconds: [String: TimeInterval] = [:]
+        for segment in segments {
+            let overlapStart = max(start, segment.start)
+            let overlapEnd = min(end, segment.end)
+            let covered = overlapEnd - overlapStart
+            if covered > 0 {
+                seconds[segment.clusterID, default: 0] += covered
             }
         }
-        guard runs.count > 1 else { return [line] }
-        return runs.enumerated().map { index, run in
-            let pieceStart = start + (end - start) * Double(index) / Double(runs.count)
-            let pieceEnd = start + (end - start) * Double(index + 1) / Double(runs.count)
-            var piece = line
-            piece.id = UUID()
-            piece.text = run.words.joined(separator: " ")
-            piece.spokenAt = meetingStartedAt.addingTimeInterval(pieceStart)
-            piece.spokenUntil = meetingStartedAt.addingTimeInterval(pieceEnd)
-            piece.overlap = run.overlap
-            piece.speakerIndex = nil
-            return piece
+        let ranked = seconds.sorted { lhs, rhs in
+            if lhs.value != rhs.value { return lhs.value > rhs.value }
+            return lhs.key < rhs.key
         }
+        guard let best = ranked.first else { return (nil, false) }
+        if ranked.count >= 2, ranked[1].value >= max(0.35, duration * 0.28) {
+            return (nil, true)
+        }
+        return (best.key, false)
     }
 
     /// Assigns anonymous speaker indices and turn indices.
@@ -161,13 +123,9 @@ enum TaktSpeakerTurns {
     ) -> [TaktTranscriptLine] {
         var clusterMap: [String: Int] = [:]
         var labeled: [TaktTranscriptLine] = []
-        let prepared: [TaktTranscriptLine]
-        if !segments.isEmpty, let started = meetingStartedAt {
-            prepared = lines.flatMap { split($0, meetingStartedAt: started, segments: segments) }
-        } else {
-            prepared = lines
-        }
-        for line in prepared {
+        // Keep each transcript line whole. Guessing word times inside a line
+        // was putting half of Speaker 1's sentence into Speaker 2's bubble.
+        for line in lines {
             var next = line
             if !segments.isEmpty, let started = meetingStartedAt {
                 let startOffset = max(0, line.spokenAt.timeIntervalSince(started))
@@ -175,13 +133,14 @@ enum TaktSpeakerTurns {
                     startOffset,
                     (line.spokenUntil ?? line.spokenAt).timeIntervalSince(started)
                 )
-                // Probe the middle of a timed line so a split that begins on a
-                // speaker boundary is not treated as two voices at once.
-                let offset = endOffset > startOffset ? (startOffset + endOffset) / 2 : startOffset
-                if line.overlap || isOverlap(at: offset, in: segments) {
+                // Lines without an end stamp still need a short window, or
+                // majority coverage misses the speaker who was talking.
+                let coverEnd = endOffset > startOffset ? endOffset : startOffset + 0.45
+                let covered = coverage(from: startOffset, to: coverEnd, in: segments)
+                if line.overlap || covered.overlap {
                     next.overlap = true
                     next.speakerIndex = nil
-                } else if let cluster = clusterID(at: offset, in: segments) {
+                } else if let cluster = covered.clusterID {
                     next.speakerIndex = anonymousIndex(for: cluster, map: &clusterMap)
                 }
             }

@@ -157,10 +157,10 @@ private final class FluidAudioDiarizerBox: @unchecked Sendable {
     private var models: DiarizerModels?
     private var offline: OfflineDiarizerManager?
 
-    /// Lower clustering thresholds invent extra speakers. 0.78 keeps a
+    /// Lower clustering thresholds invent extra speakers. 0.84 keeps a
     /// two-person conversation together without requiring known voices.
     private let config = DiarizerConfig(
-        clusteringThreshold: 0.78,
+        clusteringThreshold: 0.84,
         minSpeechDuration: 0.25,
         minEmbeddingUpdateDuration: 1.0,
         minSilenceGap: 0.45,

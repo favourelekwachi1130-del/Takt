@@ -52,6 +52,10 @@ final class TaktVoiceAnalyzerTests: XCTestCase {
         XCTAssertNotNil(high)
         XCTAssertTrue(low!.matches(lowAgain!))
         XCTAssertFalse(low!.matches(high!))
+        let raised = TaktVoiceAnalyzer.print(from: speechLikeTone(frequency: 178, seconds: 0.7, amplitude: 0.22))
+        XCTAssertNotNil(raised)
+        XCTAssertTrue(low!.matches(raised!), "The same speaker can lift pitch without becoming a new person.")
+        XCTAssertFalse(raised!.matches(high!))
     }
 
     func testUnifyMergesTheSameVoiceAcrossSplitClusters() {
@@ -115,6 +119,32 @@ final class TaktVoiceAnalyzerTests: XCTestCase {
         XCTAssertEqual(gallery.identify(TaktVoiceAnalyzer.print(from: second)!), 2)
         XCTAssertEqual(gallery.identify(TaktVoiceAnalyzer.print(from: firstAgain)!), 1)
         XCTAssertEqual(gallery.identify(TaktVoiceAnalyzer.print(from: secondAgain)!), 2)
+        XCTAssertEqual(gallery.speakerCount, 2)
+    }
+
+    func testStabilizeKeepsBackAndForthAtTwoSpeakers() {
+        let start = Date(timeIntervalSince1970: 40)
+        let first = speechLikeTone(frequency: 140, seconds: 0.8, amplitude: 0.22)
+        let second = speechLikeTone(frequency: 260, seconds: 0.8, amplitude: 0.22)
+        let firstRaised = speechLikeTone(frequency: 176, seconds: 0.8, amplitude: 0.2)
+        let secondAgain = speechLikeTone(frequency: 255, seconds: 0.8, amplitude: 0.21)
+        let samples = first + second + firstRaised + secondAgain
+        let lines = [
+            TaktTranscriptLine(spokenAt: start, text: "Did you see that clip?", isFinal: true, spokenUntil: start.addingTimeInterval(0.8)),
+            TaktTranscriptLine(spokenAt: start.addingTimeInterval(0.8), text: "Yeah, wild.", isFinal: true, spokenUntil: start.addingTimeInterval(1.6)),
+            TaktTranscriptLine(spokenAt: start.addingTimeInterval(1.6), text: "I still cannot believe it.", isFinal: true, spokenUntil: start.addingTimeInterval(2.4)),
+            TaktTranscriptLine(spokenAt: start.addingTimeInterval(2.4), text: "Same here.", isFinal: true, spokenUntil: start.addingTimeInterval(3.2))
+        ]
+        var gallery = TaktSpeakerGallery()
+        let labeled = TaktVoiceIdentity.stabilize(
+            lines,
+            samples: samples,
+            meetingStartedAt: start,
+            gallery: &gallery
+        )
+
+        XCTAssertEqual(labeled.map(\.speakerIndex), [1, 2, 1, 2])
+        XCTAssertEqual(Set(labeled.compactMap(\.speakerIndex)), [1, 2])
         XCTAssertEqual(gallery.speakerCount, 2)
     }
 

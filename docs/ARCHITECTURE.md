@@ -98,10 +98,12 @@ Dependencies point DOWN only. Domain never imports SwiftUI or talks to the syste
    spectrum then merge clusters that belong to the same speaker, even when the
    windows did not overlap. Stop uses the offline clustering pass when that
    model loads. Otherwise turns follow pauses, and a pause stays a new turn
-   rather than a new person. Voice prints can still split those pause turns
-   when the recording has two distinct voices. Each voice keeps one Speaker N
-   for the whole meeting, so a later window cannot mint Speaker 3 or Speaker 4
-   for someone who already spoke. Labels stay anonymous (`Speaker 1`,
+   rather than a new person. Voice prints cluster the whole recording, so
+   back-and-forth turns from the same person stay one speaker even when pitch
+   jumps. Each transcript line stays whole: a guessed word split is not used,
+   because that was putting half of one speaker's sentence into the other
+   speaker's bubble. Each voice keeps one Speaker N for the whole meeting, so a
+   later window cannot mint Speaker 3 or Speaker 4 for someone who already spoke. Labels stay anonymous (`Speaker 1`,
    `Speaker 2`) until the user types a name, and that name applies to the speaker
    across the meeting. Concurrent talk is marked Overlap when two pitches occupy
    the same audio, and the words stay in the transcript. The same tap also runs
@@ -218,6 +220,7 @@ TaktMeetingStore.knowledge  ◄──  TaktKnowledgeLearner
 - **Speaker turns** (`TaktSpeakerTurns`, `TaktMeetingChat`): live and recap transcripts
   group consecutive bubbles from the same speaker into a Messages-style cluster.
   A speaker change always starts a new bubble, even when turn numbers collide.
+  A transcript line is never cut in half to chase a guessed speaker boundary.
   On-device diarization, when models load, assigns anonymous clusters. Overlapping
   windows remap a later cluster onto the earlier one when the same voice covers the
   overlap. Voice prints then merge clusters that share pitch, harmonic strength,
