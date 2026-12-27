@@ -1350,10 +1350,12 @@ final class TaktMeetingAssistant: ObservableObject {
             )
             var lines = liveLines
             lines.append(line)
-            lines = TaktMeetingChat.restoreSpeakerLabels(
-                from: lines,
-                onto: labeledLiveLines(startedAt: startedAt, lines: lines)
-            )
+            if let startedAt {
+                lines = TaktMeetingChat.restoreSpeakerLabels(
+                    from: lines,
+                    onto: labeledLiveLines(startedAt: startedAt, lines: lines)
+                )
+            }
             line = lines.last ?? line
             liveLines = lines
             activeMeeting?.lines = lines
