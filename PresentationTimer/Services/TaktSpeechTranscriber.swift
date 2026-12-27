@@ -353,7 +353,7 @@ final class TaktSpeechTranscriber: TaktSpeechTranscribing, @unchecked Sendable {
 
     /// Word timestamps from Apple's on-device recognizer bound the line.
     private static func segmentBounds(
-        _ segments: [SFSpeechTranscriptionSegment],
+        _ segments: [SFTranscriptionSegment],
         sessionElapsed: TimeInterval
     ) -> (start: TimeInterval, end: TimeInterval, confidence: Double?)? {
         guard let first = segments.first, let last = segments.last else { return nil }
