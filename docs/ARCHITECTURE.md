@@ -91,8 +91,9 @@ Dependencies point DOWN only. Domain never imports SwiftUI or talks to the syste
    that was spoken. Automatic listening prefers the stronger measured local
    engine when the device can load it. Production ranking is the measured order
    from the listener stress harness: word error rate, timed-line coverage, and
-   speaker stability. This Linux environment could not run the speech models, so
-   the shipped order is provisional until a Mac stress run records scores:
+   speaker stability. Unit tests and the stress harness run on a Mac with Xcode.
+   `scripts/stress_listener.sh` scores each engine and records those scores.
+   Until that Mac run records scores, the shipped order is provisional:
    WhisperKit, then SpeechAnalyzer on iOS 26 when that path can run, then
    FluidAudio, then Apple on-device speech on iOS 17 through 25. A fallback
    stays only when its measured word error rate is within 0.08 of the strongest

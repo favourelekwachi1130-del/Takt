@@ -37,7 +37,7 @@ enum TaktSpeechEngineKind: String, CaseIterable, Identifiable, Sendable {
     var settingsFooter: String {
         switch self {
         case .automatic, .fluidAudio, .whisperKit, .speechAnalyzer:
-            return "Enhanced listening stays on this iPhone. If it cannot load, Takt uses Apple on-device speech."
+            return "Enhanced listening stays on this iPhone. If it cannot load, Takt uses the next listening path on this iPhone."
         case .appleOnDevice:
             return "Apple's on-device speech recognizer. Meeting audio stays on this iPhone."
         }
@@ -267,11 +267,15 @@ enum TaktSpeechEngineQualityBar {
         measurement: TaktSpeechEngineMeasurement?
     ) -> Bool {
         guard meetsTiming(kind, measurement: measurement) else { return false }
-        guard let strongest, let measurement else {
+        guard let strongest else {
             // No measured WER yet: keep a timed engine, never invent a score.
             return kind.emitsTimedLines
         }
-        return measurement.wordErrorRate <= strongest.wordErrorRate + wordErrorSlack
+        // Once a Mac stress run has scores, an unmeasured engine has not
+        // matched that quality and cannot stay in the fallback chain.
+        guard let measurement else { return false }
+        return measurement.timedLineCoverage > 0
+            && measurement.wordErrorRate <= strongest.wordErrorRate + wordErrorSlack
     }
 }
 

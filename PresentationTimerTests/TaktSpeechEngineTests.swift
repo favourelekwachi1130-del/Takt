@@ -75,6 +75,20 @@ final class TaktSpeechEngineTests: XCTestCase {
         XCTAssertFalse(order.contains(.speechAnalyzer), "Untimed lines miss the quality bar")
     }
 
+    func testUnmeasuredFallbackIsDroppedOnceMacScoresExist() {
+        let measurements = [
+            TaktSpeechEngineMeasurement(kind: .whisperKit, wordErrorRate: 0.10, timedLineCoverage: 1, speakerStability: 0.9, loaded: true),
+            TaktSpeechEngineMeasurement(kind: .speechAnalyzer, wordErrorRate: 0.12, timedLineCoverage: 1, speakerStability: 0.9, loaded: true)
+        ]
+        let order = TaktSpeechEngineSelector.candidateOrder(
+            for: .automatic,
+            availability: ios26Analyzer,
+            measurements: measurements
+        )
+        XCTAssertEqual(order, [.whisperKit, .speechAnalyzer])
+        XCTAssertFalse(order.contains(.fluidAudio), "An engine with no Mac score has not matched the quality bar")
+    }
+
     func testSFSpeechRecognizerAbsentFromIOS26ChainWhenAnalyzerIsAvailable() {
         let order = TaktSpeechEngineSelector.candidateOrder(
             for: .automatic,
