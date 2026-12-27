@@ -99,7 +99,9 @@ Dependencies point DOWN only. Domain never imports SwiftUI or talks to the syste
    windows did not overlap. Stop uses the offline clustering pass when that
    model loads. Otherwise turns follow pauses, and a pause stays a new turn
    rather than a new person. Voice prints can still split those pause turns
-   when the recording has two distinct voices. Labels stay anonymous (`Speaker 1`,
+   when the recording has two distinct voices. Each voice keeps one Speaker N
+   for the whole meeting, so a later window cannot mint Speaker 3 or Speaker 4
+   for someone who already spoke. Labels stay anonymous (`Speaker 1`,
    `Speaker 2`) until the user types a name, and that name applies to the speaker
    across the meeting. Concurrent talk is marked Overlap when two pitches occupy
    the same audio, and the words stay in the transcript. The same tap also runs
@@ -215,6 +217,7 @@ TaktMeetingStore.knowledge  ◄──  TaktKnowledgeLearner
   recording text, then re-apply speaker turns.
 - **Speaker turns** (`TaktSpeakerTurns`, `TaktMeetingChat`): live and recap transcripts
   group consecutive bubbles from the same speaker into a Messages-style cluster.
+  A speaker change always starts a new bubble, even when turn numbers collide.
   On-device diarization, when models load, assigns anonymous clusters. Overlapping
   windows remap a later cluster onto the earlier one when the same voice covers the
   overlap. Voice prints then merge clusters that share pitch, harmonic strength,

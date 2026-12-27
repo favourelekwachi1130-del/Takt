@@ -65,9 +65,20 @@ enum TaktSpeakerTurns {
 
     /// Remaps opaque cluster ids to 1-based anonymous indices in first-seen order.
     /// A cluster id that looks like a person's name is still only Speaker N.
+    static func stableSpeakerIndex(from clusterID: String) -> Int? {
+        guard clusterID.hasPrefix("speaker-"),
+              let stable = Int(clusterID.dropFirst("speaker-".count)),
+              stable > 0 else { return nil }
+        return stable
+    }
+
     static func anonymousIndex(for clusterID: String, map: inout [String: Int]) -> Int {
         if let existing = map[clusterID] { return existing }
-        let next = map.count + 1
+        if let stable = stableSpeakerIndex(from: clusterID) {
+            map[clusterID] = stable
+            return stable
+        }
+        let next = (map.values.max() ?? 0) + 1
         map[clusterID] = next
         return next
     }

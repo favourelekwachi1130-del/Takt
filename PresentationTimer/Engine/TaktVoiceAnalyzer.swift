@@ -496,6 +496,74 @@ enum TaktVoiceAnalyzer {
     }
 }
 
+/// Stable anonymous speakers for one meeting. A returning voice keeps its
+/// Speaker N label instead of becoming Speaker 3 or Speaker 4.
+struct TaktSpeakerGallery: Equatable, Sendable {
+    private var prints: [Int: TaktVoicePrint] = [:]
+    private var nextIndex = 1
+
+    var speakerCount: Int { prints.count }
+
+    var maxIndex: Int { prints.keys.max() ?? 0 }
+
+    mutating func reset() {
+        prints = [:]
+        nextIndex = 1
+    }
+
+    /// Best gallery speaker for this print, without minting a new person.
+    func match(_ print: TaktVoicePrint) -> Int? {
+        guard print.isUsable else { return nil }
+        var bestIndex: Int?
+        var bestDistance = Double.greatestFiniteMagnitude
+        for (index, known) in prints {
+            let distance = print.distance(to: known)
+            if print.matches(known), distance < bestDistance {
+                bestDistance = distance
+                bestIndex = index
+            }
+        }
+        return bestIndex
+    }
+
+    mutating func identify(_ print: TaktVoicePrint) -> Int? {
+        guard print.isUsable else { return nil }
+        if let bestIndex = match(print) {
+            prints[bestIndex] = blend(prints[bestIndex] ?? print, with: print)
+            return bestIndex
+        }
+        let assigned = nextIndex
+        prints[assigned] = print
+        nextIndex += 1
+        return assigned
+    }
+
+    /// Keep a Speaker N that diarization already chose, and store its print.
+    mutating func adopt(_ print: TaktVoicePrint, as index: Int) {
+        guard index > 0, print.isUsable else { return }
+        if let current = prints[index] {
+            prints[index] = blend(current, with: print)
+        } else {
+            prints[index] = print
+        }
+        nextIndex = max(nextIndex, index + 1)
+    }
+
+    private func blend(_ current: TaktVoicePrint, with incoming: TaktVoicePrint) -> TaktVoicePrint {
+        TaktVoicePrint(
+            f0: (current.f0 * 0.7) + (incoming.f0 * 0.3),
+            f0Spread: max(current.f0Spread, incoming.f0Spread),
+            centroid: (current.centroid * 0.7) + (incoming.centroid * 0.3),
+            harmonicity: (current.harmonicity * 0.7) + (incoming.harmonicity * 0.3),
+            energy: (current.energy * 0.7) + (incoming.energy * 0.3),
+            lowBand: (current.lowBand * 0.7) + (incoming.lowBand * 0.3),
+            midBand: (current.midBand * 0.7) + (incoming.midBand * 0.3),
+            highBand: (current.highBand * 0.7) + (incoming.highBand * 0.3),
+            zeroCrossing: (current.zeroCrossing * 0.7) + (incoming.zeroCrossing * 0.3)
+        )
+    }
+}
+
 /// Merges diarization clusters that belong to the same voice, even when the
 /// windows did not overlap. Prints stay on this iPhone and never become names.
 enum TaktVoiceIdentity {
@@ -611,6 +679,113 @@ enum TaktVoiceIdentity {
         return labeled
     }
 
+    /// Gives each line a stable speaker from the recording. A failed print keeps
+    /// the previous speaker so one person does not jump to a new bubble.
+    static func stabilize(
+        _ lines: [TaktTranscriptLine],
+        samples: [Float],
+        sampleRate: Double = TaktVoiceAnalyzer.sampleRate,
+        sampleStart: TimeInterval = 0,
+        meetingStartedAt: Date,
+        gallery: inout TaktSpeakerGallery
+    ) -> [TaktTranscriptLine] {
+        guard !samples.isEmpty else { return lines }
+        var lastSpeaker = lines.first(where: { $0.speakerIndex != nil && !$0.overlap })?.speakerIndex
+        return lines.map { line in
+            var next = line
+            if next.overlap { return next }
+            let lineStart = max(0, next.spokenAt.timeIntervalSince(meetingStartedAt))
+            // A live suffix cannot reprint a line that already left the window.
+            if sampleStart > 0, lineStart + 0.2 < sampleStart {
+                if next.speakerIndex == nil {
+                    next.speakerIndex = lastSpeaker ?? 1
+                } else {
+                    lastSpeaker = next.speakerIndex
+                }
+                return next
+            }
+            let clip = clip(
+                for: next,
+                samples: samples,
+                sampleRate: sampleRate,
+                meetingStartedAt: meetingStartedAt,
+                sampleStart: sampleStart
+            )
+            if let print = TaktVoiceAnalyzer.print(from: clip), let speaker = gallery.identify(print) {
+                next.speakerIndex = speaker
+                lastSpeaker = speaker
+            } else if next.speakerIndex == nil {
+                next.speakerIndex = lastSpeaker ?? 1
+            } else if gallery.speakerCount >= 2,
+                      let speaker = next.speakerIndex,
+                      speaker > max(gallery.maxIndex, 2) {
+                // A leftover cluster id is not a new person once both voices
+                // already have a Speaker N.
+                next.speakerIndex = lastSpeaker ?? 1
+            } else {
+                lastSpeaker = next.speakerIndex
+            }
+            return next
+        }
+    }
+
+    /// Remaps diarization clusters onto the meeting gallery so a later window
+    /// cannot mint Speaker 3 for a voice that already spoke.
+    static func remapClusters(
+        _ spans: [TaktTimedSpeaker],
+        samples: [Float],
+        sampleRate: Double = TaktVoiceAnalyzer.sampleRate,
+        sampleStart: TimeInterval = 0,
+        gallery: inout TaktSpeakerGallery
+    ) -> [TaktTimedSpeaker] {
+        let unified = unify(spans, samples: samples, sampleRate: sampleRate, sampleStart: sampleStart)
+        var firstStart: [String: TimeInterval] = [:]
+        for span in unified {
+            if firstStart[span.clusterID] == nil {
+                firstStart[span.clusterID] = span.start
+            }
+        }
+        let clusters = firstStart.keys.sorted { lhs, rhs in
+            let left = firstStart[lhs] ?? 0
+            let right = firstStart[rhs] ?? 0
+            if left != right { return left < right }
+            return lhs < rhs
+        }
+        var clusterToSpeaker: [String: String] = [:]
+        for cluster in clusters {
+            let clip = clip(for: cluster, spans: unified, samples: samples, sampleRate: sampleRate, sampleStart: sampleStart)
+            let print = TaktVoiceAnalyzer.print(from: clip)
+            if let stable = TaktSpeakerTurns.stableSpeakerIndex(from: cluster) {
+                if let print, let matched = gallery.match(print) {
+                    gallery.adopt(print, as: matched)
+                    clusterToSpeaker[cluster] = "speaker-\(matched)"
+                } else if let print, gallery.speakerCount == 0 || stable <= gallery.maxIndex {
+                    gallery.adopt(print, as: stable)
+                    clusterToSpeaker[cluster] = "speaker-\(stable)"
+                } else if let print, let speaker = gallery.identify(print) {
+                    clusterToSpeaker[cluster] = "speaker-\(speaker)"
+                } else if stable <= max(gallery.maxIndex, 0) {
+                    clusterToSpeaker[cluster] = "speaker-\(stable)"
+                } else if gallery.speakerCount >= 2 {
+                    clusterToSpeaker[cluster] = "speaker-\(max(gallery.maxIndex, 1))"
+                }
+            } else if let print, let speaker = gallery.identify(print) {
+                clusterToSpeaker[cluster] = "speaker-\(speaker)"
+            } else if gallery.speakerCount >= 2 {
+                // No usable print: keep the last known gallery speaker rather
+                // than minting Speaker 3 or Speaker 4 for a two-person talk.
+                clusterToSpeaker[cluster] = "speaker-\(max(gallery.maxIndex, 1))"
+            }
+        }
+        return unified.map { span in
+            var next = span
+            if let mapped = clusterToSpeaker[span.clusterID] {
+                next.clusterID = mapped
+            }
+            return next
+        }
+    }
+
     private static func nearestSpeaker(around index: Int, in lines: [TaktTranscriptLine]) -> Int? {
         var distance = 1
         while index - distance >= 0 || index + distance < lines.count {
@@ -629,10 +804,11 @@ enum TaktVoiceIdentity {
         for line: TaktTranscriptLine,
         samples: [Float],
         sampleRate: Double,
-        meetingStartedAt: Date
+        meetingStartedAt: Date,
+        sampleStart: TimeInterval = 0
     ) -> [Float] {
-        let startTime = max(0, line.spokenAt.timeIntervalSince(meetingStartedAt))
-        var endTime = max(startTime, (line.spokenUntil ?? line.spokenAt).timeIntervalSince(meetingStartedAt))
+        let startTime = max(0, line.spokenAt.timeIntervalSince(meetingStartedAt)) - sampleStart
+        var endTime = max(startTime, (line.spokenUntil ?? line.spokenAt).timeIntervalSince(meetingStartedAt) - sampleStart)
         if endTime - startTime < 0.35 {
             let words = max(1, line.text.split { $0.isWhitespace || $0.isNewline }.count)
             endTime = startTime + max(0.45, Double(words) * 0.28)

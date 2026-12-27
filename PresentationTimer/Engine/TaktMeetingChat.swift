@@ -47,22 +47,38 @@ enum TaktMeetingChat {
         now: Date = Date()
     ) -> [TaktChatCluster] {
         var bubbles: [TaktChatBubble] = []
-        let grouped = Dictionary(grouping: lines.filter(\.isFinal), by: \.turnIndex)
-        for turn in grouped.keys.sorted() {
-            let turnLines = (grouped[turn] ?? []).sorted { $0.spokenAt < $1.spokenAt }
-            guard let first = turnLines.first else { continue }
+        let finals = lines.filter(\.isFinal).sorted { lhs, rhs in
+            if lhs.spokenAt != rhs.spokenAt { return lhs.spokenAt < rhs.spokenAt }
+            return lhs.turnIndex < rhs.turnIndex
+        }
+        var currentLines: [TaktTranscriptLine] = []
+        func flushBubble() {
+            guard let first = currentLines.first else { return }
             let speakerIndex = first.overlap ? 0 : (first.speakerIndex ?? 1)
             bubbles.append(
                 TaktChatBubble(
                     id: first.id,
-                    turnIndex: turn,
+                    turnIndex: first.turnIndex,
                     speakerIndex: speakerIndex,
                     speakerLabel: first.overlap ? "Overlap" : TaktSpeakerTurns.displayName(for: first),
-                    lines: turnLines,
+                    lines: currentLines,
                     isPartial: false
                 )
             )
+            currentLines = []
         }
+        for line in finals {
+            if let first = currentLines.first {
+                let sameTurn = first.turnIndex == line.turnIndex
+                let sameSpeaker = first.overlap == line.overlap
+                    && (first.overlap || first.speakerIndex == line.speakerIndex)
+                if !sameTurn || !sameSpeaker {
+                    flushBubble()
+                }
+            }
+            currentLines.append(line)
+        }
+        flushBubble()
 
         let partial = partialText.trimmingCharacters(in: .whitespacesAndNewlines)
         if !partial.isEmpty {

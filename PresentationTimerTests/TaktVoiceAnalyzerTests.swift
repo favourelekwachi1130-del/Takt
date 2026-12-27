@@ -105,6 +105,64 @@ final class TaktVoiceAnalyzerTests: XCTestCase {
         XCTAssertEqual(Set(labeled.compactMap(\.speakerIndex)).count, 2)
     }
 
+    func testGalleryKeepsTwoPodcastVoicesAtSpeakerOneAndTwo() {
+        let first = speechLikeTone(frequency: 140, seconds: 0.8, amplitude: 0.22)
+        let second = speechLikeTone(frequency: 260, seconds: 0.8, amplitude: 0.22)
+        let firstAgain = speechLikeTone(frequency: 142, seconds: 0.8, amplitude: 0.2)
+        let secondAgain = speechLikeTone(frequency: 258, seconds: 0.8, amplitude: 0.21)
+        var gallery = TaktSpeakerGallery()
+        XCTAssertEqual(gallery.identify(TaktVoiceAnalyzer.print(from: first)!), 1)
+        XCTAssertEqual(gallery.identify(TaktVoiceAnalyzer.print(from: second)!), 2)
+        XCTAssertEqual(gallery.identify(TaktVoiceAnalyzer.print(from: firstAgain)!), 1)
+        XCTAssertEqual(gallery.identify(TaktVoiceAnalyzer.print(from: secondAgain)!), 2)
+        XCTAssertEqual(gallery.speakerCount, 2)
+    }
+
+    func testRemapClustersKeepsATwoPersonPodcastAtSpeakerOneAndTwo() {
+        let first = speechLikeTone(frequency: 140, seconds: 0.8, amplitude: 0.22)
+        let second = speechLikeTone(frequency: 260, seconds: 0.8, amplitude: 0.22)
+        let firstAgain = speechLikeTone(frequency: 142, seconds: 0.8, amplitude: 0.2)
+        let secondAgain = speechLikeTone(frequency: 258, seconds: 0.8, amplitude: 0.21)
+        var gallery = TaktSpeakerGallery()
+        let firstWindow = TaktVoiceIdentity.remapClusters(
+            [
+                TaktTimedSpeaker(clusterID: "win1-a", start: 0, end: 0.8),
+                TaktTimedSpeaker(clusterID: "win1-b", start: 0.8, end: 1.6)
+            ],
+            samples: first + second,
+            gallery: &gallery
+        )
+        let secondWindow = TaktVoiceIdentity.remapClusters(
+            [
+                TaktTimedSpeaker(clusterID: "win2-c", start: 1.6, end: 2.4),
+                TaktTimedSpeaker(clusterID: "win2-d", start: 2.4, end: 3.2)
+            ],
+            samples: firstAgain + secondAgain,
+            sampleStart: 1.6,
+            gallery: &gallery
+        )
+
+        XCTAssertEqual(Set(firstWindow.map(\.clusterID)), ["speaker-1", "speaker-2"])
+        XCTAssertEqual(Set(secondWindow.map(\.clusterID)), ["speaker-1", "speaker-2"])
+        XCTAssertEqual(gallery.speakerCount, 2)
+    }
+
+    func testLeftoverClusterDoesNotMintSpeakerThreeAfterTwoVoices() {
+        let first = speechLikeTone(frequency: 140, seconds: 0.8, amplitude: 0.22)
+        let second = speechLikeTone(frequency: 260, seconds: 0.8, amplitude: 0.22)
+        var gallery = TaktSpeakerGallery()
+        _ = gallery.identify(TaktVoiceAnalyzer.print(from: first)!)
+        _ = gallery.identify(TaktVoiceAnalyzer.print(from: second)!)
+        let remapped = TaktVoiceIdentity.remapClusters(
+            [TaktTimedSpeaker(clusterID: "99-orphan", start: 0, end: 0.2)],
+            samples: [Float](repeating: 0, count: 3_200),
+            gallery: &gallery
+        )
+
+        XCTAssertEqual(remapped.map(\.clusterID), ["speaker-2"])
+        XCTAssertEqual(gallery.speakerCount, 2)
+    }
+
     func testLaughterBurstsAreHeardAsLaughter() {
         let count = Int(TaktVoiceAnalyzer.sampleRate * 1.2)
         let samples = (0..<count).map { index -> Float in

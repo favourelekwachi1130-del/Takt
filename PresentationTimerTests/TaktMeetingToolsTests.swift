@@ -117,6 +117,23 @@ final class TaktMeetingToolsTests: XCTestCase {
         XCTAssertEqual(clusters[1].bubbles.count, 1)
     }
 
+    func testMixedSpeakersNeverShareABubbleEvenIfTurnIndexCollides() {
+        let start = Date(timeIntervalSince1970: 800)
+        let lines = [
+            TaktTranscriptLine(spokenAt: start, text: "Speaker one starts.", isFinal: true, speakerIndex: 1, turnIndex: 0),
+            TaktTranscriptLine(spokenAt: start.addingTimeInterval(1), text: "Speaker two answers.", isFinal: true, speakerIndex: 2, turnIndex: 0),
+            TaktTranscriptLine(spokenAt: start.addingTimeInterval(2), text: "Speaker one again.", isFinal: true, speakerIndex: 1, turnIndex: 0)
+        ]
+
+        let clusters = TaktMeetingChat.clusters(from: lines)
+
+        XCTAssertEqual(clusters.map(\.speakerIndex), [1, 2, 1])
+        XCTAssertEqual(clusters[0].bubbles.map(\.text), ["Speaker one starts."])
+        XCTAssertEqual(clusters[1].bubbles.map(\.text), ["Speaker two answers."])
+        XCTAssertEqual(clusters[2].bubbles.map(\.text), ["Speaker one again."])
+        XCTAssertFalse(clusters[0].bubbles[0].text.contains("Speaker two"))
+    }
+
     func testTranscriptDisplayTogglesAndSessionMemory() {
         TaktTranscriptDisplaySession.reset()
         var display = TaktTranscriptDisplay.default

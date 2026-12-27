@@ -278,6 +278,9 @@ final class TaktSpeakerTurnsTests: XCTestCase {
         XCTAssertEqual(TaktSpeakerTurns.anonymousIndex(for: "Jordan", map: &map), 1)
         XCTAssertEqual(TaktSpeakerTurns.anonymousIndex(for: "Jordan", map: &map), 1)
         XCTAssertEqual(TaktSpeakerTurns.anonymousIndex(for: "Sam", map: &map), 2)
+        XCTAssertEqual(TaktSpeakerTurns.anonymousIndex(for: "speaker-2", map: &map), 2)
+        XCTAssertEqual(TaktSpeakerTurns.anonymousIndex(for: "speaker-1", map: &map), 1)
+        XCTAssertEqual(TaktSpeakerTurns.anonymousIndex(for: "later-window", map: &map), 3)
         XCTAssertEqual(
             TaktSpeakerTurns.displayName(speakerLabel: nil, speakerIndex: map["Jordan"], turnIndex: 0),
             "Speaker 1"
