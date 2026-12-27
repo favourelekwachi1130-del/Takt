@@ -546,6 +546,13 @@ final class TaktMeetingMindTests: XCTestCase {
         XCTAssertTrue(TaktRootedMeetingInterpreter.isQuestion("Can we ship in March?"))
     }
 
+    func testAQuestionIsNotAnActionUnlessItAssignsWork() {
+        XCTAssertFalse(TaktRootedMeetingInterpreter.isAction("Who will own the packaging?"))
+        XCTAssertFalse(TaktRootedMeetingInterpreter.isAction("Who will send the recap tomorrow?"))
+        XCTAssertTrue(TaktRootedMeetingInterpreter.isAction("Alex will send the legal note by Friday."))
+        XCTAssertTrue(TaktRootedMeetingInterpreter.isAction("Action item: who will own packaging?"))
+    }
+
     func testBlankTitlesStayUnique() {
         let first = TaktMeetingTitle.resolved("", startedAt: Date(timeIntervalSince1970: 10))
         let second = TaktMeetingTitle.resolved("  ", startedAt: Date(timeIntervalSince1970: 20))

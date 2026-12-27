@@ -389,6 +389,8 @@ struct TaktRootedMeetingInterpreter: TaktMeetingInterpreting {
 
     static func isAction(_ text: String) -> Bool {
         if hasOwnershipCue(text) { return true }
+        // A question stays a question unless it also carries an ownership cue.
+        if isQuestion(text) { return false }
         let lowered = normalized(text)
         let duty = ["follow", "send", "own", "deliver", "update", "review", "book", "by friday", "by monday", "tomorrow"]
         let promised = duty.contains { containsCue(lowered, $0) && !isNegated(lowered, cue: $0) }
