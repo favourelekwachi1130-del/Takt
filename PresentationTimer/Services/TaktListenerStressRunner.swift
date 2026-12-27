@@ -136,11 +136,12 @@ enum TaktListenerStressRunner {
         let url = FileManager.default.temporaryDirectory
             .appendingPathComponent("takt-stress-\(name)-\(UUID().uuidString).caf")
         var hypothesis: String?
+        var chunks: [TaktTranscriptChunk] = []
         var notes: [String] = []
         if transcribe {
             do {
                 try TaktSpeechFixtureRenderer.writeCAF(samples, to: url)
-                let chunks = try await transcriber.transcribeRecordingLines(at: url)
+                chunks = try await transcriber.transcribeRecordingLines(at: url)
                 let text = chunks.map(\.text).joined(separator: " ")
                     .trimmingCharacters(in: .whitespacesAndNewlines)
                 if text.isEmpty {
@@ -175,9 +176,73 @@ enum TaktListenerStressRunner {
             scenario: scenario,
             hypothesis: hypothesis,
             heardSpans: identified,
-            heardSounds: sounds
+            heardSounds: sounds,
+            chunks: chunks
         )
         score.notes.append(contentsOf: notes)
         return score
+    }
+
+    /// Scores each engine that can load. Used to rank production order.
+    /// Does not invent word error rates when a model cannot run.
+    static func runPerEngine(
+        transcribe: Bool = ProcessInfo.processInfo.environment["TAKT_STRESS_FULL"] == "1"
+    ) async -> TaktStressReport {
+        let engines: [(TaktSpeechEngineKind, any TaktSpeechTranscribing)] = [
+            (.speechAnalyzer, TaktSpeechAnalyzerTranscriber()),
+            (.whisperKit, TaktWhisperKitTranscriber()),
+            (.fluidAudio, TaktFluidAudioTranscriber()),
+            (.appleOnDevice, TaktSpeechTranscriber())
+        ]
+        var allScores: [TaktStressScore] = []
+        var loaded: [String: Bool] = [:]
+        var measurements: [TaktSpeechEngineMeasurement] = []
+        for (kind, transcriber) in engines {
+            var didLoad = false
+            if transcribe, let preparing = transcriber as? any TaktSpeechModelPreparing {
+                do {
+                    try await preparing.prepareModels()
+                    didLoad = true
+                } catch {
+                    didLoad = false
+                }
+            } else if transcribe {
+                didLoad = true
+            }
+            loaded[kind.rawValue] = didLoad
+            let report = await runSynthesizedSpeech(
+                transcribe: transcribe && didLoad,
+                transcriber: transcriber
+            )
+            let tagged = report.scores.map { score -> TaktStressScore in
+                var next = score
+                next.engine = kind.rawValue
+                if !didLoad, transcribe {
+                    next.notes.append("Engine did not load on this device.")
+                    next.wordErrorRate = nil
+                }
+                return next
+            }
+            allScores.append(contentsOf: tagged)
+            let engineRows = TaktListenerStress.engineScores(from: tagged, loaded: [kind.rawValue: didLoad])
+            if let row = engineRows.first, let wer = row.meanWordErrorRate, didLoad {
+                measurements.append(
+                    TaktSpeechEngineMeasurement(
+                        kind: kind,
+                        wordErrorRate: wer,
+                        timedLineCoverage: row.timedLineCoverage,
+                        speakerStability: row.speakerStability,
+                        loaded: true
+                    )
+                )
+            }
+        }
+        if !measurements.isEmpty {
+            TaktSpeechEngineMeasurements.record(measurements)
+        }
+        return TaktStressReport(
+            scores: allScores,
+            engineScores: TaktListenerStress.engineScores(from: allScores, loaded: loaded)
+        )
     }
 }

@@ -7,17 +7,89 @@ final class TaktSpeechEngineTests: XCTestCase {
     private let allLinked = TaktSpeechEngineAvailability(
         fluidAudioLinked: true,
         whisperKitLinked: true,
-        appleOnDeviceAvailable: true
+        appleOnDeviceAvailable: true,
+        speechAnalyzerAvailable: false,
+        osMajorVersion: 17
+    )
+
+    private let ios26Analyzer = TaktSpeechEngineAvailability(
+        fluidAudioLinked: true,
+        whisperKitLinked: true,
+        appleOnDeviceAvailable: true,
+        speechAnalyzerAvailable: true,
+        osMajorVersion: 26
     )
 
     func testAutomaticPrefersWhisperKitThenFluidAudioThenApple() {
         XCTAssertEqual(
-            TaktSpeechEngineSelector.candidateOrder(for: .automatic),
+            TaktSpeechEngineSelector.candidateOrder(
+                for: .automatic,
+                availability: allLinked,
+                measurements: []
+            ),
             [.whisperKit, .fluidAudio, .appleOnDevice]
         )
         XCTAssertEqual(
             TaktSpeechEngineSelector.preferredLinkedEngine(preference: .automatic, availability: allLinked),
             .whisperKit
+        )
+    }
+
+    func testStrongestMeasuredEngineIsFirst() {
+        let measurements = [
+            TaktSpeechEngineMeasurement(kind: .whisperKit, wordErrorRate: 0.18, timedLineCoverage: 1, speakerStability: 0.9, loaded: true),
+            TaktSpeechEngineMeasurement(kind: .speechAnalyzer, wordErrorRate: 0.11, timedLineCoverage: 1, speakerStability: 0.92, loaded: true),
+            TaktSpeechEngineMeasurement(kind: .fluidAudio, wordErrorRate: 0.16, timedLineCoverage: 1, speakerStability: 0.88, loaded: true)
+        ]
+        XCTAssertEqual(
+            TaktSpeechEngineSelector.candidateOrder(
+                for: .automatic,
+                availability: ios26Analyzer,
+                measurements: measurements
+            ).first,
+            .speechAnalyzer
+        )
+        XCTAssertEqual(
+            TaktSpeechEngineSelector.preferredLinkedEngine(
+                preference: .automatic,
+                availability: ios26Analyzer,
+                measurements: measurements
+            ),
+            .speechAnalyzer
+        )
+    }
+
+    func testFallbackBelowTheQualityBarIsNotSelected() {
+        let measurements = [
+            TaktSpeechEngineMeasurement(kind: .whisperKit, wordErrorRate: 0.10, timedLineCoverage: 1, speakerStability: 0.9, loaded: true),
+            TaktSpeechEngineMeasurement(kind: .fluidAudio, wordErrorRate: 0.22, timedLineCoverage: 1, speakerStability: 0.8, loaded: true),
+            TaktSpeechEngineMeasurement(kind: .speechAnalyzer, wordErrorRate: 0.12, timedLineCoverage: 0, speakerStability: 0.9, loaded: true)
+        ]
+        let order = TaktSpeechEngineSelector.candidateOrder(
+            for: .automatic,
+            availability: ios26Analyzer,
+            measurements: measurements
+        )
+        XCTAssertEqual(order.first, .whisperKit)
+        XCTAssertFalse(order.contains(.fluidAudio), "WER more than 0.08 worse than the strongest engine")
+        XCTAssertFalse(order.contains(.speechAnalyzer), "Untimed lines miss the quality bar")
+    }
+
+    func testSFSpeechRecognizerAbsentFromIOS26ChainWhenAnalyzerIsAvailable() {
+        let order = TaktSpeechEngineSelector.candidateOrder(
+            for: .automatic,
+            availability: ios26Analyzer,
+            measurements: []
+        )
+        XCTAssertFalse(order.contains(.appleOnDevice))
+        XCTAssertTrue(order.contains(.speechAnalyzer))
+        XCTAssertEqual(
+            TaktSpeechEngineSelector.linkedCandidates(
+                preference: .automatic,
+                availability: ios26Analyzer,
+                measurements: []
+            ).contains(.appleOnDevice),
+            false
         )
     }
 
@@ -27,19 +99,35 @@ final class TaktSpeechEngineTests: XCTestCase {
 
     func testExplicitWhisperKitFallsBackToFluidAudioThenApple() {
         XCTAssertEqual(
-            TaktSpeechEngineSelector.candidateOrder(for: .whisperKit),
+            TaktSpeechEngineSelector.candidateOrder(
+                for: .whisperKit,
+                availability: allLinked,
+                measurements: []
+            ),
             [.whisperKit, .fluidAudio, .appleOnDevice]
         )
     }
 
     func testApplePreferenceDoesNotPromoteLocalModels() {
         XCTAssertEqual(
-            TaktSpeechEngineSelector.candidateOrder(for: .appleOnDevice),
+            TaktSpeechEngineSelector.candidateOrder(
+                for: .appleOnDevice,
+                availability: allLinked,
+                measurements: []
+            ),
             [.appleOnDevice]
         )
         XCTAssertEqual(
             TaktSpeechEngineSelector.linkedCandidates(preference: .appleOnDevice, availability: allLinked),
             [.appleOnDevice]
+        )
+        XCTAssertEqual(
+            TaktSpeechEngineSelector.candidateOrder(
+                for: .appleOnDevice,
+                availability: ios26Analyzer,
+                measurements: []
+            ),
+            [.speechAnalyzer]
         )
     }
 
@@ -47,7 +135,9 @@ final class TaktSpeechEngineTests: XCTestCase {
         let availability = TaktSpeechEngineAvailability(
             fluidAudioLinked: false,
             whisperKitLinked: true,
-            appleOnDeviceAvailable: true
+            appleOnDeviceAvailable: true,
+            speechAnalyzerAvailable: false,
+            osMajorVersion: 17
         )
         XCTAssertEqual(
             TaktSpeechEngineSelector.linkedCandidates(preference: .automatic, availability: availability),
@@ -61,7 +151,12 @@ final class TaktSpeechEngineTests: XCTestCase {
 
     func testFallbackAfterFailedWhisperDownload() {
         XCTAssertEqual(
-            TaktSpeechEngineSelector.fallbacks(after: .whisperKit, preference: .automatic, availability: allLinked),
+            TaktSpeechEngineSelector.fallbacks(
+                after: .whisperKit,
+                preference: .automatic,
+                availability: allLinked,
+                measurements: []
+            ),
             [.fluidAudio, .appleOnDevice]
         )
     }
@@ -70,7 +165,9 @@ final class TaktSpeechEngineTests: XCTestCase {
         let availability = TaktSpeechEngineAvailability(
             fluidAudioLinked: false,
             whisperKitLinked: false,
-            appleOnDeviceAvailable: false
+            appleOnDeviceAvailable: false,
+            speechAnalyzerAvailable: false,
+            osMajorVersion: 17
         )
         XCTAssertNil(
             TaktSpeechEngineSelector.preferredLinkedEngine(preference: .automatic, availability: availability)
@@ -149,7 +246,9 @@ final class TaktSpeechEngineTests: XCTestCase {
                 TaktSpeechEngineAvailability(
                     fluidAudioLinked: true,
                     whisperKitLinked: true,
-                    appleOnDeviceAvailable: false
+                    appleOnDeviceAvailable: false,
+                    speechAnalyzerAvailable: false,
+                    osMajorVersion: 17
                 )
             },
             fluidAudio: fluid,
@@ -174,7 +273,9 @@ final class TaktSpeechEngineTests: XCTestCase {
                 TaktSpeechEngineAvailability(
                     fluidAudioLinked: false,
                     whisperKitLinked: false,
-                    appleOnDeviceAvailable: false
+                    appleOnDeviceAvailable: false,
+                    speechAnalyzerAvailable: false,
+                    osMajorVersion: 17
                 )
             },
             fluidAudio: FakePreparingEngine(name: "fluid", prepareError: nil, chunks: []),
@@ -206,10 +307,14 @@ final class TaktSpeechEngineTests: XCTestCase {
         XCTAssertEqual(TaktSpeechEngineKind.automatic.displayName, "Enhanced")
         XCTAssertEqual(TaktSpeechEngineKind.fluidAudio.displayName, "Enhanced")
         XCTAssertEqual(TaktSpeechEngineKind.whisperKit.displayName, "Enhanced")
+        XCTAssertEqual(TaktSpeechEngineKind.speechAnalyzer.displayName, "Enhanced")
         XCTAssertEqual(TaktSpeechEngineKind.appleOnDevice.displayName, "Apple on-device")
         XCTAssertEqual(TaktSpeechEngineKind.pickerCases, [.automatic, .appleOnDevice])
         XCTAssertEqual(TaktSpeechEngineKind.fluidAudio.pickerValue, .automatic)
         XCTAssertEqual(TaktSpeechEngineKind.whisperKit.pickerValue, .automatic)
+        XCTAssertEqual(TaktSpeechEngineKind.speechAnalyzer.pickerValue, .automatic)
+        XCTAssertFalse(TaktUserFacingSpeechCopy.containsBrandName("Enhanced"))
+        XCTAssertTrue(TaktUserFacingSpeechCopy.containsBrandName("SpeechAnalyzer failed"))
     }
 
     func testSilenceFilterKeepsASpokenWindow() {

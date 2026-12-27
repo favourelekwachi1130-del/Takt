@@ -1234,12 +1234,18 @@ final class TaktMeetingAssistant: ObservableObject {
             } else {
                 spokenAt = now()
             }
+            let spokenUntil: Date
+            if let end = chunk.audioEnd, let startedAt {
+                spokenUntil = startedAt.addingTimeInterval(max(chunk.audioOffset ?? 0, end))
+            } else {
+                spokenUntil = spokenAt
+            }
             var line = TaktTranscriptLine(
                 spokenAt: spokenAt,
                 text: text,
                 isFinal: true,
                 language: chunk.language,
-                spokenUntil: spokenAt
+                spokenUntil: spokenUntil
             )
             var lines = liveLines
             lines.append(line)

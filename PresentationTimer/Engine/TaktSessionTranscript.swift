@@ -97,8 +97,12 @@ struct TaktSessionTranscript: Equatable, Sendable {
             let span: TimeInterval
             if let offset = chunk.audioOffset {
                 windowStart = max(0, offset)
-                let nextOffset = usable.dropFirst(index + 1).compactMap(\.audioOffset).first
-                span = max((nextOffset ?? duration) - windowStart, 0)
+                if let audioEnd = chunk.audioEnd {
+                    span = max(audioEnd - windowStart, 0)
+                } else {
+                    let nextOffset = usable.dropFirst(index + 1).compactMap(\.audioOffset).first
+                    span = max((nextOffset ?? duration) - windowStart, 0)
+                }
             } else {
                 windowStart = duration * Double(index) / Double(usable.count)
                 let windowEnd = duration * Double(index + 1) / Double(usable.count)

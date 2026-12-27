@@ -69,6 +69,12 @@ picker, fold slider, and PNG export stay off the public page.
 
 ## Apple Speech
 
-Apple's on-device `SFSpeechRecognizer` remains the fallback when local models
-are missing or fail to load. If neither a local model nor Apple on-device
-recognition works, listening stays off.
+On iOS 26 and later, Takt can use Apple `SpeechAnalyzer` with `SpeechTranscriber`,
+and `DictationTranscriber` when that locale has no newer model. Word times and
+confidence stay on the device. `SpeechDetector` is a hint only; silence stays in
+the CAF recording.
+
+Apple's on-device `SFSpeechRecognizer` remains the Apple path on iOS 17 through
+25, and on a locale where neither SpeechTranscriber nor DictationTranscriber can
+run. On iOS 26 it is not a fallback when SpeechAnalyzer is available. If no
+on-device path meets the quality bar, listening stays off.

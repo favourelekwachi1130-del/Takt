@@ -183,7 +183,8 @@ final class TaktWhisperKitTranscriber: TaktSpeechTranscribing, @unchecked Sendab
                         text: text,
                         isFinal: false,
                         language: language,
-                        audioOffset: Double(cursor) / TaktAudioResampler.whisperSampleRate
+                        audioOffset: Double(cursor) / TaktAudioResampler.whisperSampleRate,
+                        audioEnd: Double(windowEnd) / TaktAudioResampler.whisperSampleRate
                     )
                 )
             }
@@ -227,7 +228,8 @@ final class TaktWhisperKitTranscriber: TaktSpeechTranscribing, @unchecked Sendab
                     text: lastPartial,
                     isFinal: true,
                     language: lastLanguage,
-                    audioOffset: Double(cursor) / TaktAudioResampler.whisperSampleRate
+                    audioOffset: Double(cursor) / TaktAudioResampler.whisperSampleRate,
+                    audioEnd: Double(leftover.count) / TaktAudioResampler.whisperSampleRate
                 )
             )
         }
@@ -288,11 +290,13 @@ final class TaktWhisperKitTranscriber: TaktSpeechTranscribing, @unchecked Sendab
                 return nil
             }
             let pieceLanguage = TaktSpokenLanguage.detect(in: piece) ?? language
+            let wordTimes = Self.wordBounds(segment)
             return HeardSegment(
                 text: piece,
-                start: TimeInterval(segment.start),
-                end: TimeInterval(segment.end),
-                language: pieceLanguage
+                start: wordTimes.start ?? TimeInterval(segment.start),
+                end: wordTimes.end ?? TimeInterval(segment.end),
+                language: pieceLanguage,
+                confidence: wordTimes.confidence
             )
         }
         if rawSegments.isEmpty {
@@ -387,6 +391,7 @@ private struct HeardSegment {
     var start: TimeInterval
     var end: TimeInterval
     var language: String?
+    var confidence: Double?
 }
 
 private struct HeardWindow {
@@ -402,7 +407,8 @@ private struct HeardWindow {
                     text: text,
                     isFinal: true,
                     language: languageFallback,
-                    audioOffset: windowStart
+                    audioOffset: windowStart,
+                    audioEnd: windowStart
                 )
             ]
         }
@@ -411,11 +417,30 @@ private struct HeardWindow {
                 text: segment.text,
                 isFinal: true,
                 language: segment.language ?? languageFallback,
-                audioOffset: windowStart + max(0, segment.start)
+                audioOffset: windowStart + max(0, segment.start),
+                audioEnd: windowStart + max(segment.start, segment.end),
+                confidence: segment.confidence
             )
         }
     }
 }
+
+#if canImport(WhisperKit)
+extension TaktWhisperKitTranscriber {
+    /// Word timestamps bound the line. The sentence stays one chunk.
+    static func wordBounds(_ segment: TranscriptionSegment) -> (start: TimeInterval?, end: TimeInterval?, confidence: Double?) {
+        let words = segment.words ?? []
+        guard let first = words.first, let last = words.last else {
+            return (nil, nil, nil)
+        }
+        let probabilities = words.compactMap { word -> Double? in
+            Double(word.probability)
+        }
+        let confidence = probabilities.isEmpty ? nil : probabilities.reduce(0, +) / Double(probabilities.count)
+        return (TimeInterval(first.start), TimeInterval(last.end), confidence)
+    }
+}
+#endif
 
 private final class StreamStateBox: @unchecked Sendable {
     var task: Task<Void, Never>?

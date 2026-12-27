@@ -23,15 +23,80 @@ final class TaktFluidAudioTranscriber: TaktSpeechTranscribing, @unchecked Sendab
         at url: URL,
         progress: (@Sendable (Double) -> Void)?
     ) async throws -> [TaktTranscriptChunk] {
-        let text = try await transcribeRecording(at: url, progress: progress)
-        guard !text.isEmpty else { return [] }
-        return [
-            TaktTranscriptChunk(
-                text: text,
-                isFinal: true,
-                language: TaktSpokenLanguage.tagged(engineLanguage: nil, text: text, previous: nil)
+        #if canImport(FluidAudio)
+        let total = TaktMeetingAudioLoader.duration(of: url)
+        guard total > 0 else { return [] }
+        let windowSeconds = TaktAudioChunkPlan.fileWindowSeconds
+        var chunks: [TaktTranscriptChunk] = []
+        var start: TimeInterval = 0
+        var lastLanguage: String?
+        progress?(0)
+        while start < total {
+            let window = TaktMeetingAudioLoader.mono16kSamples(
+                from: url,
+                start: start,
+                duration: windowSeconds
             )
-        ]
+            if window.isEmpty { break }
+            let text = try await transcribeSamples(window)
+            let end = min(total, start + Double(window.count) / TaktAudioResampler.whisperSampleRate)
+            if !text.isEmpty {
+                let language = TaktSpokenLanguage.tagged(
+                    engineLanguage: nil,
+                    text: text,
+                    previous: lastLanguage
+                )
+                lastLanguage = language ?? lastLanguage
+                chunks.append(
+                    TaktTranscriptChunk(
+                        text: text,
+                        isFinal: true,
+                        language: language,
+                        audioOffset: start,
+                        audioEnd: end
+                    )
+                )
+            }
+            progress?(min(1, end / total))
+            if end >= total { break }
+            start += max(0.1, windowSeconds - TaktAudioChunkPlan.liveOverlapSeconds)
+        }
+        progress?(1)
+        return chunks
+        #else
+        throw TaktTranscriberError.localModelsUnavailable
+        #endif
+    }
+
+    private func transcribeSamples(_ samples: [Float]) async throws -> String {
+        #if canImport(FluidAudio)
+        let models = try await AsrModels.downloadAndLoad(version: .ultra)
+        let manager = SlidingWindowAsrManager(config: .streaming)
+        try await manager.loadModels(models)
+        try await manager.startStreaming(source: .system)
+        guard let format = AVAudioFormat(
+            commonFormat: .pcmFormatFloat32,
+            sampleRate: TaktAudioResampler.whisperSampleRate,
+            channels: 1,
+            interleaved: false
+        ),
+        let buffer = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: AVAudioFrameCount(samples.count)),
+        let channel = buffer.floatChannelData?[0] else {
+            throw TaktTranscriberError.localModelsUnavailable
+        }
+        buffer.frameLength = AVAudioFrameCount(samples.count)
+        samples.withUnsafeBufferPointer { source in
+            if let base = source.baseAddress {
+                channel.update(from: base, count: samples.count)
+            }
+        }
+        await manager.streamAudio(buffer)
+        let text = try await manager.finish()
+        await manager.cleanup()
+        return text.trimmingCharacters(in: .whitespacesAndNewlines)
+        #else
+        throw TaktTranscriberError.localModelsUnavailable
+        #endif
     }
 
     private func transcribeRecording(
@@ -138,6 +203,7 @@ final class TaktFluidAudioTranscriber: TaktSpeechTranscribing, @unchecked Sendab
         // Subscribe before audio so the opening windows are not missed.
         var lastConfirmed = ""
         var lastLanguage: String?
+        let clock = FluidSampleClock()
         var session = TaktSessionTranscript()
         let updates = await manager.transcriptionUpdates
         let consume = Task {
@@ -154,7 +220,16 @@ final class TaktFluidAudioTranscriber: TaktSpeechTranscribing, @unchecked Sendab
                         previous: lastLanguage
                     )
                     lastLanguage = language ?? lastLanguage
-                    continuation.yield(TaktTranscriptChunk(text: delta, isFinal: true, language: language))
+                    let end = clock.seconds
+                    continuation.yield(
+                        TaktTranscriptChunk(
+                            text: delta,
+                            isFinal: true,
+                            language: language,
+                            audioOffset: max(0, end - 1.6),
+                            audioEnd: end
+                        )
+                    )
                 }
 
                 let volatile = update.volatileTranscript.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -173,6 +248,7 @@ final class TaktFluidAudioTranscriber: TaktSpeechTranscribing, @unchecked Sendab
         let feeder = Task {
             for await buffer in audioBox.stream {
                 if Task.isCancelled { break }
+                clock.add(TaktAudioResampler.mono16kSamples(from: buffer).count)
                 await manager.streamAudio(buffer)
             }
         }
@@ -203,7 +279,9 @@ final class TaktFluidAudioTranscriber: TaktSpeechTranscribing, @unchecked Sendab
                         engineLanguage: nil,
                         text: delta,
                         previous: lastLanguage
-                    )
+                    ),
+                    audioOffset: max(0, clock.seconds - 1.6),
+                    audioEnd: clock.seconds
                 )
             )
         }
@@ -250,6 +328,23 @@ private final class FluidAudioBufferStream: @unchecked Sendable {
 private final class StreamStateBox: @unchecked Sendable {
     var task: Task<Void, Never>?
     var cleanup: (() -> Void)?
+}
+
+private final class FluidSampleClock: @unchecked Sendable {
+    private let lock = NSLock()
+    private var samples = 0
+
+    var seconds: TimeInterval {
+        lock.lock()
+        defer { lock.unlock() }
+        return Double(samples) / TaktAudioResampler.whisperSampleRate
+    }
+
+    func add(_ count: Int) {
+        lock.lock()
+        samples += count
+        lock.unlock()
+    }
 }
 
 private final class FluidLiveBox: @unchecked Sendable {

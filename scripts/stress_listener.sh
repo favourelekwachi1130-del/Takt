@@ -9,7 +9,8 @@ cd "$ROOT"
 DESTINATION="${TAKT_STRESS_DESTINATION:-platform=iOS Simulator,name=iPhone 17}"
 
 echo "Running Takt listener stress tests on ${DESTINATION}"
-# Full loop synthesizes speech, re-reads the CAF, and diarizes when models load.
+# Full loop synthesizes speech, re-reads the CAF, scores each engine, and
+# diarizes when models load. Production ranking uses those measured scores.
 export TEST_RUNNER_TAKT_STRESS_FULL=1
 xcodebuild \
   -project PresentationTimer.xcodeproj \

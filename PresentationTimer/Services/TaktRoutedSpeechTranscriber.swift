@@ -5,22 +5,28 @@ import Foundation
 final class TaktRoutedSpeechTranscriber: TaktSpeechTranscribing, @unchecked Sendable {
     private let preferenceProvider: @Sendable () -> TaktSpeechEngineKind
     private let availabilityProvider: @Sendable () -> TaktSpeechEngineAvailability
+    private let measurementsProvider: @Sendable () -> [TaktSpeechEngineMeasurement]
     private let fluidAudio: any TaktSpeechModelPreparing
     private let whisperKit: any TaktSpeechModelPreparing
+    private let speechAnalyzer: any TaktSpeechModelPreparing
     private let apple: any TaktSpeechTranscribing
     private let cache = EngineCache()
 
     init(
         preferenceProvider: @escaping @Sendable () -> TaktSpeechEngineKind = { TaktSpeechEnginePreference.current },
         availabilityProvider: @escaping @Sendable () -> TaktSpeechEngineAvailability = { .current() },
+        measurementsProvider: @escaping @Sendable () -> [TaktSpeechEngineMeasurement] = { TaktSpeechEngineMeasurements.recorded },
         fluidAudio: any TaktSpeechModelPreparing = TaktFluidAudioTranscriber(),
         whisperKit: any TaktSpeechModelPreparing = TaktWhisperKitTranscriber(),
+        speechAnalyzer: any TaktSpeechModelPreparing = TaktSpeechAnalyzerTranscriber(),
         apple: any TaktSpeechTranscribing = TaktSpeechTranscriber()
     ) {
         self.preferenceProvider = preferenceProvider
         self.availabilityProvider = availabilityProvider
+        self.measurementsProvider = measurementsProvider
         self.fluidAudio = fluidAudio
         self.whisperKit = whisperKit
+        self.speechAnalyzer = speechAnalyzer
         self.apple = apple
     }
 
@@ -68,19 +74,25 @@ final class TaktRoutedSpeechTranscriber: TaktSpeechTranscribing, @unchecked Send
     ) async throws -> [TaktTranscriptChunk] {
         let engines = try enginesForFileReread()
         var lastError: Error?
-        for (index, engine) in engines.enumerated() {
+        for engine in engines {
             do {
                 try await prepareIfNeeded(engine.preparing)
-                cache.store(engine.transcriber, preference: preferenceProvider())
+                cache.store(engine.transcriber, kind: engine.kind, preference: preferenceProvider())
                 let lines = try await engine.transcriber.transcribeRecordingLines(at: url, progress: progress)
-                if !lines.isEmpty || index == engines.count - 1 {
+                if !lines.isEmpty {
                     return lines
                 }
             } catch {
                 lastError = error
             }
         }
-        if let lastError {
+        if let lastError, engines.isEmpty == false {
+            // Empty reread keeps the live transcript. A hard failure on the
+            // listening engine is reported only when every same-or-stronger path failed
+            // and none returned lines.
+            if cache.kind != nil {
+                return []
+            }
             throw lastError
         }
         return []
@@ -96,7 +108,8 @@ final class TaktRoutedSpeechTranscriber: TaktSpeechTranscribing, @unchecked Send
         let availability = availabilityProvider()
         let candidates = TaktSpeechEngineSelector.linkedCandidates(
             preference: preference,
-            availability: availability
+            availability: availability,
+            measurements: measurementsProvider()
         )
         guard !candidates.isEmpty else {
             throw TaktTranscriberError.noOnDeviceEngineAvailable
@@ -108,7 +121,7 @@ final class TaktRoutedSpeechTranscriber: TaktSpeechTranscribing, @unchecked Send
             do {
                 let engine = try engine(for: candidate, availability: availability, skippedLocal: skippedLocal)
                 try await prepareIfNeeded(engine.preparing)
-                cache.store(engine.transcriber, preference: preference)
+                cache.store(engine.transcriber, kind: candidate, preference: preference)
                 return engine.transcriber
             } catch {
                 if candidate != .appleOnDevice { skippedLocal = true }
@@ -131,7 +144,8 @@ final class TaktRoutedSpeechTranscriber: TaktSpeechTranscribing, @unchecked Send
         let availability = availabilityProvider()
         let candidates = TaktSpeechEngineSelector.linkedCandidates(
             preference: preference,
-            availability: availability
+            availability: availability,
+            measurements: measurementsProvider()
         )
         guard !candidates.isEmpty else {
             throw TaktTranscriberError.noOnDeviceEngineAvailable
@@ -144,7 +158,7 @@ final class TaktRoutedSpeechTranscriber: TaktSpeechTranscribing, @unchecked Send
             var heardSpeech = false
             do {
                 let engine = try engine(for: candidate, availability: availability, skippedLocal: skippedLocal)
-                cache.store(engine.transcriber, preference: preference)
+                cache.store(engine.transcriber, kind: candidate, preference: preference)
                 for try await chunk in engine.transcriber.transcriptStream(
                     preferMagSafeListener: preferMagSafeListener,
                     recordingURL: recordingURL
@@ -171,27 +185,35 @@ final class TaktRoutedSpeechTranscriber: TaktSpeechTranscribing, @unchecked Send
         throw TaktTranscriberError.noOnDeviceEngineAvailable
     }
 
-    private func enginesForFileReread() throws -> [(transcriber: any TaktSpeechTranscribing, preparing: (any TaktSpeechModelPreparing)?)] {
-        TaktSpeechEngineSelector.linkedCandidates(
+    private func enginesForFileReread() throws -> [(kind: TaktSpeechEngineKind, transcriber: any TaktSpeechTranscribing, preparing: (any TaktSpeechModelPreparing)?)] {
+        let availability = availabilityProvider()
+        return TaktSpeechEngineSelector.rereadOrder(
+            listened: cache.kind,
             preference: preferenceProvider(),
-            availability: availabilityProvider()
+            availability: availability,
+            measurements: measurementsProvider()
         ).compactMap { candidate in
-            try? engine(for: candidate, availability: availabilityProvider(), skippedLocal: false)
-        }.map { ($0.transcriber, $0.preparing) }
+            try? engine(for: candidate, availability: availability, skippedLocal: false)
+        }.map { ($0.kind, $0.transcriber, $0.preparing) }
     }
 
     private func engine(
         for candidate: TaktSpeechEngineKind,
         availability: TaktSpeechEngineAvailability,
         skippedLocal: Bool
-    ) throws -> (transcriber: any TaktSpeechTranscribing, preparing: (any TaktSpeechModelPreparing)?) {
+    ) throws -> (kind: TaktSpeechEngineKind, transcriber: any TaktSpeechTranscribing, preparing: (any TaktSpeechModelPreparing)?) {
         switch candidate {
         case .automatic:
             throw TaktTranscriberError.noOnDeviceEngineAvailable
         case .fluidAudio:
-            return (fluidAudio, fluidAudio)
+            return (candidate, fluidAudio, fluidAudio)
         case .whisperKit:
-            return (whisperKit, whisperKit)
+            return (candidate, whisperKit, whisperKit)
+        case .speechAnalyzer:
+            guard availability.speechAnalyzerAvailable else {
+                throw TaktTranscriberError.localModelsUnavailable
+            }
+            return (candidate, speechAnalyzer, speechAnalyzer)
         case .appleOnDevice:
             guard availability.appleOnDeviceAvailable else {
                 throw TaktTranscriberError.onDeviceRecognitionUnsupported
@@ -199,7 +221,7 @@ final class TaktRoutedSpeechTranscriber: TaktSpeechTranscribing, @unchecked Send
             if skippedLocal {
                 TaktListenStatusRelay.post("Using Apple on-device speech.")
             }
-            return (apple, nil)
+            return (candidate, apple, nil)
         }
     }
 
@@ -218,7 +240,8 @@ extension TaktWhisperKitTranscriber: TaktSpeechModelPreparing {}
 
 enum TaktSpeechEngines {
     static func makeDefault() -> any TaktSpeechTranscribing {
-        TaktRoutedSpeechTranscriber()
+        TaktSpeechEngineMeasurements.loadFromDiskIfPresent()
+        return TaktRoutedSpeechTranscriber()
     }
 }
 
@@ -226,6 +249,7 @@ private final class EngineCache: @unchecked Sendable {
     private let lock = NSLock()
     private var storedEngine: (any TaktSpeechTranscribing)?
     private var storedPreference: TaktSpeechEngineKind?
+    private var storedKind: TaktSpeechEngineKind?
 
     var engine: (any TaktSpeechTranscribing)? {
         lock.lock()
@@ -239,9 +263,16 @@ private final class EngineCache: @unchecked Sendable {
         return storedPreference
     }
 
-    func store(_ engine: any TaktSpeechTranscribing, preference: TaktSpeechEngineKind) {
+    var kind: TaktSpeechEngineKind? {
+        lock.lock()
+        defer { lock.unlock() }
+        return storedKind
+    }
+
+    func store(_ engine: any TaktSpeechTranscribing, kind: TaktSpeechEngineKind, preference: TaktSpeechEngineKind) {
         lock.lock()
         storedEngine = engine
+        storedKind = kind
         storedPreference = preference
         lock.unlock()
     }

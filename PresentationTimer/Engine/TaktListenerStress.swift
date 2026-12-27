@@ -26,15 +26,57 @@ struct TaktStressScore: Equatable, Sendable {
     var missedSounds: [TaktHeardSound]
     var extraSounds: [TaktHeardSound]
     var notes: [String]
+    /// Share of final lines that carry engine start and end times.
+    var timedLineCoverage: Double
+    /// Engine raw value when this score belongs to one listening path.
+    var engine: String?
+
+    init(
+        scenario: String,
+        wordErrorRate: Double?,
+        speakerStability: Double,
+        soundHitRate: Double,
+        missedSounds: [TaktHeardSound],
+        extraSounds: [TaktHeardSound],
+        notes: [String],
+        timedLineCoverage: Double = 0,
+        engine: String? = nil
+    ) {
+        self.scenario = scenario
+        self.wordErrorRate = wordErrorRate
+        self.speakerStability = speakerStability
+        self.soundHitRate = soundHitRate
+        self.missedSounds = missedSounds
+        self.extraSounds = extraSounds
+        self.notes = notes
+        self.timedLineCoverage = timedLineCoverage
+        self.engine = engine
+    }
 
     var summaryLine: String {
         let wer = wordErrorRate.map { String(format: "%.2f", $0) } ?? "n/a"
-        return "\(scenario): WER \(wer)  speakers \(String(format: "%.2f", speakerStability))  sounds \(String(format: "%.2f", soundHitRate))"
+        let engineLabel = engine.map { " [\($0)]" } ?? ""
+        return "\(scenario)\(engineLabel): WER \(wer)  timed \(String(format: "%.2f", timedLineCoverage))  speakers \(String(format: "%.2f", speakerStability))  sounds \(String(format: "%.2f", soundHitRate))"
     }
+}
+
+/// One engine's measured run across the stress fixtures.
+struct TaktEngineStressScore: Equatable, Sendable {
+    var engine: String
+    var meanWordErrorRate: Double?
+    var timedLineCoverage: Double
+    var speakerStability: Double
+    var loaded: Bool
 }
 
 struct TaktStressReport: Equatable, Sendable {
     var scores: [TaktStressScore]
+    var engineScores: [TaktEngineStressScore]
+
+    init(scores: [TaktStressScore], engineScores: [TaktEngineStressScore] = []) {
+        self.scores = scores
+        self.engineScores = engineScores
+    }
 
     var text: String {
         var lines = ["Takt listener stress report"]
@@ -45,8 +87,16 @@ struct TaktStressReport: Equatable, Sendable {
         if !scores.isEmpty {
             let speakers = scores.map(\.speakerStability).reduce(0, +) / Double(scores.count)
             let sounds = scores.map(\.soundHitRate).reduce(0, +) / Double(scores.count)
+            let timed = scores.map(\.timedLineCoverage).reduce(0, +) / Double(scores.count)
             lines.append(String(format: "Mean speaker stability %.2f", speakers))
             lines.append(String(format: "Mean sound hit rate %.2f", sounds))
+            lines.append(String(format: "Mean timed-line coverage %.2f", timed))
+        }
+        for engine in engineScores {
+            let wer = engine.meanWordErrorRate.map { String(format: "%.2f", $0) } ?? "n/a"
+            lines.append(
+                "Engine \(engine.engine): loaded \(engine.loaded)  WER \(wer)  timed \(String(format: "%.2f", engine.timedLineCoverage))  speakers \(String(format: "%.2f", engine.speakerStability))"
+            )
         }
         return lines.joined(separator: "\n")
     }
@@ -82,7 +132,9 @@ enum TaktListenerStress {
         scenario: TaktStressScenario,
         hypothesis: String?,
         heardSpans: [TaktTimedSpeaker],
-        heardSounds: [TaktHeardSound]
+        heardSounds: [TaktHeardSound],
+        chunks: [TaktTranscriptChunk] = [],
+        engine: String? = nil
     ) -> TaktStressScore {
         let wer: Double?
         if let hypothesis, !scenario.referenceText.isEmpty {
@@ -109,8 +161,38 @@ enum TaktListenerStress {
             soundHitRate: sound.hitRate,
             missedSounds: sound.missed,
             extraSounds: sound.extra,
-            notes: notes
+            notes: notes,
+            timedLineCoverage: timedLineCoverage(chunks),
+            engine: engine
         )
+    }
+
+    /// 1 when every final line has a start and an end from the engine.
+    static func timedLineCoverage(_ chunks: [TaktTranscriptChunk]) -> Double {
+        let finals = chunks.filter {
+            $0.isFinal && !$0.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        }
+        guard !finals.isEmpty else { return 0 }
+        let timed = finals.filter(\.hasAudioTimes)
+        return Double(timed.count) / Double(finals.count)
+    }
+
+    /// Collapses per-scenario scores into one measured row per engine.
+    static func engineScores(from scores: [TaktStressScore], loaded: [String: Bool]) -> [TaktEngineStressScore] {
+        let engines = Array(Set(scores.compactMap(\.engine) + Array(loaded.keys))).sorted()
+        return engines.map { engine in
+            let rows = scores.filter { $0.engine == engine }
+            let wers = rows.compactMap(\.wordErrorRate)
+            let timed = rows.isEmpty ? 0 : rows.map(\.timedLineCoverage).reduce(0, +) / Double(rows.count)
+            let speakers = rows.isEmpty ? 0 : rows.map(\.speakerStability).reduce(0, +) / Double(rows.count)
+            return TaktEngineStressScore(
+                engine: engine,
+                meanWordErrorRate: wers.isEmpty ? nil : wers.reduce(0, +) / Double(wers.count),
+                timedLineCoverage: timed,
+                speakerStability: speakers,
+                loaded: loaded[engine] ?? !rows.isEmpty
+            )
+        }
     }
 
     /// 1 means each true voice stayed one cluster and different voices stayed apart.

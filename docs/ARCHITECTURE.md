@@ -26,14 +26,15 @@ the territory. When they disagree, fix one of them.
 │  TaktMeetingInterpreterSlot  TaktMeetingToolDispatcher           │
 │  TaktMeetingTools  TaktMeetingChat  TaktTranscriptLanguage       │
 │  TaktSpeakerTurns  TaktVoiceAnalyzer  TaktListenerStress         │
-│  TaktWindowLayout                                                │
+│  TaktLocaleLane  TaktWindowLayout                                │
 │  Models/Preset  Services/TaktPresetURL  TaktPresetMermaid        │
 │  — fully unit-testable without a simulator                       │
 ├──────────────────────────────────────────────────────────────────┤
 │ Infrastructure                                                   │
 │  App Group defaults (TaktAppGroup)  CloudKit  ActivityKit        │
 │  AVAudioSession  UserNotifications  WidgetKit (extension target) │
-│  FluidAudio / WhisperKit / SFSpeechRecognizer  AVSpeechSynthesizer │
+│  FluidAudio / WhisperKit / SpeechAnalyzer / SFSpeechRecognizer   │
+│  AVSpeechSynthesizer                                             │
 └──────────────────────────────────────────────────────────────────┘
 Dependencies point DOWN only. Domain never imports SwiftUI or talks to the system.
 ```
@@ -87,16 +88,33 @@ Dependencies point DOWN only. Domain never imports SwiftUI or talks to the syste
    that the opening was kept.
    The MagSafe source runs only when the Takt listener is the current audio input; a
    missing accessory fails closed and never falls back to the phone mic. The transcript is verbatim speech in the language
-   that was spoken. Automatic listening prefers the stronger local multilingual
-   model when the device can load it. Engines that detect language tag each line. When an engine does not,
+   that was spoken. Automatic listening prefers the stronger measured local
+   engine when the device can load it. Production ranking is the measured order
+   from the listener stress harness: word error rate, timed-line coverage, and
+   speaker stability. This Linux environment could not run the speech models, so
+   the shipped order is provisional until a Mac stress run records scores:
+   WhisperKit, then SpeechAnalyzer on iOS 26 when that path can run, then
+   FluidAudio, then Apple on-device speech on iOS 17 through 25. A fallback
+   stays only when its measured word error rate is within 0.08 of the strongest
+   engine that loaded and its lines carry audio times. On iOS 26, SFSpeechRecognizer
+   is not a fallback when SpeechAnalyzer is available. If the stronger engine
+   already produced speech, a later failure does not replace that transcript.
+   Stop-time CAF reread uses the same engine that listened, or a stronger one.
+   If no engine meets the bar, listening fails closed. Meeting audio never leaves
+   the iPhone. Engines that detect language tag each line. When an engine does not,
    on-device text detection may name the language of that line. Unknown stays
-   unknown rather than translating. Interpretation may quote
+   unknown rather than translating. One locale lane runs at a time, chosen by
+   measured confidence. Interpretation may quote
    captured lines and retrieved knowledge cards; it does not invent decisions or
    speaker names. Speaker changes are clustered on-device when a local diarization
    model loads; overlapping windows keep the same anonymous cluster when the same
    voice occupies the overlap. Voice prints from pitch, harmonic strength, and
    spectrum then merge clusters that belong to the same speaker, even when the
-   windows did not overlap. Otherwise turns follow pauses. Labels stay anonymous (`Speaker 1`,
+   windows did not overlap. Extra clusters merge into a stable speaker when the
+   extra voice is not clearly different, so a two-person recording cannot keep
+   Speaker 3 and Speaker 4. `numClusters` stays automatic. Each transcript line
+   stays whole and is assigned by overlap with those spans. Otherwise turns follow
+   pauses. Labels stay anonymous (`Speaker 1`,
    `Speaker 2`) until the user types a name, and that name applies to the speaker
    across the meeting. The same tap also runs an on-device sound analyzer: the
    screen says Voice detected or Music detected as soon as the frames support it,
@@ -150,7 +168,7 @@ The vocal interface is four objects with one job each. Mixing them is how this b
 slop: a view that transcribes, a policy that embeds, a synthesizer that tracks time.
 
 ```
-FluidAudio / WhisperKit / Apple         AVSpeechSynthesizer
+FluidAudio / WhisperKit / SpeechAnalyzer / Apple         AVSpeechSynthesizer
         │                                        ▲
         ▼                                        │
 TaktRoutedSpeechTranscriber ──ingest──► TaktCoverageTracker
@@ -167,7 +185,8 @@ TaktRoutedSpeechTranscriber ──ingest──► TaktCoverageTracker
 ```
 
 - **Ears** (`TaktRoutedSpeechTranscriber`): streaming on-device STT. Tries the
-  selected local model, then Apple on-device speech. Fails closed if no local path works.
+  strongest measured local model, then the next engine that still meets the
+  quality bar. Fails closed if no local path works.
 - **Coverage** (`TaktCoverageTracker`): cheap keyword/inflection match, monotone. Runs on
   every transcript chunk. Not RAG. A point is covered only when enough of its own
   words were heard.
@@ -189,7 +208,7 @@ consent + visible Recording state
 TaktMagSafeListener (fail closed)  or  iPhone microphone
         │
         ▼
-TaktRoutedSpeechTranscriber (on-device local models, Apple fallback)
+TaktRoutedSpeechTranscriber (measured on-device engines, quality-bar fallback)
         │
         ▼
 TaktMeetingRecord.lines  ──►  TaktMeetingTools  ──►  TaktRootedMeetingInterpreter
@@ -212,14 +231,17 @@ TaktMeetingStore.knowledge  ◄──  TaktKnowledgeLearner
   On-device diarization, when models load, assigns anonymous clusters. Overlapping
   windows remap a later cluster onto the earlier one when the same voice covers the
   overlap. Voice prints then merge clusters that share pitch, harmonic strength,
-  and spectrum, so the same speaker is not split across windows. Missing models
-  fall back to pause-based turns. Interjections such as "wait"
+  and spectrum, so the same speaker is not split across windows. Extra clusters
+  merge into a stable speaker when they are not a clearly different voice.
+  A transcript line is never cut in half to chase a guessed speaker boundary.
+  Missing models fall back to pause-based turns. Interjections such as "wait"
   or "hold on" stay their own turns. The interpreter may cite `Speaker N` or a name
   the user typed; it never maps a voice to a person. The live card reports voice
   and music as soon as they are heard, and stores laughter, coughs, screams, and
   similar sounds with the meeting. `TaktListenerStress` builds DSP and
-  synthesized multi-voice fixtures, then scores word error, speaker stability,
-  and sound-event hits. Run `scripts/stress_listener.sh` on a Mac.
+  synthesized multi-voice fixtures, then scores word error, timed-line coverage,
+  speaker stability, and sound-event hits per engine. Run `scripts/stress_listener.sh`
+  on a Mac. The ranking used in production is the measured order from that harness.
 - **Meeting tools** (`TaktMeetingTools`): on-device APIs for the full verbatim
   transcript, ordered turns, messages by speaker, phrase search, surrounding context,
   speaker list, and languages present. The interpreter reads these records instead of

@@ -7,6 +7,7 @@ enum TaktSpeechEngineKind: String, CaseIterable, Identifiable, Sendable {
     case automatic
     case fluidAudio
     case whisperKit
+    case speechAnalyzer
     case appleOnDevice
 
     var id: String { rawValue }
@@ -17,7 +18,7 @@ enum TaktSpeechEngineKind: String, CaseIterable, Identifiable, Sendable {
 
     var pickerValue: TaktSpeechEngineKind {
         switch self {
-        case .automatic, .fluidAudio, .whisperKit:
+        case .automatic, .fluidAudio, .whisperKit, .speechAnalyzer:
             return .automatic
         case .appleOnDevice:
             return .appleOnDevice
@@ -26,7 +27,7 @@ enum TaktSpeechEngineKind: String, CaseIterable, Identifiable, Sendable {
 
     var displayName: String {
         switch self {
-        case .automatic, .fluidAudio, .whisperKit:
+        case .automatic, .fluidAudio, .whisperKit, .speechAnalyzer:
             return "Enhanced"
         case .appleOnDevice:
             return "Apple on-device"
@@ -35,10 +36,20 @@ enum TaktSpeechEngineKind: String, CaseIterable, Identifiable, Sendable {
 
     var settingsFooter: String {
         switch self {
-        case .automatic, .fluidAudio, .whisperKit:
+        case .automatic, .fluidAudio, .whisperKit, .speechAnalyzer:
             return "Enhanced listening stays on this iPhone. If it cannot load, Takt uses Apple on-device speech."
         case .appleOnDevice:
             return "Apple's on-device speech recognizer. Meeting audio stays on this iPhone."
+        }
+    }
+
+    /// File reread for this engine emits lines with audio start and end.
+    var emitsTimedLines: Bool {
+        switch self {
+        case .automatic:
+            return false
+        case .whisperKit, .speechAnalyzer, .fluidAudio, .appleOnDevice:
+            return true
         }
     }
 }
@@ -58,7 +69,10 @@ enum TaktUserFacingSpeechCopy {
         "moondream",
         "SpeakerKit",
         "Pyannote",
-        "pyannote"
+        "pyannote",
+        "SpeechAnalyzer",
+        "SpeechTranscriber",
+        "DictationTranscriber"
     ]
 
     static func containsBrandName(_ text: String) -> Bool {
@@ -70,18 +84,49 @@ enum TaktUserFacingSpeechCopy {
     }
 }
 
+/// One engine's measured stress result. Production ranking reads these when present.
+struct TaktSpeechEngineMeasurement: Equatable, Sendable {
+    var kind: TaktSpeechEngineKind
+    var wordErrorRate: Double
+    var timedLineCoverage: Double
+    var speakerStability: Double
+    var loaded: Bool
+}
+
 /// Snapshot used by engine selection. Tests inject this; production fills it
 /// from package availability and Apple's on-device recognizer.
 struct TaktSpeechEngineAvailability: Equatable, Sendable {
     var fluidAudioLinked: Bool
     var whisperKitLinked: Bool
     var appleOnDeviceAvailable: Bool
+    var speechAnalyzerAvailable: Bool
+    var osMajorVersion: Int
+
+    init(
+        fluidAudioLinked: Bool,
+        whisperKitLinked: Bool,
+        appleOnDeviceAvailable: Bool,
+        speechAnalyzerAvailable: Bool = false,
+        osMajorVersion: Int = TaktSpeechEngineAvailability.currentOSMajorVersion
+    ) {
+        self.fluidAudioLinked = fluidAudioLinked
+        self.whisperKitLinked = whisperKitLinked
+        self.appleOnDeviceAvailable = appleOnDeviceAvailable
+        self.speechAnalyzerAvailable = speechAnalyzerAvailable
+        self.osMajorVersion = osMajorVersion
+    }
+
+    static var currentOSMajorVersion: Int {
+        ProcessInfo.processInfo.operatingSystemVersion.majorVersion
+    }
 
     static func current(locale: Locale = .current) -> TaktSpeechEngineAvailability {
         TaktSpeechEngineAvailability(
             fluidAudioLinked: TaktSpeechEngineLinkage.fluidAudio,
             whisperKitLinked: TaktSpeechEngineLinkage.whisperKit,
-            appleOnDeviceAvailable: TaktAppleOnDeviceSpeech.isAvailable(locale: locale)
+            appleOnDeviceAvailable: TaktAppleOnDeviceSpeech.isAvailable(locale: locale),
+            speechAnalyzerAvailable: TaktSpeechAnalyzerSupport.isAvailable(locale: locale),
+            osMajorVersion: currentOSMajorVersion
         )
     }
 }
@@ -113,27 +158,217 @@ enum TaktAppleOnDeviceSpeech {
     }
 }
 
+enum TaktSpeechAnalyzerSupport {
+    static func isAvailable(locale: Locale = .current) -> Bool {
+        if #available(iOS 26.0, *) {
+            // Locale coverage is confirmed when assets install. The API itself
+            // is present on iOS 26, including DictationTranscriber fallback.
+            _ = locale
+            return true
+        }
+        return false
+    }
+}
+
+/// Measured scores from the listener stress harness. Empty until a Mac run
+/// records them. This type never invents word error rates.
+enum TaktSpeechEngineMeasurements {
+    private static let lock = NSLock()
+    private static var stored: [TaktSpeechEngineMeasurement] = []
+
+    static var recorded: [TaktSpeechEngineMeasurement] {
+        get {
+            lock.lock()
+            defer { lock.unlock() }
+            return stored
+        }
+        set {
+            lock.lock()
+            stored = newValue
+            lock.unlock()
+        }
+    }
+
+    static func loadFromDiskIfPresent() {
+        let url = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first?
+            .appendingPathComponent("Takt", isDirectory: true)
+            .appendingPathComponent("engine-measurements.json")
+        guard let url, let data = try? Data(contentsOf: url) else { return }
+        guard let decoded = try? JSONDecoder().decode([StoredMeasurement].self, from: data) else { return }
+        recorded = decoded.compactMap { row in
+            guard let kind = TaktSpeechEngineKind(rawValue: row.kind) else { return nil }
+            return TaktSpeechEngineMeasurement(
+                kind: kind,
+                wordErrorRate: row.wordErrorRate,
+                timedLineCoverage: row.timedLineCoverage,
+                speakerStability: row.speakerStability,
+                loaded: row.loaded
+            )
+        }
+    }
+
+    static func record(_ measurements: [TaktSpeechEngineMeasurement]) {
+        recorded = measurements
+        let rows = measurements.map {
+            StoredMeasurement(
+                kind: $0.kind.rawValue,
+                wordErrorRate: $0.wordErrorRate,
+                timedLineCoverage: $0.timedLineCoverage,
+                speakerStability: $0.speakerStability,
+                loaded: $0.loaded
+            )
+        }
+        guard let data = try? JSONEncoder().encode(rows) else { return }
+        let folder = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first?
+            .appendingPathComponent("Takt", isDirectory: true)
+        guard let folder else { return }
+        try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        try? data.write(to: folder.appendingPathComponent("engine-measurements.json"), options: .atomic)
+    }
+
+    private struct StoredMeasurement: Codable {
+        var kind: String
+        var wordErrorRate: Double
+        var timedLineCoverage: Double
+        var speakerStability: Double
+        var loaded: Bool
+    }
+}
+
+/// Quality bar for automatic order and fallbacks.
+enum TaktSpeechEngineQualityBar {
+    /// A fallback may stay only when its WER is within this of the strongest loaded engine.
+    static let wordErrorSlack = 0.08
+
+    static func meetsTiming(_ kind: TaktSpeechEngineKind, measurement: TaktSpeechEngineMeasurement?) -> Bool {
+        if let measurement {
+            return measurement.timedLineCoverage > 0
+        }
+        return kind.emitsTimedLines
+    }
+
+    static func fallbackAllowed(
+        _ kind: TaktSpeechEngineKind,
+        strongest: TaktSpeechEngineMeasurement?,
+        measurement: TaktSpeechEngineMeasurement?
+    ) -> Bool {
+        guard meetsTiming(kind, measurement: measurement) else { return false }
+        guard let strongest, let measurement else {
+            // No measured WER yet: keep a timed engine, never invent a score.
+            return kind.emitsTimedLines
+        }
+        return measurement.wordErrorRate <= strongest.wordErrorRate + wordErrorSlack
+    }
+}
+
 /// Pure engine order. No I/O. Fallback never includes a cloud recognizer.
 enum TaktSpeechEngineSelector {
+    /// Documented provisional order used until the stress harness records scores.
+    /// SpeechAnalyzer is not treated as strongest from published reports.
+    static func provisionalOrder(
+        availability: TaktSpeechEngineAvailability
+    ) -> [TaktSpeechEngineKind] {
+        var order: [TaktSpeechEngineKind] = [.whisperKit]
+        if availability.osMajorVersion >= 26, availability.speechAnalyzerAvailable {
+            order.append(.speechAnalyzer)
+        }
+        order.append(.fluidAudio)
+        if !(availability.osMajorVersion >= 26 && availability.speechAnalyzerAvailable) {
+            order.append(.appleOnDevice)
+        }
+        return order
+    }
+
+    /// Strongest measured engine first when scores exist. Otherwise the provisional order.
+    static func rankedOrder(
+        availability: TaktSpeechEngineAvailability,
+        measurements: [TaktSpeechEngineMeasurement] = TaktSpeechEngineMeasurements.recorded
+    ) -> [TaktSpeechEngineKind] {
+        let loaded = measurements.filter(\.loaded)
+        guard !loaded.isEmpty else {
+            return provisionalOrder(availability: availability)
+        }
+        let ranked = loaded.sorted { lhs, rhs in
+            if lhs.wordErrorRate != rhs.wordErrorRate {
+                return lhs.wordErrorRate < rhs.wordErrorRate
+            }
+            return lhs.timedLineCoverage > rhs.timedLineCoverage
+        }
+        var order = ranked.map(\.kind)
+        for kind in provisionalOrder(availability: availability) where !order.contains(kind) {
+            order.append(kind)
+        }
+        return order
+    }
+
     /// Candidate engines in try-order for `preference`. Automatic and explicit
-    /// local picks still end with Apple on-device so a missing model download
+    /// local picks still keep a quality-bar fallback so a missing model download
     /// does not strand listening.
-    static func candidateOrder(for preference: TaktSpeechEngineKind) -> [TaktSpeechEngineKind] {
+    static func candidateOrder(
+        for preference: TaktSpeechEngineKind,
+        availability: TaktSpeechEngineAvailability = .current(),
+        measurements: [TaktSpeechEngineMeasurement] = TaktSpeechEngineMeasurements.recorded
+    ) -> [TaktSpeechEngineKind] {
         switch preference.pickerValue {
-        case .automatic, .fluidAudio, .whisperKit:
-            return [.whisperKit, .fluidAudio, .appleOnDevice]
+        case .automatic, .fluidAudio, .whisperKit, .speechAnalyzer:
+            return qualityFiltered(
+                rankedOrder(availability: availability, measurements: measurements),
+                availability: availability,
+                measurements: measurements
+            )
         case .appleOnDevice:
+            if availability.osMajorVersion >= 26, availability.speechAnalyzerAvailable {
+                return [.speechAnalyzer]
+            }
             return [.appleOnDevice]
         }
+    }
+
+    /// Strongest engine, then later engines that still meet the quality bar.
+    static func qualityFiltered(
+        _ order: [TaktSpeechEngineKind],
+        availability: TaktSpeechEngineAvailability,
+        measurements: [TaktSpeechEngineMeasurement]
+    ) -> [TaktSpeechEngineKind] {
+        let loadedMeasurements = measurements.filter(\.loaded)
+        let strongest = loadedMeasurements.min(by: { $0.wordErrorRate < $1.wordErrorRate })
+        var kept: [TaktSpeechEngineKind] = []
+        for kind in order {
+            if kind == .appleOnDevice,
+               availability.osMajorVersion >= 26,
+               availability.speechAnalyzerAvailable {
+                continue
+            }
+            let measurement = loadedMeasurements.first { $0.kind == kind }
+            if kept.isEmpty {
+                if TaktSpeechEngineQualityBar.meetsTiming(kind, measurement: measurement) {
+                    kept.append(kind)
+                }
+                continue
+            }
+            if TaktSpeechEngineQualityBar.fallbackAllowed(
+                kind,
+                strongest: strongest,
+                measurement: measurement
+            ) {
+                kept.append(kind)
+            }
+        }
+        return kept
     }
 
     /// Engines that can even be attempted given linkage and Apple availability.
     /// Model download success is decided later, at listen time.
     static func linkedCandidates(
         preference: TaktSpeechEngineKind,
-        availability: TaktSpeechEngineAvailability
+        availability: TaktSpeechEngineAvailability,
+        measurements: [TaktSpeechEngineMeasurement] = TaktSpeechEngineMeasurements.recorded
     ) -> [TaktSpeechEngineKind] {
-        candidateOrder(for: preference).filter { kind in
+        candidateOrder(
+            for: preference,
+            availability: availability,
+            measurements: measurements
+        ).filter { kind in
             switch kind {
             case .automatic:
                 return false
@@ -141,7 +376,12 @@ enum TaktSpeechEngineSelector {
                 return availability.fluidAudioLinked
             case .whisperKit:
                 return availability.whisperKitLinked
+            case .speechAnalyzer:
+                return availability.speechAnalyzerAvailable
             case .appleOnDevice:
+                if availability.osMajorVersion >= 26, availability.speechAnalyzerAvailable {
+                    return false
+                }
                 return availability.appleOnDeviceAvailable
             }
         }
@@ -150,20 +390,49 @@ enum TaktSpeechEngineSelector {
     /// First linked engine, or `nil` when every local path is unavailable.
     static func preferredLinkedEngine(
         preference: TaktSpeechEngineKind,
-        availability: TaktSpeechEngineAvailability
+        availability: TaktSpeechEngineAvailability,
+        measurements: [TaktSpeechEngineMeasurement] = TaktSpeechEngineMeasurements.recorded
     ) -> TaktSpeechEngineKind? {
-        linkedCandidates(preference: preference, availability: availability).first
+        linkedCandidates(
+            preference: preference,
+            availability: availability,
+            measurements: measurements
+        ).first
     }
 
     /// After a local model fails to load, remaining engines to try.
     static func fallbacks(
         after failed: TaktSpeechEngineKind,
         preference: TaktSpeechEngineKind,
-        availability: TaktSpeechEngineAvailability
+        availability: TaktSpeechEngineAvailability,
+        measurements: [TaktSpeechEngineMeasurement] = TaktSpeechEngineMeasurements.recorded
     ) -> [TaktSpeechEngineKind] {
-        let linked = linkedCandidates(preference: preference, availability: availability)
+        let linked = linkedCandidates(
+            preference: preference,
+            availability: availability,
+            measurements: measurements
+        )
         guard let index = linked.firstIndex(of: failed) else { return linked }
         return Array(linked.suffix(from: linked.index(after: index)))
+    }
+
+    /// Stop-time reread: the engine that listened, then any stronger engine.
+    /// A weaker engine is never asked for the first non-empty result.
+    static func rereadOrder(
+        listened: TaktSpeechEngineKind?,
+        preference: TaktSpeechEngineKind,
+        availability: TaktSpeechEngineAvailability,
+        measurements: [TaktSpeechEngineMeasurement] = TaktSpeechEngineMeasurements.recorded
+    ) -> [TaktSpeechEngineKind] {
+        let linked = linkedCandidates(
+            preference: preference,
+            availability: availability,
+            measurements: measurements
+        )
+        guard let listened, let index = linked.firstIndex(of: listened) else {
+            return linked
+        }
+        return Array(linked.prefix(through: index))
     }
 }
 

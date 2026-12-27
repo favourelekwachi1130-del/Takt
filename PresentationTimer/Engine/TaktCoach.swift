@@ -13,23 +13,47 @@ import Foundation
 /// One recognized-speech fragment from the transcriber. Partials arrive as the speaker
 /// talks; `isFinal` marks the end of an utterance. `language` is a BCP-47 / ISO code
 /// when the engine detected or carried one; `nil` means unknown, never a translation.
+/// `audioOffset` and `audioEnd` are seconds from the start of the captured audio when
+/// the engine knows the line bounds. Word times stay on the line; they do not split it.
 struct TaktTranscriptChunk: Equatable, Sendable {
     var text: String
     var isFinal: Bool
     var language: String?
     /// Seconds from the start of the captured audio, when the engine knows them.
     var audioOffset: TimeInterval?
+    /// End of the same audio span, when the engine knows it.
+    var audioEnd: TimeInterval?
+    /// Mean engine confidence in 0...1, when the engine reported one.
+    var confidence: Double?
 
     init(
         text: String,
         isFinal: Bool,
         language: String? = nil,
-        audioOffset: TimeInterval? = nil
+        audioOffset: TimeInterval? = nil,
+        audioEnd: TimeInterval? = nil,
+        confidence: Double? = nil
     ) {
         self.text = text
         self.isFinal = isFinal
         self.language = TaktTranscriptLanguage.normalized(language)
         self.audioOffset = audioOffset
+        if let audioEnd, let audioOffset {
+            self.audioEnd = max(audioEnd, audioOffset)
+        } else {
+            self.audioEnd = audioEnd
+        }
+        if let confidence {
+            self.confidence = min(max(confidence, 0), 1)
+        } else {
+            self.confidence = nil
+        }
+    }
+
+    /// True when this line carries a real start and end from the engine.
+    var hasAudioTimes: Bool {
+        guard let audioOffset, let audioEnd else { return false }
+        return audioEnd >= audioOffset
     }
 }
 

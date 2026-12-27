@@ -448,7 +448,9 @@ enum TaktVoiceIdentity {
                 prints[cluster] = print
             }
         }
-        guard prints.count >= 2 else { return spans }
+        guard prints.count >= 2 else {
+            return boundExtraClusters(spans, samples: samples, sampleRate: sampleRate, sampleStart: sampleStart)
+        }
 
         var parent: [String: String] = [:]
         for id in prints.keys { parent[id] = id }
@@ -475,14 +477,85 @@ enum TaktVoiceIdentity {
             }
         }
 
-        return spans.map { span in
+        let merged = spans.map { span in
             var next = span
             if prints[span.clusterID] != nil {
                 next.clusterID = root(span.clusterID)
             }
             return next
         }
+        return boundExtraClusters(merged, samples: samples, sampleRate: sampleRate, sampleStart: sampleStart)
     }
+
+    /// After clustering, merge an extra cluster into a stable speaker when that
+    /// extra voice is not clearly different. A two-person recording cannot keep
+    /// Speaker 3 and Speaker 4. `numClusters` stays automatic.
+    static func boundExtraClusters(
+        _ spans: [TaktTimedSpeaker],
+        samples: [Float],
+        sampleRate: Double = TaktVoiceAnalyzer.sampleRate,
+        sampleStart: TimeInterval = 0
+    ) -> [TaktTimedSpeaker] {
+        let clusters = Array(Set(spans.map(\.clusterID)))
+        guard clusters.count > 1, !samples.isEmpty, sampleRate > 0 else { return spans }
+
+        var prints: [String: TaktVoicePrint] = [:]
+        var duration: [String: TimeInterval] = [:]
+        for cluster in clusters {
+            duration[cluster] = spans.filter { $0.clusterID == cluster }.reduce(0) { $0 + max(0, $1.end - $1.start) }
+            let clip = clip(for: cluster, spans: spans, samples: samples, sampleRate: sampleRate, sampleStart: sampleStart)
+            if let print = TaktVoiceAnalyzer.print(from: clip), print.isUsable {
+                prints[cluster] = print
+            }
+        }
+
+        let ranked = clusters.sorted { (duration[$0] ?? 0) > (duration[$1] ?? 0) }
+        var kept: [String] = []
+        var remap: [String: String] = [:]
+        for cluster in ranked {
+            if kept.isEmpty {
+                kept.append(cluster)
+                remap[cluster] = cluster
+                continue
+            }
+            if let print = prints[cluster] {
+                var closest: (id: String, distance: Double)?
+                for stable in kept {
+                    guard let other = prints[stable] else { continue }
+                    let distance = print.distance(to: other)
+                    if closest == nil || distance < closest!.distance {
+                        closest = (stable, distance)
+                    }
+                    if print.matches(other) {
+                        closest = (stable, distance)
+                        break
+                    }
+                }
+                if let closest, closest.distance <= clearlyDifferentDistance {
+                    remap[cluster] = closest.id
+                    continue
+                }
+                kept.append(cluster)
+                remap[cluster] = cluster
+            } else if let host = kept.first {
+                // An unusable extra print is not a new person.
+                remap[cluster] = host
+            } else {
+                kept.append(cluster)
+                remap[cluster] = cluster
+            }
+        }
+
+        return spans.map { span in
+            var next = span
+            next.clusterID = remap[span.clusterID] ?? span.clusterID
+            return next
+        }
+    }
+
+    /// Distance above the match threshold that still counts as the same person
+    /// when clustering minted an extra id. A clearly different voice stays.
+    static let clearlyDifferentDistance = 0.34
 
     private static func clip(
         for cluster: String,

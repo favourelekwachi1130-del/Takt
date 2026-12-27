@@ -41,7 +41,9 @@ final class TaktListenerStressTests: XCTestCase {
 
         let full = ProcessInfo.processInfo.environment["TAKT_STRESS_FULL"] == "1"
         executionTimeAllowance = full ? 600 : 90
-        let report = await TaktListenerStressRunner.runSynthesizedSpeech(transcribe: full)
+        let report = full
+            ? await TaktListenerStressRunner.runPerEngine(transcribe: true)
+            : await TaktListenerStressRunner.runSynthesizedSpeech(transcribe: false)
         print(report.text)
         XCTAssertFalse(report.scores.isEmpty)
 

@@ -130,17 +130,74 @@ final class TaktSpeechTranscriber: TaktSpeechTranscribing, @unchecked Sendable {
         progress: (@Sendable (Double) -> Void)?
     ) async throws -> [TaktTranscriptChunk] {
         progress?(0)
-        let text = try await transcribeRecording(at: url)
-            .trimmingCharacters(in: .whitespacesAndNewlines)
-        progress?(1)
-        guard !text.isEmpty else { return [] }
-        return [
-            TaktTranscriptChunk(
-                text: text,
-                isFinal: true,
-                language: TaktSpokenLanguage.tagged(engineLanguage: nil, text: text, previous: nil)
+        try await Self.requestSpeech()
+        guard let recognizer = SFSpeechRecognizer(locale: locale), recognizer.isAvailable else {
+            throw TaktTranscriberError.recognizerUnavailable
+        }
+        if !recognizer.supportsOnDeviceRecognition, !allowServerFallback {
+            throw TaktTranscriberError.onDeviceRecognitionUnsupported
+        }
+        let duration = TaktMeetingAudioLoader.duration(of: url)
+        if duration <= TaktAudioChunkPlan.appleFileWindowSeconds {
+            let text = try await Self.recognizeFile(
+                url: url,
+                recognizer: recognizer,
+                onDevice: recognizer.supportsOnDeviceRecognition
             )
-        ]
+            progress?(1)
+            guard !text.isEmpty else { return [] }
+            return [
+                TaktTranscriptChunk(
+                    text: text,
+                    isFinal: true,
+                    language: TaktSpokenLanguage.tagged(engineLanguage: nil, text: text, previous: nil),
+                    audioOffset: 0,
+                    audioEnd: duration
+                )
+            ]
+        }
+        var chunks: [TaktTranscriptChunk] = []
+        var start: TimeInterval = 0
+        var lastLanguage: String?
+        while start < duration {
+            let window = TaktMeetingAudioLoader.mono16kSamples(
+                from: url,
+                start: start,
+                duration: TaktAudioChunkPlan.appleFileWindowSeconds
+            )
+            if window.isEmpty { break }
+            let chunkURL = FileManager.default.temporaryDirectory
+                .appendingPathComponent("takt-apple-\(UUID().uuidString).caf")
+            defer { try? FileManager.default.removeItem(at: chunkURL) }
+            try Self.writeMono16k(window, to: chunkURL)
+            let text = try await Self.recognizeFile(
+                url: chunkURL,
+                recognizer: recognizer,
+                onDevice: recognizer.supportsOnDeviceRecognition
+            )
+            let end = min(duration, start + TaktAudioChunkPlan.appleFileWindowSeconds)
+            if !text.isEmpty {
+                let language = TaktSpokenLanguage.tagged(
+                    engineLanguage: nil,
+                    text: text,
+                    previous: lastLanguage
+                )
+                lastLanguage = language ?? lastLanguage
+                chunks.append(
+                    TaktTranscriptChunk(
+                        text: text,
+                        isFinal: true,
+                        language: language,
+                        audioOffset: start,
+                        audioEnd: end
+                    )
+                )
+            }
+            progress?(min(1, end / max(duration, 0.1)))
+            start += TaktAudioChunkPlan.appleFileWindowSeconds
+        }
+        progress?(1)
+        return chunks
     }
 
     func transcriptStream(
