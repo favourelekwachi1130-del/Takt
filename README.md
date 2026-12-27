@@ -57,8 +57,9 @@ stay on the iPhone and read back as Messages.
   the stored verbatim transcript.
 - **Vocal coach** — optional on the live talk. It listens on-device and nudges when time
   and coverage disagree. It will not start while a meeting is recording.
-- **Pitch draft** — from Talks or Plans, upload a presentation. Takt reads the slides on this iPhone, composes a timed pitch, and can start a rehearsal on that pitch with the vocal coach.
-- **Your tasks** — set the name you go by in Settings. After a meeting is interpreted, Talks and Meetings list the actions assigned to that name. Takt does not identify people from voice.
+- **Pitch draft** — from Talks or Plans, upload a presentation. Takt reads the slides on this iPhone, names a missing ask, composes a timed pitch, and can start a rehearsal on that pitch with the vocal coach.
+- **Your tasks** — set the name you go by in Settings. After a meeting is interpreted, Talks and Meetings list the actions assigned to that name, including due language that was spoken. Takt does not identify people from voice.
+- **Now** — Talks opens with a briefing: unfinished recordings, meetings waiting to be read, tasks you own, and a pitch that has not been rehearsed. Takt interprets a finished meeting that still has no recap.
 - **Navigation** — Talks, Plans, and Meetings are tabs. Settings opens from the toolbar gear.
 
 ## Requirements

@@ -6,6 +6,7 @@ struct TaktHomeView: View {
     @EnvironmentObject private var timerEngine: TimerEngine
     @EnvironmentObject private var sessionStats: SessionStats
     @EnvironmentObject private var meetingStore: TaktMeetingStore
+    @ObservedObject private var officeModel = TaktOfficeModel.shared
     @AppStorage(TaktUserSettings.displayNameKey) private var displayName = ""
     @Environment(\.taktLaunchPresentation) private var launchPresentation
     @Environment(\.taktOpenTimerFullScreen) private var openTimerFullScreen
@@ -70,6 +71,10 @@ struct TaktHomeView: View {
                     secondBeat &+= 1
                 }
             }
+            .onAppear { refreshOfficeBriefing() }
+            .onChange(of: displayName) { _, _ in refreshOfficeBriefing() }
+            .onChange(of: meetingStore.meetings) { _, _ in refreshOfficeBriefing() }
+            .onChange(of: presetStore.presets) { _, _ in refreshOfficeBriefing() }
         }
     }
 
@@ -79,6 +84,7 @@ struct TaktHomeView: View {
                 if hasActiveSession {
                     activeTalkSection(includeAction: includeActions)
                 } else {
+                    nowSection
                     nextTalkSection(includeActions: includeActions)
                 }
             } else if includeActions {
@@ -192,6 +198,56 @@ struct TaktHomeView: View {
     }
 
     @ViewBuilder
+    private func nowSection() -> some View {
+        let briefing = officeModel.briefing
+        Section("Now") {
+            VStack(alignment: .leading, spacing: 6) {
+                Text(briefing.headline)
+                    .font(.headline)
+                Text(briefing.detail)
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+            }
+            .padding(.vertical, 2)
+            .accessibilityElement(children: .combine)
+
+            if includeSubject, briefing.nextAction != .idle, briefing.nextAction != .startTalk {
+                Button(briefing.nextAction.buttonTitle) {
+                    perform(briefing.nextAction)
+                }
+            }
+
+            if let prep = briefing.meetingPrep {
+                Text(prep)
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+            }
+        }
+    }
+
+    private func perform(_ action: TaktOfficeNextAction) {
+        switch action {
+        case .resumeMeeting, .interpretMeeting, .openMeetings:
+            selectTab?(2)
+        case .setName:
+            openSettings?()
+        case .rehearse(let id):
+            if let preset = presetStore.presets.first(where: { $0.id == id }) {
+                TaktUserSettings.beginGeneratedPitchRehearsal()
+                launchPresentation?(preset)
+            }
+        case .uploadPresentation:
+            showPitchBrief = true
+        case .startTalk:
+            if let preset = nextPreset {
+                launchPresentation?(preset)
+            }
+        case .idle:
+            break
+        }
+    }
+
+    @ViewBuilder
     private func nextTalkSection(includeActions: Bool) -> some View {
         if let preset = nextPreset {
             Section {
@@ -296,7 +352,7 @@ struct TaktHomeView: View {
     @ViewBuilder
     private var assignedTasksSection: some View {
         let name = displayName.trimmingCharacters(in: .whitespacesAndNewlines)
-        let tasks = TaktAssignedTaskFinder.tasks(in: meetingStore.meetings, yourName: name)
+        let tasks = officeModel.briefing.tasks
         Section("Your tasks") {
             if name.isEmpty {
                 Text("Set your name in Settings. Takt then lists meeting tasks assigned to that name.")
@@ -307,11 +363,11 @@ struct TaktHomeView: View {
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
             } else {
-                ForEach(tasks.prefix(5)) { task in
+                ForEach(tasks.prefix(5)) { item in
                     VStack(alignment: .leading, spacing: 4) {
-                        Text(task.text)
+                        Text(item.task.text)
                             .font(.subheadline)
-                        Text("\(task.meetingTitle) · \(task.assignedBecause)")
+                        Text(taskCaption(item))
                             .font(.caption)
                             .foregroundStyle(.secondary)
                     }
@@ -321,6 +377,13 @@ struct TaktHomeView: View {
                 }
             }
         }
+    }
+
+    private func taskCaption(_ item: TaktOfficeDueTask) -> String {
+        if let due = item.duePhrase {
+            return "\(item.task.meetingTitle) · due \(due)"
+        }
+        return "\(item.task.meetingTitle) · \(item.task.assignedBecause)"
     }
 
     private var otherPlansSection: some View {
@@ -355,6 +418,16 @@ struct TaktHomeView: View {
         let count = preset.segments.count
         let word = count == 1 ? "segment" : "segments"
         return "\(count) \(word)"
+    }
+
+    private func refreshOfficeBriefing() {
+        officeModel.refresh(
+            meetings: meetingStore.meetings,
+            presets: presetStore.presets,
+            recapNames: TaktLiveTalkStore.shared.recaps.map(\.presetName),
+            yourName: displayName,
+            unfinishedMeetingIDs: meetingStore.unfinishedMeetings.map(\.id)
+        )
     }
 
     private func startFirstTalk() {
@@ -406,4 +479,5 @@ private enum StatInfoSheet: String, Identifiable {
         .environmentObject(PresetStore())
         .environmentObject(TimerEngine())
         .environmentObject(SessionStats())
+        .environmentObject(TaktMeetingStore())
 }

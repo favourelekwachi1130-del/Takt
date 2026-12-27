@@ -38,6 +38,13 @@ struct TaktPitchBriefView: View {
                     }
                     if let presentation {
                         Text("\(presentation.sourceName) · \(presentation.slides.count) slides")
+                        Text(deckRead(presentation).headline)
+                            .font(.subheadline)
+                        if deckRead(presentation).missingAsk {
+                            Text("Add the ask in the room, or put it on the last slide before you rehearse.")
+                                .font(.footnote)
+                                .foregroundStyle(.secondary)
+                        }
                         ForEach(presentation.slides, id: \.index) { slide in
                             VStack(alignment: .leading, spacing: 4) {
                                 Text(slide.title)
@@ -97,6 +104,10 @@ struct TaktPitchBriefView: View {
                 Task { await importPresentation(result) }
             }
         }
+    }
+
+    private func deckRead(_ presentation: TaktAnalyzedPresentation) -> TaktOfficeDeckRead {
+        TaktOfficeReasoner.read(deck: presentation.pitchSlides)
     }
 
     private var canCompose: Bool {

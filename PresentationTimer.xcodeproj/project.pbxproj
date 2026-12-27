@@ -143,6 +143,7 @@ objects = {
 		A100000000000000000000CB /* TaktFoundationMeetingInterpreter.swift in Sources */ = {isa = PBXBuildFile; fileRef = B100000000000000000000CB /* TaktFoundationMeetingInterpreter.swift */; };
 		A100000000000000000000CC /* TaktOfficeCompanionTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B100000000000000000000CC /* TaktOfficeCompanionTests.swift */; };
 		A100000000000000000000CD /* TaktOfficeModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = B100000000000000000000CD /* TaktOfficeModel.swift */; };
+		A100000000000000000000CE /* TaktOfficeReasoner.swift in Sources */ = {isa = PBXBuildFile; fileRef = B100000000000000000000CE /* TaktOfficeReasoner.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -280,6 +281,7 @@ objects = {
 		B100000000000000000000CB /* TaktFoundationMeetingInterpreter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TaktFoundationMeetingInterpreter.swift; sourceTree = "<group>"; };
 		B100000000000000000000CC /* TaktOfficeCompanionTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TaktOfficeCompanionTests.swift; sourceTree = "<group>"; };
 		B100000000000000000000CD /* TaktOfficeModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TaktOfficeModel.swift; sourceTree = "<group>"; };
+		B100000000000000000000CE /* TaktOfficeReasoner.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TaktOfficeReasoner.swift; sourceTree = "<group>"; };
 		C10000000000000000000004 /* PresentationTimerUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = PresentationTimerUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
@@ -413,6 +415,7 @@ objects = {
 				B100000000000000000000CA /* TaktAssignedTasks.swift */,
 				B100000000000000000000CB /* TaktFoundationMeetingInterpreter.swift */,
 				B100000000000000000000CD /* TaktOfficeModel.swift */,
+				B100000000000000000000CE /* TaktOfficeReasoner.swift */,
 			);
 			path = Engine;
 			sourceTree = "<group>";
@@ -820,6 +823,7 @@ objects = {
 				A100000000000000000000CA /* TaktAssignedTasks.swift in Sources */,
 				A100000000000000000000CB /* TaktFoundationMeetingInterpreter.swift in Sources */,
 				A100000000000000000000CD /* TaktOfficeModel.swift in Sources */,
+				A100000000000000000000CE /* TaktOfficeReasoner.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

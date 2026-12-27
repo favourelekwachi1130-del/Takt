@@ -40,85 +40,24 @@ struct TaktAnalyzedPitchWriter: TaktPitchWriterEngine {
     func writePitch(for brief: TaktPitchBrief) async throws -> [TaktSlidePitch] {
         let templated = try await templates.writePitch(for: brief)
         let count = brief.slides.count
-        return zip(brief.slides, templated).map { slide, fallback in
+        let reads = brief.slides.map { TaktOfficeReasoner.read(slide: $0) }
+        return zip(brief.slides, templated).enumerated().map { offset, pair in
+            let slide = pair.0
+            let fallback = pair.1
             let visible = slide.text.trimmingCharacters(in: .whitespacesAndNewlines)
             guard !visible.isEmpty else { return fallback }
             let role = TaktSlideRole.role(for: slide.index, count: count)
-            let points = talkingPoints(from: visible, slide: slide, brief: brief, role: role)
+            let read = reads[offset]
+            let next = offset + 1 < reads.count ? reads[offset + 1] : nil
             return TaktSlidePitch(
                 index: slide.index,
                 title: slide.title.isEmpty ? fallback.title : slide.title,
                 role: role,
-                hook: hook(from: visible, slide: slide, brief: brief, role: role),
-                talkingPoints: points,
-                transition: fallback.transition
+                hook: TaktOfficeReasoner.spokenHook(for: read, role: role, brief: brief),
+                talkingPoints: TaktOfficeReasoner.spokenPoints(for: read, role: role),
+                transition: TaktOfficeReasoner.spokenTransition(from: read, to: next)
             )
         }
-    }
-
-    private func hook(from text: String, slide: TaktPitchSlide, brief: TaktPitchBrief, role: TaktSlideRole) -> String {
-        let claim = firstClaim(in: text) ?? spokenTitle(slide, topic: brief.topic)
-        switch role {
-        case .opening:
-            return "Open on this slide: \(claim)"
-        case .core:
-            return "Land this slide in your own words: \(claim)"
-        case .closing:
-            return "Close on this slide: \(claim)"
-        }
-    }
-
-    private func talkingPoints(
-        from text: String,
-        slide: TaktPitchSlide,
-        brief: TaktPitchBrief,
-        role: TaktSlideRole
-    ) -> [String] {
-        var points = bulletLines(in: text)
-        if points.isEmpty {
-            points = sentences(in: text)
-        }
-        if points.isEmpty {
-            points = [firstClaim(in: text) ?? spokenTitle(slide, topic: brief.topic)]
-        }
-        let clipped = points.prefix(4).map { line in
-            "Say, without reading the slide: \(line)"
-        }
-        if role == .closing, clipped.count < 4 {
-            return Array(clipped) + ["Leave them with the last line of this slide, in one sentence."]
-        }
-        return Array(clipped)
-    }
-
-    private func bulletLines(in text: String) -> [String] {
-        text
-            .components(separatedBy: .newlines)
-            .map { $0.trimmingCharacters(in: .whitespaces) }
-            .map { line -> String in
-                var value = line
-                for prefix in ["- ", "• ", "* ", "– "] where value.hasPrefix(prefix) {
-                    value = String(value.dropFirst(prefix.count))
-                }
-                return value.trimmingCharacters(in: .whitespaces)
-            }
-            .filter { !$0.isEmpty }
-    }
-
-    private func sentences(in text: String) -> [String] {
-        text
-            .replacingOccurrences(of: "\n", with: " ")
-            .components(separatedBy: CharacterSet(charactersIn: ".!?"))
-            .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
-            .filter { $0.count >= 12 }
-    }
-
-    private func firstClaim(in text: String) -> String? {
-        bulletLines(in: text).first ?? sentences(in: text).first
-    }
-
-    private func spokenTitle(_ slide: TaktPitchSlide, topic: String) -> String {
-        let title = slide.title.trimmingCharacters(in: .whitespacesAndNewlines)
-        return title.isEmpty ? topic : title
     }
 }
 

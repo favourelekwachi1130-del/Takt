@@ -192,18 +192,18 @@ struct TaktMeetingsView: View {
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
             } else {
-                ForEach(tasks) { task in
+                ForEach(TaktOfficeReasoner.dueTasks(from: tasks)) { item in
                     Button {
-                        selected = store.meetings.first { $0.id == task.meetingID }
+                        selected = store.meetings.first { $0.id == item.task.meetingID }
                     } label: {
                         VStack(alignment: .leading, spacing: 4) {
-                            Text(task.text)
+                            Text(item.task.text)
                                 .font(.subheadline)
                                 .foregroundStyle(.primary)
-                            Text("\(task.meetingTitle) · \(task.sourceLabel)")
+                            Text(meetingTaskCaption(item))
                                 .font(.caption)
                                 .foregroundStyle(.secondary)
-                            Text(task.assignedBecause)
+                            Text(item.task.assignedBecause)
                                 .font(.caption2)
                                 .foregroundStyle(.secondary)
                         }
@@ -211,6 +211,13 @@ struct TaktMeetingsView: View {
                 }
             }
         }
+    }
+
+    private func meetingTaskCaption(_ item: TaktOfficeDueTask) -> String {
+        if let due = item.duePhrase {
+            return "\(item.task.meetingTitle) · due \(due)"
+        }
+        return "\(item.task.meetingTitle) · \(item.task.sourceLabel)"
     }
 
     private var knowledgeSection: some View {
@@ -506,6 +513,7 @@ struct TaktMeetingRecapView: View {
     let meetingID: UUID
     @EnvironmentObject private var store: TaktMeetingStore
     @EnvironmentObject private var assistant: TaktMeetingAssistant
+    @AppStorage(TaktUserSettings.displayNameKey) private var displayName = ""
     @Environment(\.dismiss) private var dismiss
     @StateObject private var player = TaktMeetingAudioPlayer()
     @State private var draft: TaktMeetingRecord?
@@ -523,6 +531,7 @@ struct TaktMeetingRecapView: View {
             List {
                 if let meeting = draft {
                     interpretationSection(meeting)
+                    followUpSection(meeting)
                     transcriptSection(meeting)
                     soundsSection(meeting)
                     citedNotes(meeting)
@@ -635,6 +644,24 @@ struct TaktMeetingRecapView: View {
             Text("Interpretation")
         } footer: {
             Text("On-device interpretation from the words that were spoken. Cited lines stay verbatim. Audio stays on this iPhone.")
+        }
+    }
+
+    @ViewBuilder
+    private func followUpSection(_ meeting: TaktMeetingRecord) -> some View {
+        let name = displayName.trimmingCharacters(in: .whitespacesAndNewlines)
+        if let followUp = TaktOfficeReasoner.followUp(for: meeting, yourName: name) {
+            Section("Follow-up") {
+                Text(followUp)
+                    .font(.body)
+                    .textSelection(.enabled)
+                if let prep = TaktOfficeReasoner.meetingPrep(from: meeting, yourName: name) {
+                    Text(prep)
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                        .textSelection(.enabled)
+                }
+            }
         }
     }
 

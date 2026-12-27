@@ -169,7 +169,7 @@ struct TaktSettingsView: View {
                 } header: {
                     Text("Office model")
                 } footer: {
-                    Text("Takt's model reads presentations, writes pitches, and interprets meetings on this iPhone.")
+                    Text("Takt's model reads presentations, writes pitches, interprets meetings, and briefs you on what to do next. It stays on this iPhone.")
                 }
 
                 Section {

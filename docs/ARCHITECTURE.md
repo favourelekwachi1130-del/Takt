@@ -23,6 +23,7 @@ the territory. When they disagree, fix one of them.
 │  TaktCoverageTracker  TaktCoachPolicy  TaktCoachPhrases          │
 │  TaktRAGStore  TaktRAGEmbedder  TaktTextTokens                   │
 │  TaktRootedMeetingInterpreter  TaktKnowledgeLearner              │
+│  TaktOfficeReasoner  TaktOfficeModel                             │
 │  TaktMeetingInterpreterSlot  TaktMeetingToolDispatcher           │
 │  TaktMeetingTools  TaktMeetingChat  TaktTranscriptLanguage       │
 │  TaktSpeakerTurns  TaktVoiceAnalyzer  TaktListenerStress         │
@@ -123,9 +124,13 @@ protocol TaktPitchWriterEngine: Sendable {   // WHAT to say on each slide
   or text deck on this iPhone. PDF text comes from PDFKit; a page with almost no text
   is rendered and read with Vision OCR. The extracted title and body land in
   `TaktPitchSlide`. `TaktHeuristicPitchPacingEngine` still assigns the seconds.
-  `TaktOfficeModel` writes the hook and talking points from that slide text.
+  `TaktOfficeModel` reads each slide for the claim, proof, numbers, ask, and
+  risk, then writes the hook and talking points from that slide text.
   The office model loads on this iPhone and runs on every supported OS.
   `TaktAnalyzedPitchWriter` is the writer inside that model.
+  After launch, the office model interprets a finished meeting that still has
+  no recap and writes a Now briefing: what is unfinished, what you own, and
+  which pitch has not been rehearsed.
   `TaktTemplatePitchWriter` stays the draft for a count-only brief with no slide text.
   `TaktPitchDeckComposer` runs pacing and writing concurrently, applies role-based
   default emphasis and word-count emphasis from the extracted text, validates 1:1

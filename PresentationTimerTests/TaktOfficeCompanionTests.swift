@@ -71,6 +71,60 @@ final class TaktOfficeCompanionTests: XCTestCase {
         XCTAssertEqual(deck.slides.count, 2)
         XCTAssertTrue(deck.slides[0].hook.contains("last five minutes"))
         XCTAssertTrue(deck.slides[1].talkingPoints.contains { $0.contains("rehearsal coach") })
+        XCTAssertTrue(deck.slides[1].hook.contains("rehearsal coach") || deck.slides[1].talkingPoints.contains { $0.contains("Fund one rehearsal coach") })
+    }
+
+    func testOfficeModelReadsADeckAndNamesAMissingAsk() {
+        let read = TaktOfficeReasoner.read(deck: [
+            TaktPitchSlide(index: 0, title: "Opening", text: "The room loses the last five minutes."),
+            TaktPitchSlide(index: 1, title: "Proof", text: "Week-two return is 41%."),
+        ])
+        XCTAssertTrue(read.missingAsk)
+        XCTAssertEqual(read.slides[1].numbers, ["41%"])
+        XCTAssertTrue(read.headline.contains("ask"))
+    }
+
+    func testBriefingPutsADueTaskAheadOfAReadyTalk() {
+        var meeting = meeting(
+            lines: [
+                ("Alex will send the legal note by Friday.", "Priya"),
+            ]
+        )
+        meeting.interpretation = TaktOfficeMeetingInterpreter(yourName: "Alex").interpret(meeting: meeting, knowledge: [])
+        let briefing = TaktOfficeReasoner.briefing(
+            meetings: [meeting],
+            presets: [Preset.sample],
+            recapNames: [],
+            yourName: "Alex",
+            unfinishedMeetingIDs: []
+        )
+        XCTAssertEqual(briefing.nextAction, .openMeetings)
+        XCTAssertTrue(briefing.headline.localizedCaseInsensitiveContains("friday"))
+        XCTAssertEqual(briefing.tasks.first?.duePhrase, "friday")
+        XCTAssertTrue(briefing.followUp?.contains("Alex will send the legal note by Friday.") == true)
+    }
+
+    func testCatchUpInterpretsAFinishedMeetingWithoutARecap() async {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        let store = TaktMeetingStore(directory: directory)
+        var meeting = meeting(
+            lines: [
+                ("We decided to ship the listener in March.", "Priya"),
+                ("Alex will send the legal note by Friday.", "Priya"),
+            ]
+        )
+        meeting.interpretation = nil
+        store.upsert(meeting)
+        await TaktOfficeModel.shared.catchUp(
+            store: store,
+            presets: [],
+            recapNames: [],
+            yourName: "Alex"
+        )
+        let saved = store.meetings.first { $0.id == meeting.id }
+        XCTAssertNotNil(saved?.interpretation)
+        XCTAssertTrue(saved?.interpretation?.summary.contains("Assigned to Alex:") == true)
+        XCTAssertEqual(TaktOfficeModel.shared.briefing.nextAction, .openMeetings)
     }
 
     func testOfficeMeetingInterpreterRunsAndKeepsCitedActions() async {
