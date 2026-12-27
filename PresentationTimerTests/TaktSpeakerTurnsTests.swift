@@ -14,11 +14,44 @@ final class TaktSpeakerTurnsTests: XCTestCase {
         let grouped = TaktSpeakerTurns.assign(lines)
 
         XCTAssertEqual(grouped.map(\.turnIndex), [0, 0, 1])
-        XCTAssertEqual(grouped.map(\.speakerIndex), [1, 1, 2])
+        XCTAssertEqual(grouped.map(\.speakerIndex), [1, 1, 1])
         XCTAssertEqual(grouped.map { TaktSpeakerTurns.displayName(for: $0) }, [
-            "Speaker 1", "Speaker 1", "Speaker 2"
+            "Speaker 1", "Speaker 1", "Speaker 1"
         ])
         XCTAssertTrue(grouped.allSatisfy { $0.speakerLabel == nil })
+    }
+
+    func testManyPausesDoNotInventACrowd() {
+        let start = Date(timeIntervalSince1970: 100)
+        let lines = (0..<10).map { index in
+            TaktTranscriptLine(
+                spokenAt: start.addingTimeInterval(Double(index) * 4),
+                text: "Line \(index) from the same conversation.",
+                isFinal: true
+            )
+        }
+
+        let grouped = TaktSpeakerTurns.assign(lines)
+
+        XCTAssertEqual(Set(grouped.compactMap(\.speakerIndex)), [1])
+        XCTAssertEqual(grouped.map(\.turnIndex), Array(0..<10))
+    }
+
+    func testUncoveredClusterLinesKeepTheLastSpeaker() {
+        let start = Date(timeIntervalSince1970: 300)
+        let lines = [
+            TaktTranscriptLine(spokenAt: start.addingTimeInterval(1), text: "Kickoff is Monday.", isFinal: true),
+            TaktTranscriptLine(spokenAt: start.addingTimeInterval(8), text: "Still the same person.", isFinal: true),
+            TaktTranscriptLine(spokenAt: start.addingTimeInterval(16), text: "And again after a gap.", isFinal: true)
+        ]
+        let segments = [
+            TaktTimedSpeaker(clusterID: "cluster-a", start: 0.5, end: 1.4)
+        ]
+
+        let grouped = TaktSpeakerTurns.assign(lines, meetingStartedAt: start, segments: segments)
+
+        XCTAssertEqual(grouped.map(\.speakerIndex), [1, 1, 1])
+        XCTAssertEqual(Set(grouped.compactMap(\.speakerIndex)).count, 1)
     }
 
     func testInterjectionsStayAsTheirOwnTurnsAndAreNotDropped() {

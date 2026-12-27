@@ -484,6 +484,98 @@ enum TaktVoiceIdentity {
         }
     }
 
+    /// Labels pause-mode lines from the recording. Same voice stays one speaker.
+    static func assignSpeakers(
+        _ lines: [TaktTranscriptLine],
+        samples: [Float],
+        sampleRate: Double = TaktVoiceAnalyzer.sampleRate,
+        meetingStartedAt: Date
+    ) -> [TaktTranscriptLine] {
+        guard !lines.isEmpty, !samples.isEmpty, sampleRate > 0 else { return lines }
+        var prints: [UUID: TaktVoicePrint] = [:]
+        for line in lines where !line.overlap {
+            let clip = clip(for: line, samples: samples, sampleRate: sampleRate, meetingStartedAt: meetingStartedAt)
+            if let print = TaktVoiceAnalyzer.print(from: clip), print.isUsable {
+                prints[line.id] = print
+            }
+        }
+        guard prints.count >= 2 else { return lines }
+
+        var parent: [UUID: UUID] = [:]
+        for id in prints.keys { parent[id] = id }
+
+        func root(_ id: UUID) -> UUID {
+            var current = id
+            while let next = parent[current], next != current {
+                current = next
+            }
+            return current
+        }
+
+        let ids = Array(prints.keys)
+        for i in 0..<ids.count {
+            for j in (i + 1)..<ids.count {
+                guard let left = prints[ids[i]], let right = prints[ids[j]] else { continue }
+                if left.matches(right) {
+                    let a = root(ids[i])
+                    let b = root(ids[j])
+                    if a != b { parent[b] = a }
+                }
+            }
+        }
+
+        var indexByRoot: [UUID: Int] = [:]
+        var nextIndex = 1
+        var labeled = lines
+        for index in labeled.indices {
+            guard prints[labeled[index].id] != nil else { continue }
+            let rootID = root(labeled[index].id)
+            if indexByRoot[rootID] == nil {
+                indexByRoot[rootID] = nextIndex
+                nextIndex += 1
+            }
+            labeled[index].speakerIndex = indexByRoot[rootID]
+        }
+        for index in labeled.indices where prints[labeled[index].id] == nil && !labeled[index].overlap {
+            if let neighbor = nearestSpeaker(around: index, in: labeled) {
+                labeled[index].speakerIndex = neighbor
+            }
+        }
+        return labeled
+    }
+
+    private static func nearestSpeaker(around index: Int, in lines: [TaktTranscriptLine]) -> Int? {
+        var distance = 1
+        while index - distance >= 0 || index + distance < lines.count {
+            if index - distance >= 0, let speaker = lines[index - distance].speakerIndex, !lines[index - distance].overlap {
+                return speaker
+            }
+            if index + distance < lines.count, let speaker = lines[index + distance].speakerIndex, !lines[index + distance].overlap {
+                return speaker
+            }
+            distance += 1
+        }
+        return lines.first(where: { $0.speakerIndex != nil })?.speakerIndex
+    }
+
+    private static func clip(
+        for line: TaktTranscriptLine,
+        samples: [Float],
+        sampleRate: Double,
+        meetingStartedAt: Date
+    ) -> [Float] {
+        let startTime = max(0, line.spokenAt.timeIntervalSince(meetingStartedAt))
+        var endTime = max(startTime, (line.spokenUntil ?? line.spokenAt).timeIntervalSince(meetingStartedAt))
+        if endTime - startTime < 0.35 {
+            let words = max(1, line.text.split { $0.isWhitespace || $0.isNewline }.count)
+            endTime = startTime + max(0.45, Double(words) * 0.28)
+        }
+        let start = max(0, Int((startTime * sampleRate).rounded(.down)))
+        let end = min(samples.count, Int((endTime * sampleRate).rounded(.up)))
+        guard start < end, start < samples.count else { return [] }
+        return Array(samples[start..<end])
+    }
+
     private static func clip(
         for cluster: String,
         spans: [TaktTimedSpeaker],

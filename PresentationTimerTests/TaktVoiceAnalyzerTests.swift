@@ -70,6 +70,41 @@ final class TaktVoiceAnalyzerTests: XCTestCase {
         XCTAssertNotEqual(unified[0].clusterID, unified[2].clusterID)
     }
 
+    func testPauseLinesFromTwoVoicesBecomeTwoSpeakers() {
+        let start = Date(timeIntervalSince1970: 20)
+        let first = speechLikeTone(frequency: 140, seconds: 0.8, amplitude: 0.22)
+        let second = speechLikeTone(frequency: 260, seconds: 0.8, amplitude: 0.22)
+        let firstAgain = speechLikeTone(frequency: 142, seconds: 0.8, amplitude: 0.2)
+        let samples = first + second + firstAgain
+        let lines = [
+            TaktTranscriptLine(
+                spokenAt: start,
+                text: "We should ship in March.",
+                isFinal: true,
+                spokenUntil: start.addingTimeInterval(0.8)
+            ),
+            TaktTranscriptLine(
+                spokenAt: start.addingTimeInterval(0.8),
+                text: "March works for me.",
+                isFinal: true,
+                spokenUntil: start.addingTimeInterval(1.6)
+            ),
+            TaktTranscriptLine(
+                spokenAt: start.addingTimeInterval(1.6),
+                text: "I will send the recap.",
+                isFinal: true,
+                spokenUntil: start.addingTimeInterval(2.4)
+            )
+        ]
+
+        let labeled = TaktVoiceIdentity.assignSpeakers(lines, samples: samples, meetingStartedAt: start)
+
+        XCTAssertEqual(labeled[0].speakerIndex, 1)
+        XCTAssertEqual(labeled[1].speakerIndex, 2)
+        XCTAssertEqual(labeled[2].speakerIndex, 1)
+        XCTAssertEqual(Set(labeled.compactMap(\.speakerIndex)).count, 2)
+    }
+
     func testSoundIdentifierMapKeepsMeetingEvents() {
         XCTAssertEqual(TaktSoundIdentifierMap.sound(for: "speech"), .voice)
         XCTAssertEqual(TaktSoundIdentifierMap.sound(for: "music"), .music)

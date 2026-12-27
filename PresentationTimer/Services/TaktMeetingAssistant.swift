@@ -756,7 +756,7 @@ final class TaktMeetingAssistant: ObservableObject {
                 let interval = TaktBackgroundWorkPolicy.diarizationInterval(sceneIsActive: self.sceneIsActive)
                 try? await Task.sleep(for: .seconds(interval))
                 guard !Task.isCancelled, self.isListening else { return }
-                let window = TaktMeetingSampleStore.shared.snapshotSuffix(seconds: 20)
+                let window = TaktMeetingSampleStore.shared.snapshotSuffix(seconds: 30)
                 guard window.samples.count >= Int(TaktAudioResampler.whisperSampleRate * 1.2) else { continue }
                 let spans = await diarizer.diarize(samples: window.samples)
                 let shifted = TaktSpeakerTurns.stitch(
@@ -1004,12 +1004,31 @@ final class TaktMeetingAssistant: ObservableObject {
                 }
             }
         }
-        let lines = TaktTranscriptTurns.assign(
+        var lines = TaktTranscriptTurns.assign(
             liveLines,
             meetingStartedAt: meeting.startedAt,
             segments: sense == .diarization ? segments : []
         )
+        if sense != .diarization, let samples = recordingSamples(for: meeting), !samples.isEmpty {
+            let voiced = TaktVoiceIdentity.assignSpeakers(
+                lines,
+                samples: samples,
+                meetingStartedAt: meeting.startedAt
+            )
+            lines = TaktTranscriptTurns.assign(
+                voiced,
+                meetingStartedAt: meeting.startedAt
+            )
+        }
         return (lines, sense)
+    }
+
+    private func recordingSamples(for meeting: TaktMeetingRecord) -> [Float]? {
+        guard let name = meeting.audioFileName else { return nil }
+        let url = store.audioFileURL(named: name)
+        guard FileManager.default.fileExists(atPath: url.path) else { return nil }
+        let samples = TaktMeetingAudioLoader.mono16kSamples(from: url)
+        return samples.isEmpty ? nil : samples
     }
 
     private func failListening(_ error: Error) {
@@ -1062,7 +1081,7 @@ final class TaktMeetingAssistant: ObservableObject {
         if total <= TaktMeetingAudioLoader.fullDiarizationSeconds {
             let samples = TaktMeetingAudioLoader.mono16kSamples(from: url)
             if !samples.isEmpty {
-                let spans = await diarizer.diarize(samples: samples)
+                let spans = await diarizer.diarizeRecording(samples: samples)
                 return TaktVoiceIdentity.unify(spans, samples: samples)
             }
         }
@@ -1082,7 +1101,7 @@ final class TaktMeetingAssistant: ObservableObject {
         while start < total {
             let samples = TaktMeetingAudioLoader.mono16kSamples(from: url, start: start, duration: window)
             if samples.isEmpty { break }
-            let local = await diarizer.diarize(samples: samples)
+            let local = await diarizer.diarizeRecording(samples: samples)
             let stitched = TaktSpeakerTurns.stitch(
                 existing: spans,
                 incoming: local,
