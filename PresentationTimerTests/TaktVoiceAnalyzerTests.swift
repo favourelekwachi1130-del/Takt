@@ -80,6 +80,82 @@ final class TaktVoiceAnalyzerTests: XCTestCase {
         XCTAssertEqual(TaktHeardSound.music.liveNotice, "Music detected.")
     }
 
+    func testTwoVoicesStayTwoSpeakersAcrossElevenTurns() {
+        let start = Date(timeIntervalSince1970: 2_000)
+        var samples: [Float] = []
+        var lines: [TaktTranscriptLine] = []
+        for index in 0..<11 {
+            let frequency = index.isMultiple(of: 2) ? 140.0 : 260.0
+            let clip = speechLikeTone(frequency: frequency, seconds: 0.7, amplitude: 0.22)
+            let offset = Double(samples.count) / TaktVoiceAnalyzer.sampleRate
+            samples.append(contentsOf: clip)
+            samples.append(contentsOf: [Float](repeating: 0, count: Int(TaktVoiceAnalyzer.sampleRate * 0.4)))
+            lines.append(
+                TaktTranscriptLine(
+                    spokenAt: start.addingTimeInterval(offset),
+                    text: "Line \(index) stays verbatim.",
+                    isFinal: true,
+                    speakerIndex: 1,
+                    spokenUntil: start.addingTimeInterval(offset + 0.7)
+                )
+            )
+        }
+        let labeled = TaktVoiceIdentity.labelLinesByVoice(
+            lines,
+            samples: samples,
+            meetingStartedAt: start
+        )
+        let speakers = Set(labeled.compactMap(\.speakerIndex))
+        XCTAssertEqual(speakers, [1, 2])
+        XCTAssertEqual(labeled[0].speakerIndex, labeled[2].speakerIndex)
+        XCTAssertEqual(labeled[1].speakerIndex, labeled[3].speakerIndex)
+        XCTAssertNotEqual(labeled[0].speakerIndex, labeled[1].speakerIndex)
+        XCTAssertFalse(labeled.contains { $0.speakerIndex == 11 })
+    }
+
+    func testReturningVoiceKeepsItsClusterAfterAGap() {
+        let first = speechLikeTone(frequency: 145, seconds: 0.8, amplitude: 0.22)
+        let second = speechLikeTone(frequency: 255, seconds: 0.8, amplitude: 0.22)
+        let firstAgain = speechLikeTone(frequency: 147, seconds: 0.8, amplitude: 0.2)
+        var gallery: [String: TaktVoicePrint] = [:]
+        let opening = TaktVoiceIdentity.remapReturningVoices(
+            [
+                TaktTimedSpeaker(clusterID: "0-a", start: 0, end: 0.8),
+                TaktTimedSpeaker(clusterID: "0-b", start: 0.8, end: 1.6)
+            ],
+            gallery: &gallery,
+            samples: first + second
+        )
+        XCTAssertEqual(Set(opening.map(\.clusterID)).count, 2)
+
+        let laterSamples = firstAgain
+        let later = TaktVoiceIdentity.remapReturningVoices(
+            [TaktTimedSpeaker(clusterID: "40-z", start: 40, end: 40.8)],
+            gallery: &gallery,
+            samples: laterSamples,
+            sampleStart: 40
+        )
+        XCTAssertEqual(later[0].clusterID, opening[0].clusterID)
+        XCTAssertNotEqual(later[0].clusterID, opening[1].clusterID)
+    }
+
+    func testStabilizedLineSpeakersCollapseTheSameVoice() {
+        let start = Date(timeIntervalSince1970: 3_000)
+        let low = speechLikeTone(frequency: 142, seconds: 0.8, amplitude: 0.22)
+        let lowAgain = speechLikeTone(frequency: 144, seconds: 0.8, amplitude: 0.2)
+        let high = speechLikeTone(frequency: 258, seconds: 0.8, amplitude: 0.22)
+        let samples = low + lowAgain + high
+        let lines = [
+            TaktTranscriptLine(spokenAt: start, text: "One", isFinal: true, speakerIndex: 1, spokenUntil: start.addingTimeInterval(0.8)),
+            TaktTranscriptLine(spokenAt: start.addingTimeInterval(0.8), text: "Again", isFinal: true, speakerIndex: 7, spokenUntil: start.addingTimeInterval(1.6)),
+            TaktTranscriptLine(spokenAt: start.addingTimeInterval(1.6), text: "Other", isFinal: true, speakerIndex: 11, spokenUntil: start.addingTimeInterval(2.4))
+        ]
+        let stable = TaktVoiceIdentity.stabilizeLines(lines, samples: samples, meetingStartedAt: start)
+        XCTAssertEqual(stable[0].speakerIndex, stable[1].speakerIndex)
+        XCTAssertNotEqual(stable[0].speakerIndex, stable[2].speakerIndex)
+        XCTAssertEqual(Set(stable.compactMap(\.speakerIndex)).count, 2)
+    }
+
     func testMeetingRecordKeepsCapturedSounds() throws {
         let start = Date(timeIntervalSince1970: 50)
         var meeting = TaktMeetingRecord(

@@ -48,7 +48,9 @@ enum TaktSpeakerTurns {
         if let speakerIndex, speakerIndex > 0 {
             return "Speaker \(speakerIndex)"
         }
-        return "Speaker \(max(turnIndex, 0) + 1)"
+        // A missing speaker index is not a new person. Turn count must not
+        // become Speaker 11 in a two-person meeting.
+        return "Speaker 1"
     }
 
     static func displayName(for line: TaktTranscriptLine) -> String {
@@ -170,7 +172,6 @@ enum TaktSpeakerTurns {
     ) -> [TaktTranscriptLine] {
         var result: [TaktTranscriptLine] = []
         var turn = 0
-        var speaker = 1
         var previous: Date?
         var previousWasInterjection = false
         for (index, var line) in lines.enumerated() {
@@ -179,12 +180,13 @@ enum TaktSpeakerTurns {
                 let gap = previous.map { line.spokenAt.timeIntervalSince($0) } ?? 0
                 if interjection || previousWasInterjection || gap > pause {
                     turn += 1
-                    speaker += 1
                 }
             }
             line.turnIndex = turn
+            // A pause is a new turn, not a new person. Without a voice cluster,
+            // every line stays Speaker 1 until the user names someone.
             if line.speakerIndex == nil {
-                line.speakerIndex = speaker
+                line.speakerIndex = 1
             }
             result.append(line)
             previous = line.spokenAt
@@ -200,22 +202,12 @@ enum TaktSpeakerTurns {
         var result: [TaktTranscriptLine] = []
         var turn = 0
         var previous: TaktTranscriptLine?
-        var fallbackSpeaker = 1
         for var line in lines {
             if line.overlap {
                 line.speakerIndex = nil
             } else if line.speakerIndex == nil {
-                if let previous, previous.speakerIndex != nil,
-                   line.spokenAt.timeIntervalSince(previous.spokenAt) <= pause,
-                   !isInterjection(line.text),
-                   !isInterjection(previous.text) {
-                    line.speakerIndex = previous.speakerIndex
-                } else {
-                    line.speakerIndex = fallbackSpeaker
-                    fallbackSpeaker += 1
-                }
-            } else if let index = line.speakerIndex {
-                fallbackSpeaker = max(fallbackSpeaker, index + 1)
+                // A line the diarizer did not cover is not a new person.
+                line.speakerIndex = previous?.speakerIndex ?? 1
             }
 
             if let previous {

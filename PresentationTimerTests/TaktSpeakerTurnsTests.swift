@@ -14,9 +14,9 @@ final class TaktSpeakerTurnsTests: XCTestCase {
         let grouped = TaktSpeakerTurns.assign(lines)
 
         XCTAssertEqual(grouped.map(\.turnIndex), [0, 0, 1])
-        XCTAssertEqual(grouped.map(\.speakerIndex), [1, 1, 2])
+        XCTAssertEqual(grouped.map(\.speakerIndex), [1, 1, 1])
         XCTAssertEqual(grouped.map { TaktSpeakerTurns.displayName(for: $0) }, [
-            "Speaker 1", "Speaker 1", "Speaker 2"
+            "Speaker 1", "Speaker 1", "Speaker 1"
         ])
         XCTAssertTrue(grouped.allSatisfy { $0.speakerLabel == nil })
     }
@@ -240,6 +240,52 @@ final class TaktSpeakerTurnsTests: XCTestCase {
         XCTAssertEqual(grouped.count, 1)
         XCTAssertEqual(grouped[0].speakerIndex, 1)
         XCTAssertFalse(grouped[0].overlap)
+    }
+
+    func testElevenPauseTurnsStayOneSpeakerWithoutVoiceClusters() {
+        let start = Date(timeIntervalSince1970: 900)
+        let lines = (0..<11).map { index in
+            TaktTranscriptLine(
+                spokenAt: start.addingTimeInterval(Double(index) * 4),
+                text: "Turn \(index) stays in the meeting.",
+                isFinal: true
+            )
+        }
+        let grouped = TaktSpeakerTurns.assign(lines)
+        XCTAssertEqual(grouped.map(\.turnIndex), Array(0..<11))
+        XCTAssertEqual(Set(grouped.compactMap(\.speakerIndex)), [1])
+        XCTAssertFalse(grouped.contains { TaktSpeakerTurns.displayName(for: $0) == "Speaker 11" })
+    }
+
+    func testALineTheDiarizerMissedKeepsThePreviousSpeaker() {
+        let start = Date(timeIntervalSince1970: 1_000)
+        let lines = [
+            TaktTranscriptLine(
+                spokenAt: start.addingTimeInterval(1),
+                text: "Kickoff is Monday.",
+                isFinal: true,
+                spokenUntil: start.addingTimeInterval(2)
+            ),
+            TaktTranscriptLine(
+                spokenAt: start.addingTimeInterval(8),
+                text: "The same person continues.",
+                isFinal: true,
+                spokenUntil: start.addingTimeInterval(9)
+            )
+        ]
+        let segments = [
+            TaktTimedSpeaker(clusterID: "cluster-a", start: 0.5, end: 2.2)
+        ]
+        let grouped = TaktSpeakerTurns.assign(lines, meetingStartedAt: start, segments: segments)
+        XCTAssertEqual(grouped.map(\.speakerIndex), [1, 1])
+        XCTAssertEqual(grouped.map(\.turnIndex), [0, 1])
+    }
+
+    func testMissingSpeakerIndexDoesNotBecomeTheTurnNumber() {
+        XCTAssertEqual(
+            TaktSpeakerTurns.displayName(speakerLabel: nil, speakerIndex: nil, turnIndex: 10),
+            "Speaker 1"
+        )
     }
 
     func testAnonymousMapNeverKeepsAPersonNameAsTheLabel() {

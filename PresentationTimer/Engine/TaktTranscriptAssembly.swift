@@ -23,6 +23,9 @@ enum TaktTranscriptAssembly {
             return speakerTiming.filter { !$0.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
         }
         return spoken.map { line in
+            // Keep times the word engine already measured. Borrow only when
+            // that line has no times, so speaker overlap stays on one clock.
+            guard !line.hasAudioTimes else { return line }
             let borrowed = bestOverlap(for: line, in: speakerTiming) ?? bestOverlap(for: line, in: timing)
             guard let borrowed, borrowed.hasAudioTimes else { return line }
             var next = line

@@ -142,8 +142,8 @@ final class TaktDictationUpgradeTests: XCTestCase {
             speakerTiming: speakers
         )
         XCTAssertEqual(combined.map(\.text), ["Kickoff is Monday morning."])
-        XCTAssertEqual(combined[0].audioOffset ?? -1, 0.1, accuracy: 0.0001)
-        XCTAssertEqual(combined[0].audioEnd ?? -1, 1.6, accuracy: 0.0001)
+        XCTAssertEqual(combined[0].audioOffset ?? -1, 0.2, accuracy: 0.0001)
+        XCTAssertEqual(combined[0].audioEnd ?? -1, 1.4, accuracy: 0.0001)
     }
 
     private func speechLike(frequency: Double, seconds: Double) -> [Float] {

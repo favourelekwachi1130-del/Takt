@@ -563,6 +563,206 @@ enum TaktVoiceIdentity {
         }
     }
 
+    /// Prints for clusters that have usable audio in `samples`.
+    static func prints(
+        for spans: [TaktTimedSpeaker],
+        samples: [Float],
+        sampleRate: Double = TaktVoiceAnalyzer.sampleRate,
+        sampleStart: TimeInterval = 0
+    ) -> [String: TaktVoicePrint] {
+        var result: [String: TaktVoicePrint] = [:]
+        for cluster in Set(spans.map(\.clusterID)) {
+            let clip = clip(for: cluster, spans: spans, samples: samples, sampleRate: sampleRate, sampleStart: sampleStart)
+            if let print = TaktVoiceAnalyzer.print(from: clip), print.isUsable {
+                result[cluster] = print
+            }
+        }
+        return result
+    }
+
+    /// A returning voice keeps its earlier cluster id even when the windows did
+    /// not overlap. The gallery holds prints from the whole meeting.
+    static func remapReturningVoices(
+        _ spans: [TaktTimedSpeaker],
+        gallery: inout [String: TaktVoicePrint],
+        samples: [Float],
+        sampleRate: Double = TaktVoiceAnalyzer.sampleRate,
+        sampleStart: TimeInterval = 0
+    ) -> [TaktTimedSpeaker] {
+        guard !spans.isEmpty else { return spans }
+        let current = prints(for: spans, samples: samples, sampleRate: sampleRate, sampleStart: sampleStart)
+        var remap: [String: String] = [:]
+        for cluster in Set(spans.map(\.clusterID)) {
+            if gallery[cluster] != nil {
+                remap[cluster] = cluster
+                continue
+            }
+            guard let print = current[cluster] else {
+                remap[cluster] = cluster
+                continue
+            }
+            var best: (id: String, distance: Double)?
+            for (known, other) in gallery {
+                let distance = print.distance(to: other)
+                if print.matches(other) || !print.isClearlyDifferent(from: other) {
+                    if best == nil || distance < best!.distance {
+                        best = (known, distance)
+                    }
+                }
+            }
+            remap[cluster] = best?.id ?? cluster
+        }
+        let remapped = spans.map { span in
+            var next = span
+            next.clusterID = remap[span.clusterID] ?? span.clusterID
+            return next
+        }
+        let updated = prints(for: remapped, samples: samples, sampleRate: sampleRate, sampleStart: sampleStart)
+        for (cluster, print) in updated {
+            if let existing = gallery[cluster] {
+                gallery[cluster] = blend(existing, print)
+            } else {
+                gallery[cluster] = print
+            }
+        }
+        return remapped
+    }
+
+    /// When diarization did not run, line voice prints still separate two people.
+    /// A pause does not mint Speaker 3.
+    static func labelLinesByVoice(
+        _ lines: [TaktTranscriptLine],
+        samples: [Float],
+        meetingStartedAt: Date,
+        sampleRate: Double = TaktVoiceAnalyzer.sampleRate,
+        sampleStart: TimeInterval = 0
+    ) -> [TaktTranscriptLine] {
+        guard !lines.isEmpty, !samples.isEmpty, sampleRate > 0 else { return lines }
+        var gallery: [(index: Int, print: TaktVoicePrint)] = []
+        var previous = 1
+        return lines.map { line in
+            var next = line
+            if line.overlap {
+                return next
+            }
+            let start = line.spokenAt.timeIntervalSince(meetingStartedAt) - sampleStart
+            let end = (line.spokenUntil ?? line.spokenAt).timeIntervalSince(meetingStartedAt) - sampleStart
+            let clip = clip(samples: samples, sampleRate: sampleRate, start: start, end: max(end, start + 0.35))
+            guard let print = TaktVoiceAnalyzer.print(from: clip), print.isUsable else {
+                next.speakerIndex = previous
+                return next
+            }
+            var chosen: Int?
+            var bestDistance = Double.greatestFiniteMagnitude
+            for entry in gallery {
+                let distance = print.distance(to: entry.print)
+                if print.matches(entry.print) || !print.isClearlyDifferent(from: entry.print) {
+                    if distance < bestDistance {
+                        bestDistance = distance
+                        chosen = entry.index
+                    }
+                }
+            }
+            if let chosen {
+                next.speakerIndex = chosen
+                if let slot = gallery.firstIndex(where: { $0.index == chosen }) {
+                    gallery[slot].print = blend(gallery[slot].print, print)
+                }
+            } else {
+                let index = gallery.count + 1
+                gallery.append((index, print))
+                next.speakerIndex = index
+            }
+            previous = next.speakerIndex ?? previous
+            return next
+        }
+    }
+
+    /// Collapses speaker numbers whose line audio is the same voice. A pause or
+    /// a missed diarizer span must not leave a two-person meeting on Speaker 11.
+    static func stabilizeLines(
+        _ lines: [TaktTranscriptLine],
+        samples: [Float],
+        meetingStartedAt: Date,
+        sampleRate: Double = TaktVoiceAnalyzer.sampleRate,
+        sampleStart: TimeInterval = 0
+    ) -> [TaktTranscriptLine] {
+        guard !lines.isEmpty, !samples.isEmpty, sampleRate > 0 else { return lines }
+        var prints: [Int: TaktVoicePrint] = [:]
+        for line in lines {
+            guard let index = line.speakerIndex, index > 0, !line.overlap else { continue }
+            let start = line.spokenAt.timeIntervalSince(meetingStartedAt) - sampleStart
+            let end = (line.spokenUntil ?? line.spokenAt).timeIntervalSince(meetingStartedAt) - sampleStart
+            let clip = clip(samples: samples, sampleRate: sampleRate, start: start, end: max(end, start + 0.35))
+            guard let print = TaktVoiceAnalyzer.print(from: clip), print.isUsable else { continue }
+            if let existing = prints[index] {
+                prints[index] = blend(existing, print)
+            } else {
+                prints[index] = print
+            }
+        }
+        let ids = prints.keys.sorted()
+        guard ids.count >= 2 else { return lines }
+
+        var parent: [Int: Int] = [:]
+        for id in ids { parent[id] = id }
+        func root(_ id: Int) -> Int {
+            var current = id
+            while let next = parent[current], next != current { current = next }
+            return current
+        }
+        for i in 0..<ids.count {
+            for j in (i + 1)..<ids.count {
+                guard let left = prints[ids[i]], let right = prints[ids[j]] else { continue }
+                if left.matches(right) || !left.isClearlyDifferent(from: right) {
+                    let a = root(ids[i])
+                    let b = root(ids[j])
+                    if a != b { parent[max(a, b)] = min(a, b) }
+                }
+            }
+        }
+
+        var renumber: [Int: Int] = [:]
+        var nextIndex = 1
+        return lines.map { line in
+            guard let index = line.speakerIndex, index > 0 else { return line }
+            let merged = prints[index] == nil ? index : root(index)
+            if renumber[merged] == nil {
+                renumber[merged] = nextIndex
+                nextIndex += 1
+            }
+            var next = line
+            next.speakerIndex = renumber[merged]
+            return next
+        }
+    }
+
+    static func blend(_ left: TaktVoicePrint, _ right: TaktVoicePrint) -> TaktVoicePrint {
+        TaktVoicePrint(
+            f0: (left.f0 + right.f0) / 2,
+            f0Spread: max(left.f0Spread, right.f0Spread),
+            centroid: (left.centroid + right.centroid) / 2,
+            harmonicity: (left.harmonicity + right.harmonicity) / 2,
+            energy: (left.energy + right.energy) / 2,
+            lowBand: (left.lowBand + right.lowBand) / 2,
+            midBand: (left.midBand + right.midBand) / 2,
+            highBand: (left.highBand + right.highBand) / 2,
+            zeroCrossing: (left.zeroCrossing + right.zeroCrossing) / 2
+        )
+    }
+
+    private static func clip(
+        samples: [Float],
+        sampleRate: Double,
+        start: TimeInterval,
+        end: TimeInterval
+    ) -> [Float] {
+        let startIndex = max(0, Int((start * sampleRate).rounded(.down)))
+        let endIndex = min(samples.count, Int((end * sampleRate).rounded(.up)))
+        guard startIndex < endIndex, startIndex < samples.count else { return [] }
+        return Array(samples[startIndex..<endIndex])
+    }
+
     /// Distance above the match threshold that still counts as the same person
     /// when clustering minted an extra id. A clearly different voice stays.
     static let clearlyDifferentDistance = 0.34

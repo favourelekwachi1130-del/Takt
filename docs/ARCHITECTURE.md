@@ -116,7 +116,14 @@ Dependencies point DOWN only. Domain never imports SwiftUI or talks to the syste
    extra voice is not clearly different, so a two-person recording cannot keep
    Speaker 3 and Speaker 4. `numClusters` stays automatic. Each transcript line
    stays whole and is assigned by overlap with those spans. Otherwise turns follow
-   pauses. Labels stay anonymous (`Speaker 1`,
+   pauses, and a pause stays a new turn rather than a new person. When the
+   diarizer is unavailable, line voice prints still separate distinct voices.
+   A line the diarizer did not cover keeps the previous speaker. A returning
+   voice keeps its earlier cluster even when the windows did not overlap.
+   After assignment, line voice prints merge speaker numbers that are not
+   clearly different voices. A missing speaker index displays as Speaker 1,
+   never as the turn number.
+   Labels stay anonymous (`Speaker 1`,
    `Speaker 2`) until the user types a name, and that name applies to the speaker
    across the meeting. The same tap also runs an on-device sound analyzer: the
    screen says Voice detected or Music detected as soon as the frames support it,

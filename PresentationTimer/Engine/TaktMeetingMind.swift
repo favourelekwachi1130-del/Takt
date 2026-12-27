@@ -29,7 +29,7 @@ struct TaktTranscriptLine: Equatable, Codable, Sendable, Identifiable {
     var language: String?
     /// User-assigned name. The app never invents a speaker.
     var speakerLabel: String?
-    /// Anonymous cluster or pause-turn index (1-based). Never a person's name.
+    /// Anonymous speaker index (1-based). A pause is a turn, not a new person.
     var speakerIndex: Int?
     var turnIndex: Int
     /// End of this line in the recording, when the engine timed it.
