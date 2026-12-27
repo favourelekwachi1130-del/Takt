@@ -86,9 +86,9 @@ performance budget (10–100× reductions in per-second work).
 **Pitch agent:** Draft a Pitch reads a presentation on this iPhone — PDF, PowerPoint,
 a slide image, or a text deck — and writes a timed pitch from the slide text.
 `TaktPresentationAnalyzer` extracts each slide. `TaktPitchPacingEngine` assigns how
-*long* each slide gets. `TaktOnDevicePitchWriter` writes *what to say*: the Foundation
-Model when it is available, otherwise a content-aware writer grounded in the same
-slide text. `TaktPitchDeckComposer` fuses both into a rehearse-ready deck.
+*long* each slide gets. `TaktOfficeModel` writes *what to say* from that slide text. The office
+model loads on this iPhone and does not wait for Apple Intelligence.
+`TaktPitchDeckComposer` fuses pacing and the office model into a rehearse-ready deck.
 `Preset(pitchDeck:)` turns a deck into a runnable preset with each slide's
 hook as the live speaker note. Rehearse this pitch starts that plan with the
 vocal coach on.
@@ -112,13 +112,12 @@ The EVT-0 factory prototype pack is in
 Settings can pick the listening engine. First use may download model weights; meeting
 audio is never uploaded. Open-source notices are in [`docs/ThirdPartyNotices.md`](docs/ThirdPartyNotices.md).
 
-**On-device meeting model:** `TaktMeetingInterpreterSlot` keeps the deterministic
-rooted interpreter as the fallback. When the Foundation Model is available,
-`TaktFoundationMeetingInterpreter` reads the verbatim transcript on this iPhone and
-cites captured lines. Model notes are kept only when every decision, action, and
-question cites a captured line and speaker label; otherwise the rooted interpreter
-runs. After a successful interpretation, knowledge cards are written only from
-grounded notes. Meeting audio never leaves the iPhone.
+**On-device office model:** `TaktOfficeModel` loads on this iPhone and stays
+ready for pitches and meetings. Meeting interpretation runs through
+`TaktOfficeMeetingInterpreter`, which cites captured lines and, when your name
+is set, lists tasks assigned to that name. Notes are kept only when every
+decision, action, and question cites a captured line and speaker label.
+Meeting audio never leaves the iPhone.
 
 ## Public site
 

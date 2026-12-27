@@ -21,7 +21,7 @@ struct PresentationTimerApp: App {
         _meetingAssistant = StateObject(
             wrappedValue: TaktMeetingAssistant(
                 store: store,
-                interpreterSlot: TaktMeetingInterpreterSlot(child: TaktFoundationMeetingInterpreter()),
+                interpreterSlot: TaktMeetingInterpreterSlot(child: TaktOfficeMeetingInterpreter()),
                 microphoneGate: gate
             )
         )
@@ -35,6 +35,7 @@ struct PresentationTimerApp: App {
         }
         _rehearsalCoach = StateObject(wrappedValue: coach)
         TaktLiveSessionCommand.startObserving()
+        Task { await TaktOfficeModel.shared.prepare() }
     }
 
     var body: some Scene {

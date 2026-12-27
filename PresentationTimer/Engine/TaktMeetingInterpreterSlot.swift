@@ -3,8 +3,8 @@ import Foundation
 // MARK: - Local child-model interpreter slot
 //
 // Deterministic rooted interpretation is the default and the fallback.
-// The Foundation Models interpreter plugs in here when that on-device model
-// is available. Meeting audio never leaves the iPhone. The model, when present,
+// Takt's office model plugs in here and stays ready on this iPhone.
+// Meeting audio never leaves the iPhone. The model, when present,
 // receives structured meeting tools and prior knowledge cards — never UI
 // strings — and may call those tools by name. Every decision, action, and
 // question must cite a captured verbatim line and speaker label. Ungrounded

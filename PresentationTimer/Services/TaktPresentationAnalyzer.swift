@@ -57,7 +57,7 @@ enum TaktPresentationAnalyzer {
         case "png", "jpg", "jpeg", "heic", "heif", "webp":
             slides = try analyzeImage(url: url)
         case "txt", "md", "markdown":
-            slides = slides(fromPlainText: try String(contentsOf: url, encoding: .utf8))
+            slides = Self.slides(fromPlainText: try String(contentsOf: url, encoding: .utf8))
         case "pptx":
             slides = try analyzePPTX(url: url)
         default:

@@ -1,6 +1,7 @@
 import XCTest
 @testable import PresentationTimer
 
+@MainActor
 final class TaktOfficeCompanionTests: XCTestCase {
     func testTasksAssignedToYourNameAreListed() {
         var meeting = meeting(
@@ -52,6 +53,42 @@ final class TaktOfficeCompanionTests: XCTestCase {
         XCTAssertTrue(parsed?.decisions.allSatisfy { note in
             TaktMeetingInterpretationGate.isGroundedNote(note, in: meeting)
         } == true)
+    }
+
+    func testOfficeModelWritesAPitchFromSlideTextWithoutAppleIntelligence() async throws {
+        await TaktOfficeModel.shared.prepare()
+        XCTAssertTrue(TaktOfficeModel.shared.isReady)
+        let brief = TaktPitchBrief(
+            topic: "Takt",
+            audience: "operators",
+            slides: [
+                TaktPitchSlide(index: 0, title: "Opening", text: "The room loses the last five minutes."),
+                TaktPitchSlide(index: 1, title: "The ask", text: "Fund one rehearsal coach."),
+            ],
+            totalSeconds: 180
+        )
+        let deck = try await TaktOfficeComposer.composeDeck(for: brief)
+        XCTAssertEqual(deck.slides.count, 2)
+        XCTAssertTrue(deck.slides[0].hook.contains("last five minutes"))
+        XCTAssertTrue(deck.slides[1].talkingPoints.contains { $0.contains("rehearsal coach") })
+    }
+
+    func testOfficeMeetingInterpreterRunsAndKeepsCitedActions() async {
+        let meeting = meeting(
+            lines: [
+                ("We decided to ship the listener in March.", "Priya"),
+                ("Alex will send the legal note by Friday.", "Priya"),
+            ]
+        )
+        let child = TaktOfficeMeetingInterpreter(yourName: "Alex")
+        XCTAssertEqual(child.capability, .localChildModelReady)
+        let slot = TaktMeetingInterpreterSlot(child: child)
+        let result = await slot.interpret(meeting: meeting, knowledge: [])
+        XCTAssertEqual(result.interpretation.actions.map(\.text), ["Alex will send the legal note by Friday."])
+        XCTAssertTrue(result.interpretation.summary.contains("Assigned to Alex: Alex will send the legal note by Friday."))
+        XCTAssertTrue(result.interpretation.decisions.allSatisfy {
+            TaktMeetingInterpretationGate.isGroundedNote($0, in: meeting)
+        })
     }
 
     func testFoundationInterpreterFallsBackWhenTheModelIsUnavailable() async {

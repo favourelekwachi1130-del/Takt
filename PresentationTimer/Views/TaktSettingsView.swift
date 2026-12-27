@@ -14,6 +14,7 @@ struct TaktSettingsView: View {
     @AppStorage("askAboutFocusBeforeTalk") private var askAboutFocusBeforeTalk = false
     @AppStorage(TaktUserSettings.speechEngineKey) private var speechEngineRaw = TaktSpeechEngineKind.automatic.rawValue
     @AppStorage(TaktUserSettings.displayNameKey) private var displayName = ""
+    @ObservedObject private var officeModel = TaktOfficeModel.shared
 
     @AppStorage(TaktUserSettings.hapticIntensityKey) private var hapticRaw = TaktUserSettings.HapticIntensity.medium.rawValue
     @AppStorage(TaktUserSettings.cueSoundsEnabledKey) private var cueSounds = false
@@ -161,6 +162,14 @@ struct TaktSettingsView: View {
                     Text("Timer session")
                 } footer: {
                     Text("These apply when a talk starts.")
+                }
+
+                Section {
+                    LabeledContent("On this iPhone", value: officeModel.statusLabel)
+                } header: {
+                    Text("Office model")
+                } footer: {
+                    Text("Takt's model reads presentations, writes pitches, and interprets meetings on this iPhone.")
                 }
 
                 Section {
@@ -332,6 +341,7 @@ struct TaktSettingsView: View {
                 }
             }
             .task {
+                await officeModel.prepare()
                 iCloudStatusLabel = await TaktICloudPresetsSync.iCloudStatusLabel()
             }
         }

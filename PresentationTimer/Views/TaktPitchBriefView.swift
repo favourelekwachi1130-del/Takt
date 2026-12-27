@@ -150,7 +150,8 @@ struct TaktPitchBriefView: View {
             )
         }
         do {
-            let deck = try await TaktPitchDeckComposer(writer: TaktOnDevicePitchWriter()).composeDeck(for: brief)
+            await TaktOfficeModel.shared.prepare()
+            let deck = try await TaktOfficeComposer.composeDeck(for: brief)
             let preset = Preset(pitchDeck: deck, name: topic)
             presetStore.upsert(preset)
             composedDeck = deck

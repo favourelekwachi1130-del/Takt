@@ -7,9 +7,9 @@ import Foundation
 // they close the rehearsal loop: slides in → pitch deck + pacing out → timed rehearsal
 // (the hook appears as the live speaker note) → recap against the plan.
 //
-// The shipping writer (`TaktOnDevicePitchWriter`) reads the slides on this iPhone.
-// It uses the Foundation Model when that model is available, and the content-aware
-// writer otherwise. `TaktTemplatePitchWriter` remains the draft for slides with no text.
+// The shipping writer is `TaktOfficePitchWriter` inside `TaktOfficeModel`.
+// It reads the slides on this iPhone and writes from that text.
+// `TaktTemplatePitchWriter` remains the draft for slides with no text.
 
 /// How the talk should sound; steers template phrasing and, later, model prompting.
 enum TaktPitchTone: String, CaseIterable, Sendable {
