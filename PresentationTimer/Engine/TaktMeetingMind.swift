@@ -432,7 +432,7 @@ struct TaktRootedMeetingInterpreter: TaktMeetingInterpreting {
         }
     }
 
-    private static func summary(
+    static func summary(
         meeting: TaktMeetingRecord,
         finals: [TaktTranscriptLine],
         decisions: [TaktCitedNote],

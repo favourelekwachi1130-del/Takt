@@ -219,7 +219,7 @@ final class TaktOfficeCompanionTests: XCTestCase {
             ]
         )
         let child = TaktOfficeMeetingInterpreter(yourName: "Alex")
-        XCTAssertEqual(child.capability, .localChildModelReady)
+        XCTAssertEqual(child.capability, .officeRuntimeReady)
         let slot = TaktMeetingInterpreterSlot(child: child)
         let result = await slot.interpret(meeting: meeting, knowledge: [])
         XCTAssertEqual(result.interpretation.actions.map(\.text), ["Alex will send the legal note by Friday."])
@@ -314,6 +314,43 @@ final class TaktOfficeCompanionTests: XCTestCase {
         XCTAssertEqual(reloaded.presentation(for: presetID)?.slides.first?.text, "The room loses the last five minutes.")
         XCTAssertEqual(reloaded.indexedSlides().first?.slides.first?.text, "The room loses the last five minutes.")
         try? FileManager.default.removeItem(at: directory)
+    }
+
+    func testOfficeWriterSpeaksTheSlideClaim() async throws {
+        let brief = TaktPitchBrief(
+            topic: "Takt",
+            audience: "operators",
+            slides: [
+                TaktPitchSlide(index: 0, title: "Opening", text: "The room loses the last five minutes."),
+                TaktPitchSlide(index: 1, title: "The ask", text: "Fund one rehearsal coach."),
+            ],
+            totalSeconds: 120
+        )
+        let pitches = try await TaktOfficeRuntime.writePitch(for: brief, index: TaktOfficeIndex())
+        XCTAssertTrue(pitches[0].hook.contains("last five minutes"))
+        XCTAssertTrue(pitches[1].hook.contains("rehearsal coach"))
+        XCTAssertFalse(pitches[0].hook.contains("Open on this"))
+        XCTAssertFalse(pitches[0].hook.contains("Land this"))
+    }
+
+    func testOfficeInterpreterCatchesAnImperativeAndDropsAnAnsweredQuestion() {
+        let meeting = meeting(
+            lines: [
+                ("When do we ship the listener?", "Priya"),
+                ("We decided to ship the listener in March.", "Priya"),
+                ("Send the recap tomorrow.", "Jordan"),
+            ]
+        )
+        let interpretation = TaktOfficeRuntime.interpret(
+            request: TaktMeetingInterpretationRequest(meeting: meeting, knowledge: []),
+            yourName: "Alex"
+        )
+        XCTAssertTrue(interpretation.actions.contains { $0.text == "Send the recap tomorrow." })
+        XCTAssertTrue(interpretation.openQuestions.isEmpty)
+        XCTAssertTrue(interpretation.actions.allSatisfy {
+            TaktMeetingInterpretationGate.isGroundedNote($0, in: meeting)
+        })
+        XCTAssertTrue(interpretation.summary.contains("Action: Send the recap tomorrow."))
     }
 
     func testFoundationInterpreterFallsBackWhenTheModelIsUnavailable() async {

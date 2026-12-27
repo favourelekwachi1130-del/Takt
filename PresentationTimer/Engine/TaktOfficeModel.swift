@@ -135,7 +135,7 @@ struct TaktOfficeMeetingInterpreter: TaktMeetingInterpreting, TaktLocalChildMeet
     var yourName: String?
     var rooted = TaktRootedMeetingInterpreter()
 
-    var capability: TaktMeetingInterpreterCapability { .localChildModelReady }
+    var capability: TaktMeetingInterpreterCapability { .officeRuntimeReady }
 
     init(yourName: String? = nil) {
         self.yourName = yourName

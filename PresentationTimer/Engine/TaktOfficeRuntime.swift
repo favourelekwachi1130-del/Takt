@@ -204,18 +204,35 @@ enum TaktOfficeRuntime {
         for brief: TaktPitchBrief,
         index: TaktOfficeIndex
     ) async throws -> [TaktSlidePitch] {
-        let written = try await TaktAnalyzedPitchWriter().writePitch(for: brief)
-        return zip(written, brief.slides).enumerated().map { offset, pair in
-            var next = pair.0
+        let drafted = try await TaktAnalyzedPitchWriter().writePitch(for: brief)
+        let reads = brief.slides.map { TaktOfficeReasoner.read(slide: $0) }
+        return zip(drafted, brief.slides).enumerated().map { offset, pair in
             let slide = pair.1
+            let visible = slide.text.trimmingCharacters(in: .whitespacesAndNewlines)
             let memory = rememberedLines(for: slide, index: index)
-            if let line = memory.first, next.talkingPoints.count < 4 {
-                next.talkingPoints.append(line)
-            }
             let neighbor = offset + 1 < brief.slides.count
                 ? TaktOfficeGrounding.sourceText(for: brief.slides[offset + 1])
                 : ""
-            return TaktOfficeGrounding.ground(next, slide: slide, memory: memory, neighbor: neighbor)
+            guard !visible.isEmpty else {
+                return TaktOfficeGrounding.ground(pair.0, slide: slide, memory: memory, neighbor: neighbor)
+            }
+            let role = TaktSlideRole.role(for: slide.index, count: brief.slides.count)
+            let read = reads[offset]
+            let nextRead = offset + 1 < reads.count ? reads[offset + 1] : nil
+            let spoken = TaktSlidePitch(
+                index: slide.index,
+                title: slide.title.isEmpty ? pair.0.title : slide.title,
+                role: role,
+                hook: TaktOfficeReasoner.spokenHook(for: read, role: role, brief: brief),
+                talkingPoints: TaktOfficeReasoner.spokenPoints(
+                    for: read,
+                    role: role,
+                    tone: brief.tone,
+                    memory: memory
+                ),
+                transition: TaktOfficeReasoner.spokenTransition(from: read, to: nextRead)
+            )
+            return TaktOfficeGrounding.ground(spoken, slide: slide, memory: memory, neighbor: neighbor)
         }
     }
 
@@ -233,6 +250,11 @@ enum TaktOfficeRuntime {
             knowledge: priorKnowledge(from: request)
         )
         interpretation = attachToolMemory(
+            interpretation,
+            request: request,
+            meeting: meeting
+        )
+        interpretation = strengthen(
             interpretation,
             request: request,
             meeting: meeting
@@ -394,6 +416,99 @@ enum TaktOfficeRuntime {
             }
         }
         return next
+    }
+
+    /// Office interpretation after the rooted pass. Imperatives become cited
+    /// actions, answered questions leave the open list, and the summary is
+    /// rebuilt from captured lines, turns, and languages.
+    private static func strengthen(
+        _ interpretation: TaktMeetingInterpretation,
+        request: TaktMeetingInterpretationRequest,
+        meeting: TaktMeetingRecord
+    ) -> TaktMeetingInterpretation {
+        var next = interpretation
+        let lines = capturedLines(from: request)
+        let quotes: [TaktMeetingQuote]
+        switch request.dispatcher.invoke(.quotes) {
+        case .quotes(let found):
+            quotes = found
+        default:
+            quotes = request.tools.quotes()
+        }
+        _ = request.dispatcher.invoke(.turns)
+        let existingActionIDs = Set(next.actions.map(\.sourceID) + next.decisions.map(\.sourceID))
+        for quote in quotes {
+            guard let line = lines.first(where: { $0.id == quote.lineID }) else { continue }
+            guard isImperativeAction(quote.text) else { continue }
+            guard !existingActionIDs.contains(quote.lineID.uuidString) else { continue }
+            next.actions.append(
+                TaktCitedNote(
+                    text: quote.text,
+                    sourceID: quote.lineID.uuidString,
+                    sourceLabel: TaktRootedMeetingInterpreter.saidLabel(for: line)
+                )
+            )
+        }
+        next.openQuestions = next.openQuestions.filter { question in
+            !questionWasAnswered(question, in: lines)
+        }
+        next.summary = TaktRootedMeetingInterpreter.summary(
+            meeting: meeting,
+            finals: lines,
+            decisions: next.decisions,
+            actions: next.actions,
+            questions: next.openQuestions,
+            remembered: next.remembered
+        )
+        let languages: [String]
+        switch request.dispatcher.invoke(.languagesPresent) {
+        case .languages(let codes):
+            languages = codes.filter { $0 != "und" }
+        default:
+            languages = request.tools.languagesPresent().filter { $0 != "und" }
+        }
+        if !languages.isEmpty {
+            next.summary += "\nCaptured language: \(languages.joined(separator: ", "))."
+        }
+        let speakers: [TaktMeetingSpeaker]
+        switch request.dispatcher.invoke(.speakers) {
+        case .speakers(let found):
+            speakers = found
+        default:
+            speakers = request.tools.speakers()
+        }
+        let named = speakers.filter(\.userNamed).map(\.label)
+        if !named.isEmpty {
+            next.summary += "\nNamed speakers: \(named.joined(separator: ", "))."
+        }
+        return next
+    }
+
+    static func isImperativeAction(_ text: String) -> Bool {
+        if TaktRootedMeetingInterpreter.isQuestion(text) { return false }
+        if TaktRootedMeetingInterpreter.isDecision(text) { return false }
+        let lowered = text.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        let first = lowered.split(separator: " ").first.map(String.init) ?? ""
+        let verbs = ["send", "book", "update", "review", "share", "draft", "prepare", "email", "call", "follow"]
+        if verbs.contains(first) { return true }
+        if lowered.hasPrefix("please "), verbs.contains(where: { lowered.contains($0) }) { return true }
+        return false
+    }
+
+    static func questionWasAnswered(_ question: TaktCitedNote, in lines: [TaktTranscriptLine]) -> Bool {
+        guard let index = lines.firstIndex(where: { $0.id.uuidString == question.sourceID }) else {
+            return false
+        }
+        let asked = TaktTextTokens.uniqueTokens(of: question.text)
+        guard !asked.isEmpty else { return false }
+        for later in lines.suffix(from: index + 1) {
+            if TaktRootedMeetingInterpreter.isQuestion(later.text) { continue }
+            let said = TaktTextTokens.uniqueTokens(of: later.text)
+            let hits = asked.filter { said.contains($0) || TaktTextTokens.matches($0, in: said) }
+            if asked.count <= 2, hits.count >= 1 { return true }
+            if hits.count >= 2 { return true }
+        }
+        return false
     }
 
     private static func assignedTasks(

@@ -279,44 +279,43 @@ enum TaktOfficeReasoner {
         )
     }
 
+    /// Spoken hook. The claim comes from the slide. Tone and role choose which
+    /// slide fact leads; they do not add a fact the slide does not contain.
     static func spokenHook(for read: TaktOfficeSlideRead, role: TaktSlideRole, brief: TaktPitchBrief) -> String {
-        let audience = brief.audience.trimmingCharacters(in: .whitespacesAndNewlines)
-        let room = audience.isEmpty ? "the room" : audience
         switch (brief.tone, role) {
         case (.investor, .opening):
-            return "Open with the problem \(room) already feels: \(read.claim)"
-        case (.investor, .closing):
-            return "Ask \(room) for this: \(read.ask ?? read.claim)"
-        case (.lecture, .opening):
-            return "Name what \(room) will be able to do: \(read.claim)"
-        case (.celebration, .closing):
-            return "Leave \(room) with this: \(read.claim)"
-        case (_, .opening):
-            return "Open on this: \(read.claim)"
-        case (_, .closing):
-            return "Close on this: \(read.ask ?? read.claim)"
+            return read.risk ?? read.claim
+        case (_, .closing), (.investor, .closing), (.celebration, .closing):
+            return read.ask ?? read.claim
         case (_, .core):
-            if let number = read.numbers.first {
-                return "Land the number, then the claim: \(number). \(read.claim)"
+            if let number = read.numbers.first, !read.claim.contains(number) {
+                return "\(number). \(read.claim)"
             }
-            return "Land this in your own words: \(read.claim)"
+            return read.claim
+        default:
+            return read.claim
         }
     }
 
-    static func spokenPoints(for read: TaktOfficeSlideRead, role: TaktSlideRole) -> [String] {
+    static func spokenPoints(
+        for read: TaktOfficeSlideRead,
+        role: TaktSlideRole,
+        tone: TaktPitchTone = .keynote,
+        memory: [String] = []
+    ) -> [String] {
         var points: [String] = []
         if !read.claim.isEmpty {
             points.append(read.claim)
         }
         points.append(contentsOf: read.proof)
-        for number in read.numbers where !points.contains(where: { $0.contains(number) }) {
-            points.append("Say the number as it appears: \(number)")
-        }
         if let risk = read.risk, !points.contains(risk) {
             points.append(risk)
         }
         if role == .closing, let ask = read.ask, !points.contains(ask) {
             points.append(ask)
+        }
+        for line in memory where !points.contains(line) {
+            points.append(line)
         }
         if points.isEmpty {
             points = [read.title]
@@ -330,10 +329,7 @@ enum TaktOfficeReasoner {
 
     static func spokenTransition(from current: TaktOfficeSlideRead, to next: TaktOfficeSlideRead?) -> String {
         guard let next else { return "" }
-        if let ask = current.ask {
-            return "That is the ask. Next: \(next.title)."
-        }
-        return "Next slide: \(next.title). \(next.claim)"
+        return next.claim
     }
 
     private static func spokenLines(in text: String) -> [String] {

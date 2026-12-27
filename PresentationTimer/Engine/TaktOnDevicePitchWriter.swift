@@ -54,7 +54,7 @@ struct TaktAnalyzedPitchWriter: TaktPitchWriterEngine {
                 title: slide.title.isEmpty ? fallback.title : slide.title,
                 role: role,
                 hook: TaktOfficeReasoner.spokenHook(for: read, role: role, brief: brief),
-                talkingPoints: TaktOfficeReasoner.spokenPoints(for: read, role: role),
+                talkingPoints: TaktOfficeReasoner.spokenPoints(for: read, role: role, tone: brief.tone),
                 transition: TaktOfficeReasoner.spokenTransition(from: read, to: next)
             )
         }

@@ -17,12 +17,18 @@ import Foundation
 enum TaktMeetingInterpreterCapability: String, Equatable, Sendable {
     case rootedFallback
     case localChildModelReady
+    case officeRuntimeReady
     case localChildModelUnavailable
     case localChildModelNotInstalled
     case localChildModelFailed
 
+    /// True when a child or office interpreter may run instead of rooted fallback.
+    var canRunLocalInterpreter: Bool {
+        self == .localChildModelReady || self == .officeRuntimeReady
+    }
+
     var usesRootedInterpreter: Bool {
-        self != .localChildModelReady
+        !canRunLocalInterpreter
     }
 
     /// Generic status copy. Never a model or SDK brand name.
@@ -251,7 +257,7 @@ struct TaktMeetingInterpreterSlot: Sendable {
         knowledge: [TaktKnowledgeCard]
     ) async -> (interpretation: TaktMeetingInterpretation, proposedKnowledge: [TaktKnowledgeCard]) {
         let fallback = rooted.interpret(meeting: meeting, knowledge: knowledge)
-        guard let child, child.capability == .localChildModelReady else {
+        guard let child, child.capability.canRunLocalInterpreter else {
             return (fallback, [])
         }
         let request = TaktMeetingInterpretationRequest(meeting: meeting, knowledge: knowledge)

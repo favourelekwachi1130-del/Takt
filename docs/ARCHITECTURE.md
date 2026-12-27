@@ -124,8 +124,10 @@ protocol TaktPitchWriterEngine: Sendable {   // WHAT to say on each slide
   or text deck on this iPhone. PDF text comes from PDFKit; a page with almost no text
   is rendered and read with Vision OCR. The extracted title and body land in
   `TaktPitchSlide`. `TaktHeuristicPitchPacingEngine` still assigns the seconds.
-  `TaktOfficeRuntime` indexes original slide text, meeting lines, and knowledge,
-  writes the pitch, then `TaktOfficeGrounding` drops any hook or point that
+  `TaktOfficeRuntime` indexes original slide text, meeting lines, and knowledge.
+  The office writer speaks the slide claim, proof, ask, and any overlapping
+  meeting line. Hooks are the slide facts, not template wrappers. After writing,
+  `TaktOfficeGrounding` drops any hook or point that
   invents a number or leaves the slide text. A claim must share enough of its
   own words with the source; one overlapping token is not enough. Remembered
   lines stay only when they overlap that slide. Original analyzed decks are
@@ -134,7 +136,10 @@ protocol TaktPitchWriterEngine: Sendable {   // WHAT to say on each slide
   other in the index. `TaktOfficeModel` is the main-actor facade.
   The office model loads on this iPhone and runs on every supported OS.
   Meeting interpretation reads `TaktMeetingTools` through the dispatcher,
-  then the citation gate. Catch-up uses that same gate. Summary lines that
+  adds imperative actions that quote a captured line, drops a question once a
+  later line answers it, then the citation gate. Catch-up uses that same gate.
+  The office interpreter reports `officeRuntimeReady`. It is the on-device
+  office runtime, not a neural child model. Summary lines that
   quote a decision, action, or assigned task stay only when the quoted words
   are in the captured transcript. A task is assigned from a nearby line only
   when that line addresses you.
