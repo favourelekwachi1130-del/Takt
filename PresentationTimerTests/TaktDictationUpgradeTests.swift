@@ -68,6 +68,16 @@ final class TaktDictationUpgradeTests: XCTestCase {
         XCTAssertEqual(bounded[0].clusterID, bounded[1].clusterID)
         XCTAssertEqual(bounded[2].clusterID, bounded[3].clusterID)
         XCTAssertNotEqual(bounded[0].clusterID, bounded[2].clusterID)
+
+        let returning = TaktListenerStress.returningVoice()
+        let returningHeard = TaktVoiceIdentity.unify(
+            TaktListenerStress.spansFromTurns(returning.turns),
+            samples: returning.samples
+        )
+        XCTAssertGreaterThanOrEqual(
+            TaktListenerStress.speakerStability(truth: returning.turns, heard: returningHeard),
+            0.99
+        )
     }
 
     func testTimedLineCoverageRequiresStartAndEnd() {

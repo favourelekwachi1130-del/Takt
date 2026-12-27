@@ -129,6 +129,14 @@ struct TaktVoicePrint: Equatable, Sendable {
         if abs(f0 - other.f0) > 55 { return false }
         return distance(to: other) <= threshold
     }
+
+    /// A second person stays a second person. Extra cluster ids merge only when
+    /// the print is still the same voice, not merely nearer than a stranger.
+    func isClearlyDifferent(from other: TaktVoicePrint) -> Bool {
+        guard isUsable, other.isUsable else { return false }
+        if abs(f0 - other.f0) > 55 { return true }
+        return distance(to: other) > TaktVoiceIdentity.clearlyDifferentDistance
+    }
 }
 
 /// One analysis hop of 16 kHz mono audio.
@@ -531,7 +539,9 @@ enum TaktVoiceIdentity {
                         break
                     }
                 }
-                if let closest, closest.distance <= clearlyDifferentDistance {
+                if let closest,
+                   let host = prints[closest.id],
+                   !print.isClearlyDifferent(from: host) {
                     remap[cluster] = closest.id
                     continue
                 }

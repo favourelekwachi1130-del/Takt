@@ -246,9 +246,9 @@ enum TaktSpeechAnalyzerSession {
         } else {
             try await analyzer.finalizeAndFinishThroughEndOfInput()
         }
-        consume.cancel()
-        hintsTask.cancel()
+        // Wait for finalized phrases. Cancelling here would drop the last line.
         _ = try? await consume.value
+        hintsTask.cancel()
         capture.stop()
     }
 
@@ -307,7 +307,7 @@ enum TaktSpeechAnalyzerSession {
             let transcriber = SpeechTranscriber(
                 locale: supported,
                 transcriptionOptions: [],
-                reportingOptions: [.volatile],
+                reportingOptions: [.volatileResults],
                 attributeOptions: [.audioTimeRange, .transcriptionConfidence]
             )
             return .speech(transcriber)
@@ -315,8 +315,9 @@ enum TaktSpeechAnalyzerSession {
         if let supported = await DictationTranscriber.supportedLocale(equivalentTo: locale) {
             let transcriber = DictationTranscriber(
                 locale: supported,
+                contentHints: [],
                 transcriptionOptions: [],
-                reportingOptions: [.volatile],
+                reportingOptions: [.volatileResults],
                 attributeOptions: [.audioTimeRange, .transcriptionConfidence]
             )
             return .dictation(transcriber)

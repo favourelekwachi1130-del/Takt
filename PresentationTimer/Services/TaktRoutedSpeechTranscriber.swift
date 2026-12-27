@@ -72,7 +72,7 @@ final class TaktRoutedSpeechTranscriber: TaktSpeechTranscribing, @unchecked Send
         at url: URL,
         progress: (@Sendable (Double) -> Void)?
     ) async throws -> [TaktTranscriptChunk] {
-        let engines = try enginesForFileReread()
+        let engines = try await enginesForFileReread()
         var lastError: Error?
         for engine in engines {
             do {
@@ -104,6 +104,7 @@ final class TaktRoutedSpeechTranscriber: TaktSpeechTranscribing, @unchecked Send
         if let cached = cache.engine, cache.preference == preferenceProvider() {
             return cached
         }
+        await TaktSpeechAnalyzerSupport.refresh()
         let preference = preferenceProvider()
         let availability = availabilityProvider()
         let candidates = TaktSpeechEngineSelector.linkedCandidates(
@@ -140,6 +141,7 @@ final class TaktRoutedSpeechTranscriber: TaktSpeechTranscribing, @unchecked Send
         recordingURL: URL?,
         continuation: AsyncThrowingStream<TaktTranscriptChunk, Error>.Continuation
     ) async throws {
+        await TaktSpeechAnalyzerSupport.refresh()
         let preference = preferenceProvider()
         let availability = availabilityProvider()
         let candidates = TaktSpeechEngineSelector.linkedCandidates(
@@ -185,7 +187,8 @@ final class TaktRoutedSpeechTranscriber: TaktSpeechTranscribing, @unchecked Send
         throw TaktTranscriberError.noOnDeviceEngineAvailable
     }
 
-    private func enginesForFileReread() throws -> [(kind: TaktSpeechEngineKind, transcriber: any TaktSpeechTranscribing, preparing: (any TaktSpeechModelPreparing)?)] {
+    private func enginesForFileReread() async throws -> [(kind: TaktSpeechEngineKind, transcriber: any TaktSpeechTranscribing, preparing: (any TaktSpeechModelPreparing)?)] {
+        await TaktSpeechAnalyzerSupport.refresh()
         let availability = availabilityProvider()
         return TaktSpeechEngineSelector.rereadOrder(
             listened: cache.kind,

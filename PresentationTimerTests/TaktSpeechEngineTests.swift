@@ -93,6 +93,23 @@ final class TaktSpeechEngineTests: XCTestCase {
         )
     }
 
+    func testApplePathRemainsOnIOS26WhenAnalyzerCannotCoverTheLocale() {
+        let availability = TaktSpeechEngineAvailability(
+            fluidAudioLinked: true,
+            whisperKitLinked: true,
+            appleOnDeviceAvailable: true,
+            speechAnalyzerAvailable: false,
+            osMajorVersion: 26
+        )
+        let order = TaktSpeechEngineSelector.candidateOrder(
+            for: .automatic,
+            availability: availability,
+            measurements: []
+        )
+        XCTAssertFalse(order.contains(.speechAnalyzer))
+        XCTAssertTrue(order.contains(.appleOnDevice))
+    }
+
     func testAlternateEngineUsesCompressedLargeTurbo() {
         XCTAssertEqual(TaktWhisperKitTranscriber.modelName, "large-v3-v20240930_turbo_632MB")
     }

@@ -159,14 +159,28 @@ enum TaktAppleOnDeviceSpeech {
 }
 
 enum TaktSpeechAnalyzerSupport {
+    private static let lock = NSLock()
+    private static var localeCoverage: [String: Bool] = [:]
+
     static func isAvailable(locale: Locale = .current) -> Bool {
         if #available(iOS 26.0, *) {
-            // Locale coverage is confirmed when assets install. The API itself
-            // is present on iOS 26, including DictationTranscriber fallback.
-            _ = locale
-            return true
+            lock.lock()
+            let cached = localeCoverage[locale.identifier]
+            lock.unlock()
+            // Until a locale probe finishes, keep the iOS 26 path open.
+            // A later probe that finds neither transcriber can run restores Apple.
+            return cached ?? true
         }
         return false
+    }
+
+    /// Records whether SpeechTranscriber or DictationTranscriber can run for this locale.
+    static func refresh(locale: Locale = .current) async {
+        guard #available(iOS 26.0, *) else { return }
+        let covered = await TaktSpeechAnalyzerSession.canRun(locale: locale)
+        lock.lock()
+        localeCoverage[locale.identifier] = covered
+        lock.unlock()
     }
 }
 

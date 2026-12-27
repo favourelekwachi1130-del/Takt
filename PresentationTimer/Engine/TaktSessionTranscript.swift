@@ -81,7 +81,9 @@ struct TaktSessionTranscript: Equatable, Sendable {
             $0.isFinal && !$0.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
         }
         guard !usable.isEmpty else { return [] }
-        if usable.count == 1, usable[0].text.contains(where: { ".!?".contains($0) }) {
+        if usable.count == 1,
+           usable[0].audioOffset == nil,
+           usable[0].text.contains(where: { ".!?".contains($0) }) {
             return lines(
                 from: usable[0].text,
                 startedAt: startedAt,

@@ -256,6 +256,7 @@ final class TaktSpeechTranscriber: TaktSpeechTranscribing, @unchecked Sendable {
                     // Apple can end a request after about a minute, and a timeout
                     // often arrives without isFinal. Commit the last partial before
                     // restarting so an 80-second meeting does not keep only the tail.
+                    var sessionElapsed: TimeInterval = 0
                     while !box.stopped {
                         let request = SFSpeechAudioBufferRecognitionRequest()
                         request.shouldReportPartialResults = true
@@ -290,6 +291,10 @@ final class TaktSpeechTranscriber: TaktSpeechTranscribing, @unchecked Sendable {
                                     if result.isFinal {
                                         box.didFinalize = true
                                     }
+                                    let bounds = Self.segmentBounds(
+                                        result.bestTranscription.segments,
+                                        sessionElapsed: sessionElapsed
+                                    )
                                     continuation.yield(
                                         TaktTranscriptChunk(
                                             text: text,
@@ -298,7 +303,10 @@ final class TaktSpeechTranscriber: TaktSpeechTranscribing, @unchecked Sendable {
                                                 engineLanguage: nil,
                                                 text: text,
                                                 previous: nil
-                                            )
+                                            ),
+                                            audioOffset: bounds?.start,
+                                            audioEnd: bounds?.end,
+                                            confidence: bounds?.confidence
                                         )
                                     )
                                 }
@@ -320,11 +328,14 @@ final class TaktSpeechTranscriber: TaktSpeechTranscribing, @unchecked Sendable {
                                             engineLanguage: nil,
                                             text: leftover,
                                             previous: nil
-                                        )
+                                        ),
+                                        audioOffset: sessionElapsed,
+                                        audioEnd: sessionElapsed + Date().timeIntervalSince(started)
                                     )
                                 )
                             }
                         }
+                        sessionElapsed += Date().timeIntervalSince(started)
                         box.task = nil
                         if box.stopped { break }
                     }
@@ -338,6 +349,19 @@ final class TaktSpeechTranscriber: TaktSpeechTranscribing, @unchecked Sendable {
                 state.cleanup?()
             }
         }
+    }
+
+    /// Word timestamps from Apple's on-device recognizer bound the line.
+    private static func segmentBounds(
+        _ segments: [SFSpeechTranscriptionSegment],
+        sessionElapsed: TimeInterval
+    ) -> (start: TimeInterval, end: TimeInterval, confidence: Double?)? {
+        guard let first = segments.first, let last = segments.last else { return nil }
+        let start = sessionElapsed + first.timestamp
+        let end = sessionElapsed + last.timestamp + last.duration
+        let values = segments.map { Double($0.confidence) }.filter { $0 > 0 }
+        let confidence = values.isEmpty ? nil : values.reduce(0, +) / Double(values.count)
+        return (start, max(end, start), confidence)
     }
 
     private static func requestMicrophone() async throws {

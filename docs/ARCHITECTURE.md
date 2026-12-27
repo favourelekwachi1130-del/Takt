@@ -97,7 +97,8 @@ Dependencies point DOWN only. Domain never imports SwiftUI or talks to the syste
    FluidAudio, then Apple on-device speech on iOS 17 through 25. A fallback
    stays only when its measured word error rate is within 0.08 of the strongest
    engine that loaded and its lines carry audio times. On iOS 26, SFSpeechRecognizer
-   is not a fallback when SpeechAnalyzer is available. If the stronger engine
+   is not a fallback when SpeechAnalyzer is available. It remains the Apple path
+   on a locale where neither SpeechTranscriber nor DictationTranscriber can run. If the stronger engine
    already produced speech, a later failure does not replace that transcript.
    Stop-time CAF reread uses the same engine that listened, or a stronger one.
    If no engine meets the bar, listening fails closed. Meeting audio never leaves
