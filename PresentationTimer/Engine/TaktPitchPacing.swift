@@ -2,19 +2,17 @@ import Foundation
 
 // MARK: - Pitch pacing domain (pure, deterministic, off-main safe)
 //
-// Architecture seam for the upcoming **neural pitch engine**: given slides, produce a
-// per-slide pacing plan — how long to spend on each slide, and the talk's average
-// seconds-per-slide. The heuristic engine below ships today and runs fully on-device;
-// a Core ML / Apple Neural Engine implementation conforms to the same
-// `TaktPitchPacingEngine` protocol and swaps in at one call site (docs/ARCHITECTURE.md).
+// Given slides, produce a per-slide pacing plan — how long to spend on each slide,
+// and the talk's average seconds-per-slide. The heuristic engine below ships and
+// runs fully on-device. Slide text comes from `TaktPresentationAnalyzer`.
 
 /// One slide to pace. `emphasis` scales the slide's share of the talk (1 = average);
 /// content-aware engines can raise it for dense slides and lower it for title/outro slides.
 struct TaktPitchSlide: Equatable, Hashable, Sendable {
     var index: Int
     var title: String
-    /// Visible slide text (from OCR / vision upstream). The pitch agent reads this to write
-    /// per-slide content; empty when only a count or title is known.
+    /// Visible slide text from the on-device presentation analyzer. The pitch writer
+    /// reads this to write per-slide content; empty when only a count or title is known.
     var text: String
     var emphasis: Double
 

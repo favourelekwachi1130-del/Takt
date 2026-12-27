@@ -57,7 +57,7 @@ stay on the iPhone and read back as Messages.
   the stored verbatim transcript.
 - **Vocal coach** — optional on the live talk. It listens on-device and nudges when time
   and coverage disagree. It will not start while a meeting is recording.
-- **Pitch draft** — from Talks or Plans, compose a timed plan with hooks and talking points.
+- **Pitch draft** — from Talks or Plans, choose a presentation. Takt reads the slides on this iPhone and composes a timed plan with hooks and talking points from that text.
 - **Navigation** — Talks, Plans, and Meetings are tabs. Settings opens from the toolbar gear.
 
 ## Requirements
@@ -82,12 +82,13 @@ coalesced persistence, and a fully deterministic domain layer. See
 [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) for the diagram, invariants, and the
 performance budget (10–100× reductions in per-second work).
 
-**Pitch agent (AI seam):** two protocols — `TaktPitchPacingEngine` (how *long* each slide
-gets) and `TaktPitchWriterEngine` (*what to say* per slide: hook, talking points,
-transition) — fused by `TaktPitchDeckComposer` into a rehearse-ready deck with the talk's
-average seconds-per-slide. Deterministic on-device implementations ship today; the
-planned Core ML / Neural Engine engine conforms to the same protocols and swaps in at
-one call site. `Preset(pitchDeck:)` turns a deck into a runnable preset with each slide's
+**Pitch agent:** Draft a Pitch reads a presentation on this iPhone — PDF, PowerPoint,
+a slide image, or a text deck — and writes a timed pitch from the slide text.
+`TaktPresentationAnalyzer` extracts each slide. `TaktPitchPacingEngine` assigns how
+*long* each slide gets. `TaktOnDevicePitchWriter` writes *what to say*: the Foundation
+Model when it is available, otherwise a content-aware writer grounded in the same
+slide text. `TaktPitchDeckComposer` fuses both into a rehearse-ready deck.
+`Preset(pitchDeck:)` turns a deck into a runnable preset with each slide's
 hook as the live speaker note.
 
 **Vocal coach:** the live talk can start `TaktRehearsalCoach`. Coverage comes from saved

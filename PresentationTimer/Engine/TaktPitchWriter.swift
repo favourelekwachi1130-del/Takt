@@ -7,9 +7,9 @@ import Foundation
 // they close the rehearsal loop: slides in → pitch deck + pacing out → timed rehearsal
 // (the hook appears as the live speaker note) → recap against the plan.
 //
-// The shipping implementation (`TaktTemplatePitchWriter`) is deterministic and on-device.
-// The neural engine (Core ML / Foundation Models) conforms to the same protocol and swaps
-// in at one call site — see docs/ARCHITECTURE.md.
+// The shipping writer (`TaktOnDevicePitchWriter`) reads the slides on this iPhone.
+// It uses the Foundation Model when that model is available, and the content-aware
+// writer otherwise. `TaktTemplatePitchWriter` remains the draft for slides with no text.
 
 /// How the talk should sound; steers template phrasing and, later, model prompting.
 enum TaktPitchTone: String, CaseIterable, Sendable {
@@ -219,8 +219,7 @@ struct TaktTemplatePitchWriter: TaktPitchWriterEngine {
 }
 
 /// Combines a pacing engine and a writer engine into a single deck: slides in,
-/// rehearse-ready pitch out. This is the one call site the neural upgrade replaces
-/// (or reuses — a neural writer can still delegate timing to the heuristic pacer).
+/// rehearse-ready pitch out. Draft a Pitch passes `TaktOnDevicePitchWriter` here.
 struct TaktPitchDeckComposer: Sendable {
     var pacingEngine: any TaktPitchPacingEngine
     var writer: any TaktPitchWriterEngine
