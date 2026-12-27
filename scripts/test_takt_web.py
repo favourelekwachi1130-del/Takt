@@ -130,6 +130,9 @@ class TaktWebTests(unittest.TestCase):
         self.assertIn('src="/screens/duo-open.png"', duo)
         self.assertIn('src="/screens/duo-talk.png"', duo)
         self.assertIn('src="/screens/duo-outer.png"', duo)
+        self.assertIn('src="/screens/duo-open-light.png"', duo)
+        self.assertIn('src="/screens/duo-talk-light.png"', duo)
+        self.assertIn('src="/screens/duo-outer-light.png"', duo)
         self.assertNotIn("data-duo-pair", text)
         self.assertNotIn("Catch the bounce", text)
         self.assertNotIn("duo-pair", text)
@@ -316,9 +319,12 @@ class TaktWebTests(unittest.TestCase):
             "screens/meetings-light.png",
             "screens/meetings-dark.png",
             "screens/duo-outer.png",
+            "screens/duo-outer-light.png",
             "screens/duo-home.png",
             "screens/duo-open.png",
+            "screens/duo-open-light.png",
             "screens/duo-talk.png",
+            "screens/duo-talk-light.png",
             "mark/takt-mark-light.png",
             "mark/takt-mark-dark.png",
             "_headers",
@@ -473,11 +479,16 @@ class TaktWebTests(unittest.TestCase):
         self.assertIn("rotateHinge", source)
         self.assertIn("takt-duo-mode", source)
         self.assertIn("if (mode === currentMode && ready) return;", source)
+        self.assertIn("screens.outer.material.color.setScalar(value <= 0.5 ? 1 : 0);", source)
+        self.assertNotIn("value >= 180 ? 0 : 1", source)
         self.assertNotIn("playing = true", source)
         self.assertNotIn("MODE_ORDER", source)
-        self.assertIn("/screens/duo-open.png", ui)
-        self.assertIn("/screens/duo-outer.png", ui)
-        self.assertIn("/screens/duo-talk.png", ui)
+        self.assertIn("/screens/duo-open${suffix}.png", ui)
+        self.assertIn("/screens/duo-outer${suffix}.png", ui)
+        self.assertIn("/screens/duo-talk${suffix}.png", ui)
+        self.assertIn("appearance === 'light' ? '-light' : ''", ui)
+        self.assertIn("dataset.appearance === 'dark' ? 'dark' : 'light'", source)
+        self.assertIn("setAppearance(appearance)", (SITE_ROOT / "site.js").read_text(encoding="utf-8"))
         self.assertIn("drawUprightHalf(context, lid, 0, half, height)", ui)
         self.assertIn("drawUprightHalf(context, base, half, half, height)", ui)
         self.assertIn("circleSize = Math.min(paneWidth, paneHeight) * 0.78", ui)

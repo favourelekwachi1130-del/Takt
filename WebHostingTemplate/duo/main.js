@@ -40,6 +40,10 @@ window.taktDuoViewer = {
     if (window.taktDuoViewer._setMode) window.taktDuoViewer._setMode(mode);
     else window.taktDuoViewer._pendingMode = mode;
   },
+  setAppearance(appearance) {
+    if (window.taktDuoViewer._setAppearance) window.taktDuoViewer._setAppearance(appearance);
+    else window.taktDuoViewer._pendingAppearance = appearance;
+  },
 };
 
 if (!document.body.classList.contains('visit-locked')) boot();
@@ -89,28 +93,37 @@ let currentMode = 'outer';
 const screens = {};
 const taktUIs = await loadTaktUIs();
 let uiTheme = 'talks';
+let appearance = document.documentElement.dataset.appearance === 'dark' ? 'dark' : 'light';
 for (const kind of ['inner', 'outer']) {
   const defaultTextures = {};
-  for (const [theme, canvases] of Object.entries(taktUIs)) {
-    const texture = new THREE.CanvasTexture(canvases[kind]);
-    texture.colorSpace = THREE.SRGBColorSpace;
-    texture.anisotropy = renderer.capabilities.getMaxAnisotropy();
-    texture.needsUpdate = true;
-    defaultTextures[theme] = texture;
+  for (const [look, themes] of Object.entries(taktUIs)) {
+    defaultTextures[look] = {};
+    for (const [theme, canvases] of Object.entries(themes)) {
+      const texture = new THREE.CanvasTexture(canvases[kind]);
+      texture.colorSpace = THREE.SRGBColorSpace;
+      texture.anisotropy = renderer.capabilities.getMaxAnisotropy();
+      texture.needsUpdate = true;
+      defaultTextures[look][theme] = texture;
+    }
   }
-  const material = new THREE.MeshBasicMaterial({ map: defaultTextures[uiTheme], toneMapped: false });
+  const material = new THREE.MeshBasicMaterial({ map: defaultTextures[appearance][uiTheme], toneMapped: false });
   screens[kind] = { material, defaultTextures };
 }
 function showDefaultUI() {
   for (const screen of Object.values(screens)) {
-    screen.material.map = screen.defaultTextures[uiTheme];
+    screen.material.map = screen.defaultTextures[appearance][uiTheme];
   }
+}
+function setAppearance(next) {
+  appearance = next === 'dark' ? 'dark' : 'light';
+  if (ready) showDefaultUI();
 }
 
 function setAngle(value) {
   angle = value;
   bend.value = (180 - value) / 180 * Math.PI;
-  screens.outer.material.color.setScalar(value >= 180 ? 0 : 1);
+  // The cover display stays lit only while the phone is closed.
+  screens.outer.material.color.setScalar(value <= 0.5 ? 1 : 0);
 }
 function setRoll(value) {
   roll = value;
@@ -160,7 +173,12 @@ function setMode(mode) {
   if (ready) applyMode(mode, true);
 }
 window.taktDuoViewer._setMode = setMode;
+window.taktDuoViewer._setAppearance = setAppearance;
 if (window.taktDuoViewer._pendingMode) setMode(window.taktDuoViewer._pendingMode);
+if (window.taktDuoViewer._pendingAppearance) setAppearance(window.taktDuoViewer._pendingAppearance);
+new MutationObserver(() => {
+  setAppearance(document.documentElement.dataset.appearance);
+}).observe(document.documentElement, { attributes: true, attributeFilter: ['data-appearance'] });
 
 renderer.domElement.addEventListener('pointerdown', () => {
   if (hint) hint.classList.add('interacted');

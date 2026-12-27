@@ -285,10 +285,22 @@ h1 {
   width: min(280px, 78%);
 }
 .duo-fallback img { display: none; width: 100%; height: auto; }
-.duo-stage[data-mode="outer"] .duo-fallback .shot-outer,
-.duo-stage[data-mode="inner"] .duo-fallback .shot-open,
-.duo-stage[data-mode="book"] .duo-fallback .shot-open,
-.duo-stage[data-mode="laptop"] .duo-fallback .shot-talk {
+.duo-stage[data-mode="outer"] .duo-fallback .shot-outer.shot-light,
+.duo-stage[data-mode="inner"] .duo-fallback .shot-open.shot-light,
+.duo-stage[data-mode="book"] .duo-fallback .shot-open.shot-light,
+.duo-stage[data-mode="laptop"] .duo-fallback .shot-talk.shot-light {
+  display: block;
+}
+html[data-appearance="dark"] .duo-stage[data-mode="outer"] .duo-fallback .shot-outer.shot-light,
+html[data-appearance="dark"] .duo-stage[data-mode="inner"] .duo-fallback .shot-open.shot-light,
+html[data-appearance="dark"] .duo-stage[data-mode="book"] .duo-fallback .shot-open.shot-light,
+html[data-appearance="dark"] .duo-stage[data-mode="laptop"] .duo-fallback .shot-talk.shot-light {
+  display: none;
+}
+html[data-appearance="dark"] .duo-stage[data-mode="outer"] .duo-fallback .shot-outer.shot-dark,
+html[data-appearance="dark"] .duo-stage[data-mode="inner"] .duo-fallback .shot-open.shot-dark,
+html[data-appearance="dark"] .duo-stage[data-mode="book"] .duo-fallback .shot-open.shot-dark,
+html[data-appearance="dark"] .duo-stage[data-mode="laptop"] .duo-fallback .shot-talk.shot-dark {
   display: block;
 }
 .duo-stage[data-mode="inner"] .duo-fallback,

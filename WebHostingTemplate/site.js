@@ -26,6 +26,9 @@
     if (window.taktTurnstile && typeof window.taktTurnstile.syncTheme === "function") {
       window.taktTurnstile.syncTheme(appearance);
     }
+    if (window.taktDuoViewer && typeof window.taktDuoViewer.setAppearance === "function") {
+      window.taktDuoViewer.setAppearance(appearance);
+    }
   }
 
   applyAppearance(appearance);
