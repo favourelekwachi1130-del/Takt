@@ -432,6 +432,7 @@ enum TaktSpeechEngineSelector {
     /// Stop-time reread runs every engine that won a measure, plus the engine
     /// that listened. The transcripts are combined. A later engine does not
     /// replace the word engine's text just because it returned words.
+    /// Engines that won no measure stay out of the reread.
     static func rereadOrder(
         listened: TaktSpeechEngineKind?,
         preference: TaktSpeechEngineKind,
@@ -450,9 +451,6 @@ enum TaktSpeechEngineSelector {
         var order = roles.uniqueEngines.filter { linked.contains($0) }
         if let listened, linked.contains(listened), !order.contains(listened) {
             order.insert(listened, at: 0)
-        }
-        for kind in linked where !order.contains(kind) {
-            order.append(kind)
         }
         return order
     }

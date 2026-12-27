@@ -59,12 +59,13 @@ final class TaktListenerStressTests: XCTestCase {
                 score.notes.contains { $0.hasPrefix("Speech synthesis failed") },
                 score.notes.joined(separator: " ")
             )
-            XCTAssertGreaterThanOrEqual(score.soundHitRate, 0.5, score.summaryLine)
+            let detail = ([score.summaryLine] + score.notes).joined(separator: " ")
+            XCTAssertGreaterThanOrEqual(score.soundHitRate, 0.5, detail)
             if full, let wer = score.wordErrorRate {
-                XCTAssertLessThan(wer, 0.65, score.summaryLine)
+                XCTAssertLessThan(wer, 0.65, detail)
             }
             if score.scenario.contains("two-voices") || score.scenario.contains("returning") {
-                XCTAssertGreaterThan(score.speakerStability, 0.3, score.summaryLine)
+                XCTAssertGreaterThan(score.speakerStability, 0.3, detail)
             }
         }
     }

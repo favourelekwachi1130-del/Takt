@@ -92,7 +92,7 @@ final class TaktDictationUpgradeTests: XCTestCase {
         XCTAssertEqual(TaktListenerStress.timedLineCoverage([untimed]), 0, accuracy: 0.001)
     }
 
-    func testRereadUsesTheListeningEngineOrAStrongerOne() {
+    func testRereadRunsTheMeasureWinnersAndTheListeningEngine() {
         let availability = TaktSpeechEngineAvailability(
             fluidAudioLinked: true,
             whisperKitLinked: true,
@@ -107,15 +107,16 @@ final class TaktDictationUpgradeTests: XCTestCase {
                 availability: availability,
                 measurements: []
             ),
-            [.whisperKit, .fluidAudio]
+            [.fluidAudio, .whisperKit]
         )
-        XCTAssertFalse(
+        XCTAssertEqual(
             TaktSpeechEngineSelector.rereadOrder(
                 listened: .whisperKit,
                 preference: .automatic,
                 availability: availability,
                 measurements: []
-            ).contains(.appleOnDevice)
+            ),
+            [.whisperKit]
         )
     }
 

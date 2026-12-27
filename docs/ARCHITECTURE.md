@@ -101,7 +101,8 @@ Dependencies point DOWN only. Domain never imports SwiftUI or talks to the syste
    cover. On iOS 26, SFSpeechRecognizer is not used when SpeechAnalyzer is
    available. If the listening engine already produced speech, a later failure
    does not replace that transcript. Stop-time CAF reread runs each engine that
-   won a measure and combines them. Line text stays from the word engine.
+   won a measure, plus the engine that listened, and combines them. An engine
+   that won no measure stays out of that reread. Line text stays from the word engine.
    If no local engine can load, listening fails closed. Meeting audio never leaves
    the iPhone. Engines that detect language tag each line. When an engine does not,
    on-device text detection may name the language of that line. Unknown stays
