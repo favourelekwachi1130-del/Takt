@@ -211,7 +211,7 @@ struct TaktHomeView: View {
             .padding(.vertical, 2)
             .accessibilityElement(children: .combine)
 
-            if includeSubject, briefing.nextAction != .idle, briefing.nextAction != .startTalk {
+            if briefing.nextAction != .idle, briefing.nextAction != .startTalk {
                 Button(briefing.nextAction.buttonTitle) {
                     perform(briefing.nextAction)
                 }

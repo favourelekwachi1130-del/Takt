@@ -114,10 +114,12 @@ Settings can pick the listening engine. First use may download model weights; me
 audio is never uploaded. Open-source notices are in [`docs/ThirdPartyNotices.md`](docs/ThirdPartyNotices.md).
 
 **On-device office model:** `TaktOfficeModel` loads on this iPhone and stays
-ready for pitches and meetings. Meeting interpretation runs through
-`TaktOfficeMeetingInterpreter`, which cites captured lines and, when your name
-is set, lists tasks assigned to that name. Notes are kept only when every
-decision, action, and question cites a captured line and speaker label.
+ready for pitches and meetings. Original slide text is kept on this iPhone
+with meeting-grade file protection and indexed separately for each deck.
+Meeting interpretation runs through `TaktOfficeMeetingInterpreter`, which
+cites captured lines and, when your name is set, lists tasks assigned to that
+name. Notes, recap lines, and assigned-task lines are kept only when they
+quote a captured line. A nearby mention does not take someone else's task.
 Meeting audio never leaves the iPhone.
 
 ## Public site

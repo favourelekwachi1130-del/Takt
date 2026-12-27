@@ -16,18 +16,29 @@ struct TaktOfficeIndex: Sendable {
         meetings: [TaktMeetingRecord] = [],
         knowledge: [TaktKnowledgeCard] = []
     ) {
+        ingest(slides: slides, deckID: "brief")
+        ingestMeetingsAndKnowledge(meetings: meetings, knowledge: knowledge)
+    }
+
+    mutating func ingest(slides: [TaktPitchSlide], deckID: String) {
         for slide in slides {
             let text = "\(slide.title) \(slide.text)".trimmingCharacters(in: .whitespacesAndNewlines)
             guard !text.isEmpty else { continue }
             store.upsert(
                 TaktRAGCorpusBuilder.make(
-                    id: "slide.\(slide.index)",
+                    id: "slide.\(deckID).\(slide.index)",
                     kind: .slideText,
                     slide: slide.index,
                     text: text
                 )
             )
         }
+    }
+
+    mutating func ingestMeetingsAndKnowledge(
+        meetings: [TaktMeetingRecord] = [],
+        knowledge: [TaktKnowledgeCard] = []
+    ) {
         for meeting in meetings where !meeting.isUnfinished {
             for line in meeting.lines where line.isFinal {
                 let text = line.text.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -89,7 +100,7 @@ enum TaktOfficeGrounding {
         neighbor: String = ""
     ) -> TaktSlidePitch {
         let source = sourceText(for: slide)
-        guard !slide.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+        guard !source.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
             return pitch
         }
         var grounded = pitch
@@ -124,12 +135,27 @@ enum TaktOfficeGrounding {
         }
     }
 
+    /// Delivery wrappers such as "say the number" are not claims. They are
+    /// ignored so a coaching line can stay when the slide already has the fact.
+    static let coachingTokens: Set<String> = [
+        "number", "appears", "own", "words", "claim", "proof", "open", "close",
+        "opening", "closing", "problem", "feels", "able", "already"
+    ]
+
     static func overlaps(_ text: String, _ source: String) -> Bool {
         let said = TaktTextTokens.uniqueTokens(of: source)
+        var claim = TaktTextTokens.uniqueTokens(of: text)
+        claim.subtract(coachingTokens)
         guard !said.isEmpty else { return false }
-        return TaktTextTokens.uniqueTokens(of: text).contains { token in
+        if claim.isEmpty {
+            return true
+        }
+        let hits = claim.filter { token in
             said.contains(token) || TaktTextTokens.matches(token, in: said)
         }
+        let needed = claim.count >= 4 ? 2 : 1
+        guard hits.count >= needed else { return false }
+        return Double(hits.count) / Double(claim.count) >= 0.4
     }
 
     static func sourceText(for slide: TaktPitchSlide) -> String {
@@ -216,7 +242,6 @@ enum TaktOfficeRuntime {
         working.interpretation = interpretation
         let tasks = assignedTasks(
             in: working,
-            interpretation: interpretation,
             yourName: name,
             request: request
         )
@@ -229,7 +254,86 @@ enum TaktOfficeRuntime {
             }
             interpretation.summary = ([interpretation.summary] + extra).joined(separator: "\n")
         }
-        return interpretation
+        let gated = TaktMeetingInterpretationGate.accept(
+            TaktMeetingModelOutput(interpretation: interpretation),
+            meeting: meeting,
+            knowledge: priorKnowledge(from: request)
+        )
+        guard var accepted = gated?.interpretation else {
+            return TaktRootedMeetingInterpreter().interpret(
+                meeting: meeting,
+                knowledge: priorKnowledge(from: request)
+            )
+        }
+        accepted.summary = groundedSummary(
+            accepted.summary,
+            meeting: meeting,
+            yourName: name
+        )
+        return accepted
+    }
+
+    static func groundedSummary(
+        _ summary: String,
+        meeting: TaktMeetingRecord,
+        yourName: String
+    ) -> String {
+        summary
+            .components(separatedBy: .newlines)
+            .filter { line in
+                summaryLineIsGrounded(line, meeting: meeting, yourName: yourName)
+            }
+            .joined(separator: "\n")
+    }
+
+    static func summaryLineIsGrounded(
+        _ line: String,
+        meeting: TaktMeetingRecord,
+        yourName: String
+    ) -> Bool {
+        let trimmed = line.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return true }
+        if trimmed.hasPrefix("Assigned to ") {
+            return assignedLineIsGrounded(trimmed, meeting: meeting, yourName: yourName)
+        }
+        if trimmed.hasPrefix("Decision: ") || trimmed.hasPrefix("Action: ") {
+            let quoted = String(trimmed.drop(while: { $0 != ":" }).dropFirst())
+                .trimmingCharacters(in: .whitespacesAndNewlines)
+            return meeting.lines.contains { captured in
+                captured.isFinal && (captured.text.contains(quoted) || quoted.contains(captured.text))
+            }
+        }
+        return true
+    }
+
+    static func assignedLineIsGrounded(
+        _ line: String,
+        meeting: TaktMeetingRecord,
+        yourName: String
+    ) -> Bool {
+        if !yourName.isEmpty, !line.localizedCaseInsensitiveContains(yourName) {
+            return false
+        }
+        let payload = line
+            .replacingOccurrences(of: #"^Assigned to [^:]+:\s*"#, with: "", options: .regularExpression)
+            .replacingOccurrences(of: #"\s*\([^)]+\)\s*$"#, with: "", options: .regularExpression)
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !payload.isEmpty else { return false }
+        return meeting.lines.contains { captured in
+            captured.isFinal && (captured.text.contains(payload) || payload.contains(captured.text))
+        }
+    }
+
+    static func assignedLinesAreGrounded(
+        _ summary: String,
+        meeting: TaktMeetingRecord,
+        yourName: String
+    ) -> Bool {
+        summary.components(separatedBy: .newlines).allSatisfy { line in
+            let trimmed = line.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard trimmed.hasPrefix("Assigned to ") else { return true }
+            return assignedLineIsGrounded(trimmed, meeting: meeting, yourName: yourName)
+        }
     }
 
     static func rememberedLines(for slide: TaktPitchSlide, index: TaktOfficeIndex) -> [String] {
@@ -294,74 +398,14 @@ enum TaktOfficeRuntime {
 
     private static func assignedTasks(
         in meeting: TaktMeetingRecord,
-        interpretation: TaktMeetingInterpretation,
         yourName: String,
         request: TaktMeetingInterpretationRequest
     ) -> [TaktAssignedTask] {
         guard !yourName.isEmpty else { return [] }
-        var tasks = TaktAssignedTaskFinder.tasks(in: meeting, yourName: yourName)
-        let namedIDs = namedLineIDs(yourName: yourName, request: request)
-        for note in interpretation.actions {
-            guard let lineID = UUID(uuidString: note.sourceID) else { continue }
-            let context = surroundingLines(for: lineID, request: request)
-            let nearbyName = context.contains { namedIDs.contains($0.id) || TaktAssignedTaskFinder.mentions(yourName, in: $0.text) }
-            guard nearbyName else { continue }
-            if tasks.contains(where: { $0.text == note.text }) { continue }
-            tasks.append(
-                TaktAssignedTask(
-                    id: note.id,
-                    meetingID: meeting.id,
-                    meetingTitle: TaktMeetingTitle.resolved(meeting.title, startedAt: meeting.startedAt),
-                    text: note.text,
-                    sourceLabel: note.sourceLabel,
-                    assignedBecause: "A nearby line names \(yourName)."
-                )
-            )
-        }
-        return tasks.filter { task in
+        _ = request.dispatcher.invoke(.search, arguments: ["phrase": yourName])
+        _ = request.dispatcher.invoke(.speakers)
+        return TaktAssignedTaskFinder.tasks(in: meeting, yourName: yourName).filter { task in
             meeting.lines.contains { $0.text.contains(task.text) || task.text.contains($0.text) }
-        }
-    }
-
-    private static func namedLineIDs(
-        yourName: String,
-        request: TaktMeetingInterpretationRequest
-    ) -> Set<UUID> {
-        var ids: Set<UUID> = []
-        switch request.dispatcher.invoke(.search, arguments: ["phrase": yourName]) {
-        case .lines(let lines):
-            ids.formUnion(lines.map(\.id))
-        default:
-            break
-        }
-        switch request.dispatcher.invoke(.speakers) {
-        case .speakers(let speakers):
-            for speaker in speakers where speaker.userNamed && TaktAssignedTaskFinder.mentions(yourName, in: speaker.label) {
-                switch request.dispatcher.invoke(.messagesBySpeaker, arguments: ["speakerIndex": String(speaker.speakerIndex)]) {
-                case .lines(let lines):
-                    ids.formUnion(lines.map(\.id))
-                default:
-                    break
-                }
-            }
-        default:
-            break
-        }
-        return ids
-    }
-
-    private static func surroundingLines(
-        for lineID: UUID,
-        request: TaktMeetingInterpretationRequest
-    ) -> [TaktTranscriptLine] {
-        switch request.dispatcher.invoke(
-            .surroundingContext,
-            arguments: ["lineID": lineID.uuidString, "radius": "1"]
-        ) {
-        case .lines(let lines):
-            return lines
-        default:
-            return request.tools.surroundingContext(for: lineID, radius: 1)
         }
     }
 }

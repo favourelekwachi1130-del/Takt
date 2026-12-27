@@ -7,13 +7,13 @@ import Vision
 
 /// One slide read from a presentation on this iPhone. The pitch writer uses the
 /// title and visible text; nothing is uploaded.
-struct TaktAnalyzedSlide: Equatable, Sendable {
+struct TaktAnalyzedSlide: Equatable, Codable, Sendable {
     var index: Int
     var title: String
     var text: String
 }
 
-struct TaktAnalyzedPresentation: Equatable, Sendable {
+struct TaktAnalyzedPresentation: Equatable, Codable, Sendable {
     var sourceName: String
     var slides: [TaktAnalyzedSlide]
 

@@ -165,6 +165,10 @@ struct TaktPitchBriefView: View {
             let deck = try await TaktOfficeComposer.composeDeck(for: brief, using: TaktOfficeModel.shared)
             let preset = Preset(pitchDeck: deck, name: topic)
             presetStore.upsert(preset)
+            if let presentation {
+                TaktOfficeDeckStore.shared.save(presetID: preset.id, presentation: presentation)
+                TaktOfficeModel.shared.ingestSavedDeck(presentation, presetID: preset.id)
+            }
             composedDeck = deck
             composedPreset = preset
             onCreated?(preset)

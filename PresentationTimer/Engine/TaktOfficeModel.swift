@@ -105,18 +105,17 @@ final class TaktOfficeModel: ObservableObject {
         knowledge: [TaktKnowledgeCard],
         presets: [Preset]
     ) {
+        _ = presets
         var next = TaktOfficeIndex()
-        let slides = presets.flatMap { preset in
-            preset.segments.enumerated().map { index, segment in
-                TaktPitchSlide(
-                    index: index,
-                    title: segment.title,
-                    text: ([segment.speakerNote] + segment.talkingPoints).joined(separator: "\n")
-                )
-            }
+        for item in TaktOfficeDeckStore.shared.indexedSlides() {
+            next.ingest(slides: item.slides, deckID: item.presetID.uuidString)
         }
-        next.ingest(slides: slides, meetings: meetings, knowledge: knowledge)
+        next.ingestMeetingsAndKnowledge(meetings: meetings, knowledge: knowledge)
         index = next
+    }
+
+    func ingestSavedDeck(_ presentation: TaktAnalyzedPresentation, presetID: UUID) {
+        index.ingest(slides: presentation.pitchSlides, deckID: presetID.uuidString)
     }
 }
 

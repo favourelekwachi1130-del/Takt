@@ -65,6 +65,9 @@ enum TaktAssignedTaskFinder {
                 return "This action was spoken by \(displayName(yourName))."
             }
         }
+        if let line, addressedOnPreviousLine(line, in: meeting, yourName: name) {
+            return "The previous line addresses \(displayName(yourName))."
+        }
         return nil
     }
 
@@ -72,10 +75,37 @@ enum TaktAssignedTaskFinder {
         let haystack = text.lowercased()
         let needle = name.lowercased()
         guard !needle.isEmpty else { return false }
-        if haystack.contains(needle) { return true }
+        if needle.contains(" ") {
+            return haystack.contains(needle)
+        }
+        if containsWord(needle, in: haystack) { return true }
         let first = needle.split(separator: " ").first.map(String.init) ?? ""
         guard first.count >= 3 else { return false }
         return containsWord(first, in: haystack)
+    }
+
+    /// Nearby assignment is allowed only when the previous line addresses you.
+    /// A passing mention such as "Alex is late" does not take the next action.
+    static func addresses(_ name: String, in text: String) -> Bool {
+        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        let lowered = trimmed.lowercased()
+        let needle = name.lowercased()
+        guard !needle.isEmpty else { return false }
+        if lowered.hasPrefix(needle + ",") || lowered.contains(needle + ",") { return true }
+        if lowered.contains(needle + " will") || lowered.contains(needle + " should") { return true }
+        return false
+    }
+
+    private static func addressedOnPreviousLine(
+        _ line: TaktTranscriptLine,
+        in meeting: TaktMeetingRecord,
+        yourName: String
+    ) -> Bool {
+        let ordered = meeting.lines.filter(\.isFinal)
+        guard let index = ordered.firstIndex(where: { $0.id == line.id }), index > 0 else {
+            return false
+        }
+        return addresses(yourName, in: ordered[index - 1].text)
     }
 
     private static func speakerMatches(_ line: TaktTranscriptLine, yourName: String) -> Bool {

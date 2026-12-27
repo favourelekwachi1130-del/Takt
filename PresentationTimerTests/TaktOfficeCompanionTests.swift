@@ -229,6 +229,93 @@ final class TaktOfficeCompanionTests: XCTestCase {
         })
     }
 
+    func testGroundingRejectsAOneTokenOverlap() {
+        XCTAssertFalse(
+            TaktOfficeGrounding.overlaps(
+                "The rehearsal will colonize Mars.",
+                "Fund one rehearsal coach."
+            )
+        )
+        XCTAssertTrue(
+            TaktOfficeGrounding.overlaps(
+                "Fund one rehearsal coach.",
+                "Fund one rehearsal coach."
+            )
+        )
+    }
+
+    func testPassingMentionDoesNotAssignTheNextAction() {
+        var meeting = meeting(
+            lines: [
+                ("Alex is late.", "Priya"),
+                ("I will send the legal note by Friday.", "Priya"),
+            ]
+        )
+        meeting.interpretation = TaktRootedMeetingInterpreter().interpret(meeting: meeting, knowledge: [])
+        XCTAssertTrue(TaktAssignedTaskFinder.tasks(in: [meeting], yourName: "Alex").isEmpty)
+        let interpretation = TaktOfficeRuntime.interpret(
+            request: TaktMeetingInterpretationRequest(meeting: meeting, knowledge: []),
+            yourName: "Alex"
+        )
+        XCTAssertFalse(interpretation.summary.contains("Assigned to Alex:"))
+    }
+
+    func testNameMatchUsesWordBoundaries() {
+        XCTAssertFalse(TaktAssignedTaskFinder.mentions("Alex", in: "Alexandra will send the recap."))
+        XCTAssertTrue(TaktAssignedTaskFinder.mentions("Alex", in: "Alex will send the recap."))
+    }
+
+    func testInventedAssignmentAndDecisionLinesAreDropped() {
+        let meeting = meeting(
+            lines: [
+                ("We decided to ship the listener in March.", "Priya"),
+                ("Alex will send the legal note by Friday.", "Priya"),
+            ]
+        )
+        let dirty = """
+        Launch review lasted 1:30 with 2 captured lines.
+        Decision: We decided to ship the listener in March.
+        Decision: The board approved a Mars colony.
+        Assigned to Alex: Alex will send the legal note by Friday.
+        Assigned to Alex: Buy the Mars tickets.
+        """
+        let cleaned = TaktOfficeRuntime.groundedSummary(dirty, meeting: meeting, yourName: "Alex")
+        XCTAssertTrue(cleaned.contains("Decision: We decided to ship the listener in March."))
+        XCTAssertFalse(cleaned.contains("Mars colony"))
+        XCTAssertTrue(cleaned.contains("Assigned to Alex: Alex will send the legal note by Friday."))
+        XCTAssertFalse(cleaned.contains("Mars tickets"))
+    }
+
+    func testTwoDecksKeepSeparateSlideIndexIDs() {
+        var index = TaktOfficeIndex()
+        index.ingest(
+            slides: [TaktPitchSlide(index: 0, title: "Opening", text: "The room loses the last five minutes.")],
+            deckID: "deck-a"
+        )
+        index.ingest(
+            slides: [TaktPitchSlide(index: 0, title: "Ask", text: "Fund one rehearsal coach.")],
+            deckID: "deck-b"
+        )
+        XCTAssertEqual(index.chunkCount, 2)
+    }
+
+    func testSavedDeckKeepsOriginalSlideText() {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        let store = TaktOfficeDeckStore(directory: directory)
+        let presetID = UUID()
+        let presentation = TaktAnalyzedPresentation(
+            sourceName: "Launch.pdf",
+            slides: [
+                TaktAnalyzedSlide(index: 0, title: "Opening", text: "The room loses the last five minutes."),
+            ]
+        )
+        store.save(presetID: presetID, presentation: presentation)
+        let reloaded = TaktOfficeDeckStore(directory: directory)
+        XCTAssertEqual(reloaded.presentation(for: presetID)?.slides.first?.text, "The room loses the last five minutes.")
+        XCTAssertEqual(reloaded.indexedSlides().first?.slides.first?.text, "The room loses the last five minutes.")
+        try? FileManager.default.removeItem(at: directory)
+    }
+
     func testFoundationInterpreterFallsBackWhenTheModelIsUnavailable() async {
         let meeting = meeting(
             lines: [
