@@ -84,7 +84,7 @@ struct TaktHomeView: View {
                 if hasActiveSession {
                     activeTalkSection(includeAction: includeActions)
                 } else {
-                    nowSection
+                    nowSection()
                     nextTalkSection(includeActions: includeActions)
                 }
             } else if includeActions {
