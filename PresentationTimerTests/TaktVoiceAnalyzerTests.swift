@@ -9,6 +9,16 @@ final class TaktVoiceAnalyzerTests: XCTestCase {
         XCTAssertNil(TaktVoiceAnalyzer.print(from: silence))
     }
 
+    func testNoisySpeechStillLooksLikeVoice() {
+        var samples = speechLikeTone(frequency: 170, seconds: 0.8, amplitude: 0.22)
+        var seed: UInt64 = 42
+        for index in samples.indices {
+            seed = seed &* 1_664_525 &+ 1_013_904_223
+            samples[index] += Float(Int(seed % 200) - 100) / 100 * 0.04
+        }
+        XCTAssertEqual(TaktVoiceAnalyzer.reading(from: samples), .voice)
+    }
+
     func testVoicedToneLooksLikeVoice() {
         let samples = speechLikeTone(frequency: 180, seconds: 0.7, amplitude: 0.22)
         let reading = TaktVoiceAnalyzer.reading(from: samples)

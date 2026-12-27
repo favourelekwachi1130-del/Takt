@@ -323,12 +323,15 @@ enum TaktVoiceAnalyzer {
     }
 
     private static func looksLikeVoice(_ frames: [TaktVoiceFrame]) -> Bool {
-        let speech = frames.filter {
-            $0.rms >= voiceRMS
-                && $0.harmonicity >= 0.3
-                && ($0.f0 ?? 0) >= 70
-                && ($0.f0 ?? 0) <= 420
-                && $0.zeroCrossing < 0.22
+        let speech = frames.filter { frame in
+            guard frame.rms >= voiceRMS,
+                  let f0 = frame.f0,
+                  f0 >= 70, f0 <= 420 else { return false }
+            if frame.harmonicity >= 0.3 && frame.zeroCrossing < 0.22 {
+                return true
+            }
+            // Room noise lifts zero crossings. A pitched harmonic frame is still speech.
+            return frame.harmonicity >= 0.28 && frame.zeroCrossing < 0.34
         }
         return speech.count >= max(2, frames.count / 4)
     }

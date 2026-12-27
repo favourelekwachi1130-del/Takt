@@ -133,7 +133,8 @@ Dependencies point DOWN only. Domain never imports SwiftUI or talks to the syste
    `Speaker 2`) until the user types a name, and that name applies to the speaker
    across the meeting. The same tap also runs an on-device sound analyzer: the
    screen says Voice detected or Music detected as soon as the frames support it,
-   and laughter, coughs, screams, and similar sounds are stored on the meeting. Interjections stay their own short turns. The meeting listener
+   and laughter, coughs, screams, and similar sounds are stored on the meeting.
+   Room noise that lifts zero crossings does not hide a pitched voice. Interjections stay their own short turns. The meeting listener
    and the stage coach cannot hold the microphone at the same time. Stop and Interpret
    persists the meeting before the recap opens. The rooted interpreter is the default.
    A later local child model may use the same tools; ungrounded notes are rejected.
