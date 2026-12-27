@@ -374,6 +374,7 @@ struct TaktMeetingsView: View {
                     partialText: assistant.isFinishing ? "" : assistant.partialText,
                     partialLanguage: assistant.partialLanguage,
                     speakerSense: assistant.speakerSense,
+                    partialSpeakerIndex: assistant.partialSpeakerIndex(),
                     editableSpeakers: true,
                     onRename: { speakerIndex, name in
                         assistant.renameLiveSpeaker(speakerIndex: speakerIndex, to: name)
@@ -863,6 +864,7 @@ struct TaktMeetingChatTranscript: View {
     var partialText: String = ""
     var partialLanguage: String? = nil
     var speakerSense: TaktSpeakerSense = .pause
+    var partialSpeakerIndex: Int? = nil
     var editableSpeakers: Bool = false
     var onRename: (Int, String) -> Void
     var onCorrect: ((UUID, String) -> Void)? = nil
@@ -883,7 +885,8 @@ struct TaktMeetingChatTranscript: View {
         let clusters = TaktMeetingChat.clusters(
             from: lines,
             partialText: partialText,
-            partialLanguage: partialLanguage
+            partialLanguage: partialLanguage,
+            partialSpeakerIndex: partialSpeakerIndex
         )
         let mixedLanguages = TaktTranscriptLanguage.isMixed(lines)
         let typedNames = TaktMeetingChat.hasTypedNames(in: lines)

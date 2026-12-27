@@ -139,6 +139,24 @@ final class TaktVoiceAnalyzerTests: XCTestCase {
         XCTAssertNotEqual(later[0].clusterID, opening[1].clusterID)
     }
 
+    func testConfirmMovesALineOntoTheMatchingVoice() {
+        let start = Date(timeIntervalSince1970: 3_200)
+        let low = speechLikeTone(frequency: 140, seconds: 0.8, amplitude: 0.22)
+        let high = speechLikeTone(frequency: 260, seconds: 0.8, amplitude: 0.22)
+        let lowAgain = speechLikeTone(frequency: 142, seconds: 0.8, amplitude: 0.2)
+        let samples = low + high + lowAgain
+        let lines = [
+            TaktTranscriptLine(spokenAt: start, text: "One", isFinal: true, speakerIndex: 1, spokenUntil: start.addingTimeInterval(0.8)),
+            TaktTranscriptLine(spokenAt: start.addingTimeInterval(0.8), text: "Two", isFinal: true, speakerIndex: 2, spokenUntil: start.addingTimeInterval(1.6)),
+            TaktTranscriptLine(spokenAt: start.addingTimeInterval(1.6), text: "Again", isFinal: true, speakerIndex: 2, spokenUntil: start.addingTimeInterval(2.4))
+        ]
+        let confirmed = TaktVoiceIdentity.confirmLineSpeakers(lines, samples: samples, meetingStartedAt: start)
+        XCTAssertEqual(confirmed[0].speakerIndex, 1)
+        XCTAssertEqual(confirmed[1].speakerIndex, 2)
+        XCTAssertEqual(confirmed[2].speakerIndex, 1)
+        XCTAssertEqual(confirmed.map(\.text), ["One", "Two", "Again"])
+    }
+
     func testStabilizedLineSpeakersCollapseTheSameVoice() {
         let start = Date(timeIntervalSince1970: 3_000)
         let low = speechLikeTone(frequency: 142, seconds: 0.8, amplitude: 0.22)

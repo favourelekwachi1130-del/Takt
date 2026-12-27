@@ -102,8 +102,13 @@ struct TaktSessionTranscript: Equatable, Sendable {
                 if let audioEnd = chunk.audioEnd {
                     span = max(audioEnd - windowStart, 0)
                 } else {
+                    // A missing end is the spoken line, not every second until
+                    // the next speaker starts.
                     let nextOffset = usable.dropFirst(index + 1).compactMap(\.audioOffset).first
-                    span = max((nextOffset ?? duration) - windowStart, 0)
+                    let words = chunk.text.split { $0.isWhitespace }.count
+                    let estimate = min(8, max(0.45, Double(words) * 0.38))
+                    let limit = max((nextOffset ?? duration) - windowStart, 0)
+                    span = min(estimate, limit)
                 }
             } else {
                 windowStart = duration * Double(index) / Double(usable.count)

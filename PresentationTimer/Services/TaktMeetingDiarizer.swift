@@ -131,7 +131,8 @@ private final class FluidAudioDiarizerBox: @unchecked Sendable {
     func install(models: DiarizerModels) {
         // Short min duration keeps interjections such as "wait" from being dropped.
         let config = DiarizerConfig(
-            clusteringThreshold: 0.62,
+            // FluidAudio: lower values emit more speakers. 0.7 is the library default.
+            clusteringThreshold: 0.7,
             minSpeechDuration: 0.25,
             minEmbeddingUpdateDuration: 1.0,
             minSilenceGap: 0.35,

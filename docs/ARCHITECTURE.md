@@ -121,8 +121,13 @@ Dependencies point DOWN only. Domain never imports SwiftUI or talks to the syste
    A line the diarizer did not cover keeps the previous speaker. A returning
    voice keeps its earlier cluster even when the windows did not overlap.
    After assignment, line voice prints merge speaker numbers that are not
-   clearly different voices. A missing speaker index displays as Speaker 1,
-   never as the turn number.
+   clearly different voices. A line whose voice print clearly matches another
+   speaker moves to that speaker. Turns and chat bubbles are rebuilt from those
+   speaker indices, so two voices cannot share one bubble. A missing line end
+   covers the spoken words, not the silence until the next speaker. The live
+   partial line follows the voice speaking now. A missing speaker index displays
+   as Speaker 1, never as the turn number. Diarization clustering uses the
+   library default threshold so one conversation is not split into extra speakers.
    Labels stay anonymous (`Speaker 1`,
    `Speaker 2`) until the user types a name, and that name applies to the speaker
    across the meeting. The same tap also runs an on-device sound analyzer: the

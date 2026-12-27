@@ -759,9 +759,10 @@ final class TaktMeetingAssistant: ObservableObject {
                 let interval = TaktBackgroundWorkPolicy.diarizationInterval(sceneIsActive: self.sceneIsActive)
                 try? await Task.sleep(for: .seconds(interval))
                 guard !Task.isCancelled, self.isListening else { return }
-                let window = TaktMeetingSampleStore.shared.snapshotSuffix(seconds: 20)
+                let window = TaktMeetingSampleStore.shared.snapshotSuffix(seconds: 30)
                 guard window.samples.count >= Int(TaktAudioResampler.whisperSampleRate * 1.2) else { continue }
                 let spans = await diarizer.diarize(samples: window.samples)
+                guard !spans.isEmpty else { continue }
                 let shifted = TaktSpeakerTurns.stitch(
                     existing: self.liveSegments,
                     incoming: spans,
@@ -1012,13 +1013,20 @@ final class TaktMeetingAssistant: ObservableObject {
                     meetingStartedAt: meeting.startedAt
                 )
             }
+            if sense == .diarization {
+                lines = TaktVoiceIdentity.confirmLineSpeakers(
+                    lines,
+                    samples: samples,
+                    meetingStartedAt: meeting.startedAt
+                )
+            }
             lines = TaktVoiceIdentity.stabilizeLines(
                 lines,
                 samples: samples,
                 meetingStartedAt: meeting.startedAt
             )
         }
-        return (lines, sense)
+        return (TaktSpeakerTurns.rebuildTurns(lines), sense)
     }
 
     private func labeledLiveLines(
@@ -1037,9 +1045,16 @@ final class TaktMeetingAssistant: ObservableObject {
             TaktMeetingSampleStore.shared.capturedDuration
                 - Double(window.count) / TaktAudioResampler.whisperSampleRate
         )
-        guard !window.isEmpty else { return assigned }
+        guard !window.isEmpty else { return TaktSpeakerTurns.rebuildTurns(assigned) }
         if liveSegments.isEmpty {
             assigned = TaktVoiceIdentity.labelLinesByVoice(
+                assigned,
+                samples: window,
+                meetingStartedAt: startedAt,
+                sampleStart: sampleStart
+            )
+        } else {
+            assigned = TaktVoiceIdentity.confirmLineSpeakers(
                 assigned,
                 samples: window,
                 meetingStartedAt: startedAt,
@@ -1055,7 +1070,7 @@ final class TaktMeetingAssistant: ObservableObject {
         // Lines whose audio has already left the live window keep the speaker
         // they were given while that audio was still in memory.
         let prior = Dictionary(uniqueKeysWithValues: source.map { ($0.id, $0) })
-        return assigned.map { line in
+        let kept = assigned.map { line in
             let end = (line.spokenUntil ?? line.spokenAt).timeIntervalSince(startedAt)
             guard end < sampleStart, let old = prior[line.id] else { return line }
             var next = line
@@ -1063,6 +1078,20 @@ final class TaktMeetingAssistant: ObservableObject {
             next.overlap = old.overlap
             return next
         }
+        return TaktSpeakerTurns.rebuildTurns(kept)
+    }
+
+    /// Who is talking right now, so the partial line does not stay in the previous speaker's bubble.
+    func partialSpeakerIndex() -> Int? {
+        guard let startedAt, !liveSegments.isEmpty else {
+            return liveLines.last?.speakerIndex
+        }
+        return TaktSpeakerTurns.speakerIndex(
+            at: max(0, now().timeIntervalSince(startedAt)),
+            lines: liveLines,
+            meetingStartedAt: startedAt,
+            segments: liveSegments
+        ) ?? liveLines.last?.speakerIndex
     }
 
     private func recordingSamples(for meeting: TaktMeetingRecord) -> [Float] {

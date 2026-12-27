@@ -281,6 +281,35 @@ final class TaktSpeakerTurnsTests: XCTestCase {
         XCTAssertEqual(grouped.map(\.turnIndex), [0, 1])
     }
 
+    func testAssignDropsAStaleSpeakerIndexWhenTheClusterChanges() {
+        let start = Date(timeIntervalSince1970: 1_100)
+        let lines = [
+            TaktTranscriptLine(
+                spokenAt: start.addingTimeInterval(1),
+                text: "Kickoff is Monday.",
+                isFinal: true,
+                speakerIndex: 9,
+                spokenUntil: start.addingTimeInterval(2)
+            )
+        ]
+        let segments = [
+            TaktTimedSpeaker(clusterID: "cluster-a", start: 0.5, end: 2.2)
+        ]
+        let grouped = TaktSpeakerTurns.assign(lines, meetingStartedAt: start, segments: segments)
+        XCTAssertEqual(grouped[0].speakerIndex, 1)
+    }
+
+    func testRebuildTurnsSplitsASpeakerChangeThatSharedATurn() {
+        let start = Date(timeIntervalSince1970: 1_200)
+        let lines = [
+            TaktTranscriptLine(spokenAt: start, text: "Kickoff is Monday.", isFinal: true, speakerIndex: 1, turnIndex: 0),
+            TaktTranscriptLine(spokenAt: start.addingTimeInterval(1), text: "Monday works.", isFinal: true, speakerIndex: 2, turnIndex: 0)
+        ]
+        let rebuilt = TaktSpeakerTurns.rebuildTurns(lines)
+        XCTAssertEqual(rebuilt.map(\.turnIndex), [0, 1])
+        XCTAssertEqual(rebuilt.map(\.speakerIndex), [1, 2])
+    }
+
     func testMissingSpeakerIndexDoesNotBecomeTheTurnNumber() {
         XCTAssertEqual(
             TaktSpeakerTurns.displayName(speakerLabel: nil, speakerIndex: nil, turnIndex: 10),

@@ -115,7 +115,7 @@ enum TaktSpeakerTurns {
             }
         }
         let duration = max(lineEnd - start, 0.05)
-        let significant = overlapByCluster.filter { $0.value >= min(0.35, duration * 0.28) }
+        let significant = overlapByCluster.filter { $0.value >= min(0.28, duration * 0.22) }
         if significant.count > 1 {
             return (nil, true)
         }
@@ -143,6 +143,10 @@ enum TaktSpeakerTurns {
         var labeled: [TaktTranscriptLine] = []
         for line in lines {
             var next = line
+            // Recompute the speaker every pass. A stale index or overlap from an
+            // earlier window must not stick to the line.
+            next.speakerIndex = nil
+            next.overlap = false
             if !segments.isEmpty, let started = meetingStartedAt {
                 let startOffset = max(0, line.spokenAt.timeIntervalSince(started))
                 let endOffset = max(
@@ -150,7 +154,7 @@ enum TaktSpeakerTurns {
                     (line.spokenUntil ?? line.spokenAt).timeIntervalSince(started)
                 )
                 let assigned = assignment(start: startOffset, end: endOffset, in: segments)
-                if line.overlap || assigned.overlap {
+                if assigned.overlap {
                     next.overlap = true
                     next.speakerIndex = nil
                 } else if let cluster = assigned.clusterID {
@@ -164,6 +168,35 @@ enum TaktSpeakerTurns {
             return assignPauseTurns(labeled, pause: pause)
         }
         return assignClusterTurns(labeled, pause: pause)
+    }
+
+    /// Rebuilds turns after speaker indices change. A speaker change starts a
+    /// new turn so two voices cannot share one bubble.
+    static func rebuildTurns(
+        _ lines: [TaktTranscriptLine],
+        pause: TimeInterval = pauseThreshold
+    ) -> [TaktTranscriptLine] {
+        assignClusterTurns(lines, pause: pause)
+    }
+
+    /// Speaker talking at `time`, using the same first-seen numbering as `assign`.
+    static func speakerIndex(
+        at time: TimeInterval,
+        lines: [TaktTranscriptLine],
+        meetingStartedAt: Date,
+        segments: [TaktTimedSpeaker]
+    ) -> Int? {
+        guard let cluster = clusterID(at: time, in: segments) else { return nil }
+        var map: [String: Int] = [:]
+        for line in lines {
+            let start = max(0, line.spokenAt.timeIntervalSince(meetingStartedAt))
+            let end = max(start, (line.spokenUntil ?? line.spokenAt).timeIntervalSince(meetingStartedAt))
+            if let assigned = assignment(start: start, end: end, in: segments).clusterID {
+                _ = anonymousIndex(for: assigned, map: &map)
+            }
+        }
+        if let known = map[cluster] { return known }
+        return map.count + 1
     }
 
     private static func assignPauseTurns(

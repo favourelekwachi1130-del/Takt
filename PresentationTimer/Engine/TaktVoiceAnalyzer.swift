@@ -678,6 +678,64 @@ enum TaktVoiceIdentity {
         }
     }
 
+    /// Moves a line onto the speaker whose voice print matches it when the
+    /// diarizer put that line on a clearly different voice.
+    static func confirmLineSpeakers(
+        _ lines: [TaktTranscriptLine],
+        samples: [Float],
+        meetingStartedAt: Date,
+        sampleRate: Double = TaktVoiceAnalyzer.sampleRate,
+        sampleStart: TimeInterval = 0
+    ) -> [TaktTranscriptLine] {
+        guard !lines.isEmpty, !samples.isEmpty, sampleRate > 0 else { return lines }
+        var gallery: [Int: TaktVoicePrint] = [:]
+        var prints: [UUID: TaktVoicePrint] = [:]
+        for line in lines {
+            guard let index = line.speakerIndex, index > 0, !line.overlap else { continue }
+            let start = line.spokenAt.timeIntervalSince(meetingStartedAt) - sampleStart
+            let end = (line.spokenUntil ?? line.spokenAt).timeIntervalSince(meetingStartedAt) - sampleStart
+            let clip = clip(samples: samples, sampleRate: sampleRate, start: start, end: max(end, start + 0.35))
+            guard let print = TaktVoiceAnalyzer.print(from: clip), print.isUsable else { continue }
+            prints[line.id] = print
+        }
+        let speakerIDs = Set(lines.compactMap(\.speakerIndex))
+        for index in speakerIDs {
+            let candidates = lines.compactMap { line -> TaktVoicePrint? in
+                guard line.speakerIndex == index else { return nil }
+                return prints[line.id]
+            }
+            guard let seed = candidates.max(by: { left, right in
+                let leftScore = candidates.filter { left.matches($0) || !left.isClearlyDifferent(from: $0) }.count
+                let rightScore = candidates.filter { right.matches($0) || !right.isClearlyDifferent(from: $0) }.count
+                return leftScore < rightScore
+            }) else { continue }
+            var print = seed
+            for candidate in candidates where candidate.matches(seed) || !candidate.isClearlyDifferent(from: seed) {
+                print = blend(print, candidate)
+            }
+            gallery[index] = print
+        }
+        guard gallery.count >= 2 else { return lines }
+        return lines.map { line in
+            guard let assigned = line.speakerIndex,
+                  let print = prints[line.id],
+                  let host = gallery[assigned],
+                  print.isClearlyDifferent(from: host) else { return line }
+            var best: (index: Int, distance: Double)?
+            for (index, other) in gallery where index != assigned {
+                guard print.matches(other) else { continue }
+                let distance = print.distance(to: other)
+                if best == nil || distance < best!.distance {
+                    best = (index, distance)
+                }
+            }
+            guard let best else { return line }
+            var next = line
+            next.speakerIndex = best.index
+            return next
+        }
+    }
+
     /// Collapses speaker numbers whose line audio is the same voice. A pause or
     /// a missed diarizer span must not leave a two-person meeting on Speaker 11.
     static func stabilizeLines(

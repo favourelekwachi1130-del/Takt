@@ -44,36 +44,51 @@ enum TaktMeetingChat {
         from lines: [TaktTranscriptLine],
         partialText: String = "",
         partialLanguage: String? = nil,
+        partialSpeakerIndex: Int? = nil,
         now: Date = Date()
     ) -> [TaktChatCluster] {
         var bubbles: [TaktChatBubble] = []
         let grouped = Dictionary(grouping: lines.filter(\.isFinal), by: \.turnIndex)
         for turn in grouped.keys.sorted() {
             let turnLines = (grouped[turn] ?? []).sorted { $0.spokenAt < $1.spokenAt }
-            guard let first = turnLines.first else { continue }
-            let speakerIndex = first.overlap ? 0 : (first.speakerIndex ?? 1)
-            bubbles.append(
-                TaktChatBubble(
-                    id: first.id,
-                    turnIndex: turn,
-                    speakerIndex: speakerIndex,
-                    speakerLabel: first.overlap ? "Overlap" : TaktSpeakerTurns.displayName(for: first),
-                    lines: turnLines,
-                    isPartial: false
+            var run: [TaktTranscriptLine] = []
+            func flush() {
+                guard let first = run.first else { return }
+                let speakerIndex = first.overlap ? 0 : (first.speakerIndex ?? 1)
+                bubbles.append(
+                    TaktChatBubble(
+                        id: first.id,
+                        turnIndex: turn,
+                        speakerIndex: speakerIndex,
+                        speakerLabel: first.overlap ? "Overlap" : TaktSpeakerTurns.displayName(for: first),
+                        lines: run,
+                        isPartial: false
+                    )
                 )
-            )
+                run = []
+            }
+            for line in turnLines {
+                if let first = run.first,
+                   first.speakerIndex != line.speakerIndex || first.overlap != line.overlap {
+                    flush()
+                }
+                run.append(line)
+            }
+            flush()
         }
 
         let partial = partialText.trimmingCharacters(in: .whitespacesAndNewlines)
         if !partial.isEmpty {
             let last = bubbles.last
-            let speakerIndex = last?.speakerIndex ?? 1
+            let speakerIndex = partialSpeakerIndex ?? last?.speakerIndex ?? 1
             let turn = (last?.turnIndex ?? -1) + 1
+            let typed = lines.last(where: { $0.speakerIndex == speakerIndex })?.speakerLabel
             let line = TaktTranscriptLine(
                 spokenAt: now,
                 text: partial,
                 isFinal: false,
                 language: partialLanguage,
+                speakerLabel: typed,
                 speakerIndex: speakerIndex,
                 turnIndex: turn
             )
@@ -82,8 +97,8 @@ enum TaktMeetingChat {
                     id: line.id,
                     turnIndex: turn,
                     speakerIndex: speakerIndex,
-                    speakerLabel: last?.speakerLabel ?? TaktSpeakerTurns.displayName(
-                        speakerLabel: nil,
+                    speakerLabel: TaktSpeakerTurns.displayName(
+                        speakerLabel: typed,
                         speakerIndex: speakerIndex,
                         turnIndex: turn
                     ),

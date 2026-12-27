@@ -117,6 +117,37 @@ final class TaktMeetingToolsTests: XCTestCase {
         XCTAssertEqual(clusters[1].bubbles.count, 1)
     }
 
+    func testTwoSpeakersInOneTurnStayInSeparateBubbles() {
+        let start = Date(timeIntervalSince1970: 520)
+        let lines = [
+            TaktTranscriptLine(spokenAt: start, text: "Kickoff is Monday.", isFinal: true, speakerIndex: 1, turnIndex: 0),
+            TaktTranscriptLine(spokenAt: start.addingTimeInterval(1), text: "Monday works.", isFinal: true, speakerIndex: 2, turnIndex: 0)
+        ]
+
+        let clusters = TaktMeetingChat.clusters(from: lines)
+
+        XCTAssertEqual(clusters.count, 2)
+        XCTAssertEqual(clusters[0].bubbles.map(\.text), ["Kickoff is Monday."])
+        XCTAssertEqual(clusters[1].bubbles.map(\.text), ["Monday works."])
+        XCTAssertEqual(clusters.map(\.speakerIndex), [1, 2])
+    }
+
+    func testPartialLineFollowsTheSpeakerTalkingNow() {
+        let start = Date(timeIntervalSince1970: 540)
+        let lines = [
+            TaktTranscriptLine(spokenAt: start, text: "Kickoff is Monday.", isFinal: true, speakerIndex: 1, turnIndex: 0)
+        ]
+        let clusters = TaktMeetingChat.clusters(
+            from: lines,
+            partialText: "I can do Tuesday.",
+            partialSpeakerIndex: 2,
+            now: start.addingTimeInterval(2)
+        )
+        XCTAssertEqual(clusters.last?.speakerIndex, 2)
+        XCTAssertEqual(clusters.last?.bubbles.last?.text, "I can do Tuesday.")
+        XCTAssertEqual(clusters.last?.speakerLabel, "Speaker 2")
+    }
+
     func testTranscriptDisplayTogglesAndSessionMemory() {
         TaktTranscriptDisplaySession.reset()
         var display = TaktTranscriptDisplay.default
@@ -288,9 +319,9 @@ final class TaktMeetingToolsTests: XCTestCase {
         )
 
         XCTAssertEqual(lines[0].spokenAt.timeIntervalSince(start), 2, accuracy: 0.01)
-        XCTAssertEqual(lines[0].spokenUntil?.timeIntervalSince(start) ?? -1, 70, accuracy: 0.01)
+        XCTAssertEqual(lines[0].spokenUntil?.timeIntervalSince(start) ?? -1, 2.76, accuracy: 0.01)
         XCTAssertEqual(lines[1].spokenAt.timeIntervalSince(start), 70, accuracy: 0.01)
-        XCTAssertEqual(lines[1].spokenUntil?.timeIntervalSince(start) ?? -1, 80, accuracy: 0.01)
+        XCTAssertEqual(lines[1].spokenUntil?.timeIntervalSince(start) ?? -1, 71.14, accuracy: 0.01)
         XCTAssertEqual(lines.map(\.text), ["Opening stays.", "The close stays."])
     }
 
