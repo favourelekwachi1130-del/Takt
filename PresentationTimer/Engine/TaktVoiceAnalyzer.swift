@@ -194,6 +194,7 @@ enum TaktVoiceAnalyzer {
         if looksLikeScream(voiced) { return .scream }
         if looksLikeCough(frames) { return .cough }
         if looksLikeLaughter(frames) { return .laughter }
+        if looksLikeOverlap(frames) { return .voice }
         if looksLikeMusic(voiced) { return .music }
         if looksLikeWhisper(voiced) { return .whisper }
         if looksLikeVoice(voiced) { return .voice }
@@ -273,6 +274,67 @@ enum TaktVoiceAnalyzer {
         let harmonicity = min(max(bestCorr / energy, 0), 1)
         guard bestLag > 0, harmonicity >= 0.28 else { return (nil, harmonicity) }
         return (sampleRate / Double(bestLag), harmonicity)
+    }
+
+    /// Strong autocorrelation peaks in the speaking range. A second peak that is
+    /// not a harmonic of the first is evidence that two voices are talking together.
+    static func pitchPeaks(_ samples: [Float], limit: Int = 2) -> [(f0: Double, strength: Double)] {
+        let minLag = Int(sampleRate / 500)
+        let maxLag = min(samples.count / 2, Int(sampleRate / 70))
+        guard maxLag > minLag + 2, limit > 0 else { return [] }
+
+        var energy = 0.0
+        for sample in samples {
+            energy += Double(sample) * Double(sample)
+        }
+        guard energy > 1e-8 else { return [] }
+
+        var correlations = Array(repeating: 0.0, count: maxLag + 1)
+        for lag in minLag...maxLag {
+            var corr = 0.0
+            let span = samples.count - lag
+            for index in 0..<span {
+                corr += Double(samples[index]) * Double(samples[index + lag])
+            }
+            correlations[lag] = corr / energy
+        }
+
+        var candidates: [(lag: Int, strength: Double)] = []
+        for lag in (minLag + 1)..<maxLag {
+            let strength = correlations[lag]
+            if strength >= 0.22,
+               strength >= correlations[lag - 1],
+               strength >= correlations[lag + 1] {
+                candidates.append((lag, strength))
+            }
+        }
+        candidates.sort { $0.strength > $1.strength }
+
+        var peaks: [(f0: Double, strength: Double)] = []
+        for candidate in candidates {
+            let f0 = sampleRate / Double(candidate.lag)
+            let harmonic = peaks.contains { peak in
+                let ratio = max(f0, peak.f0) / max(min(f0, peak.f0), 1)
+                return abs(ratio - ratio.rounded()) < 0.12
+            }
+            if harmonic { continue }
+            peaks.append((f0, candidate.strength))
+            if peaks.count == limit { break }
+        }
+        return peaks
+    }
+
+    static func looksLikeOverlap(_ frames: [TaktVoiceFrame]) -> Bool {
+        let voiced = frames.filter { $0.rms >= voiceRMS }
+        guard voiced.count >= 4 else { return false }
+        // Frame-level pitchPeaks needs the original samples; callers that only
+        // have frames use the stored f0 spread as a coarse cue, then confirm
+        // with `TaktOverlapSense` on the recording.
+        let f0s = voiced.compactMap(\.f0)
+        guard f0s.count >= 4, let mid = median(f0s) else { return false }
+        let low = f0s.filter { $0 < mid - 28 }.count
+        let high = f0s.filter { $0 > mid + 28 }.count
+        return low >= 2 && high >= 2
     }
 
     /// Magnitude-weighted frequency centroid. Speech sits lower than a scream.
@@ -355,7 +417,12 @@ enum TaktVoiceAnalyzer {
         guard peaks >= 3 else { return false }
         let meanZCR = mean(frames.map(\.zeroCrossing))
         let harmonic = mean(frames.map(\.harmonicity))
-        return meanZCR > 0.08 && harmonic > 0.18 && harmonic < 0.62
+        let modulation = coefficientOfVariation(frames.map(\.rms))
+        // Real laughter is pulsed. A clean laugh tone can have a low zero-crossing
+        // rate, so modulation carries the decision when ZCR is modest.
+        let pulsed = modulation >= 0.28
+        let noisy = meanZCR > 0.06
+        return (pulsed || noisy) && harmonic > 0.15 && harmonic < 0.72
     }
 
     private static func looksLikeCough(_ frames: [TaktVoiceFrame]) -> Bool {
@@ -596,6 +663,108 @@ enum TaktVoiceIdentity {
             if collected.count >= Int(sampleRate * 3) { break }
         }
         return collected
+    }
+}
+
+/// Finds moments where two voices occupy the same audio.
+enum TaktOverlapSense {
+    static func spans(
+        in samples: [Float],
+        sampleRate: Double = TaktVoiceAnalyzer.sampleRate
+    ) -> [(start: TimeInterval, end: TimeInterval)] {
+        let window = Int(sampleRate * 0.36)
+        let hop = Int(sampleRate * 0.18)
+        guard samples.count >= window else { return [] }
+        var spans: [(start: TimeInterval, end: TimeInterval)] = []
+        var start = 0
+        while start + window <= samples.count {
+            let slice = Array(samples[start..<(start + window)])
+            if isOverlap(slice) {
+                let from = Double(start) / sampleRate
+                let to = Double(start + window) / sampleRate
+                if let last = spans.last, from <= last.end + 0.08 {
+                    spans[spans.count - 1].end = to
+                } else {
+                    spans.append((from, to))
+                }
+            }
+            start += hop
+        }
+        return spans
+    }
+
+    static func isOverlap(_ samples: [Float]) -> Bool {
+        let peaks = TaktVoiceAnalyzer.pitchPeaks(samples, limit: 2)
+        guard peaks.count >= 2 else { return false }
+        let gap = abs(peaks[0].f0 - peaks[1].f0)
+        return gap >= 35 && peaks[1].strength >= 0.24
+    }
+
+    static func covers(
+        start: TimeInterval,
+        end: TimeInterval,
+        spans: [(start: TimeInterval, end: TimeInterval)]
+    ) -> Bool {
+        let probeStart = start
+        let probeEnd = max(end, start + 0.2)
+        return spans.contains { span in
+            min(probeEnd, span.end) - max(probeStart, span.start) >= 0.12
+        }
+    }
+}
+
+/// Re-reads a finished recording for laughter, coughs, and other reactions.
+/// Live sense can miss a short burst; Stop still stores it on the meeting.
+enum TaktMeetingSoundScan {
+    static func events(
+        in samples: [Float],
+        sampleRate: Double = TaktVoiceAnalyzer.sampleRate
+    ) -> [TaktCapturedSound] {
+        let window = Int(sampleRate * 0.7)
+        let hop = Int(sampleRate * 0.28)
+        guard samples.count >= TaktVoiceAnalyzer.frameLength else { return [] }
+        var events: [TaktCapturedSound] = []
+        var start = 0
+        while start + TaktVoiceAnalyzer.frameLength <= samples.count {
+            let end = min(samples.count, start + window)
+            let slice = Array(samples[start..<end])
+            if let kind = TaktVoiceAnalyzer.reading(from: slice), kind != .voice {
+                let startedAt = Double(start) / sampleRate
+                let duration = Double(end - start) / sampleRate
+                if let last = events.last, last.kind == kind, startedAt <= last.startedAt + last.duration + 0.45 {
+                    events[events.count - 1].duration = max(last.duration, startedAt + duration - last.startedAt)
+                    events[events.count - 1].confidence = max(last.confidence, 0.7)
+                } else {
+                    events.append(
+                        TaktCapturedSound(
+                            kind: kind,
+                            startedAt: startedAt,
+                            duration: duration,
+                            confidence: 0.7
+                        )
+                    )
+                }
+            }
+            if end == samples.count { break }
+            start += hop
+        }
+        return events
+    }
+
+    static func merge(
+        _ live: [TaktCapturedSound],
+        _ scanned: [TaktCapturedSound]
+    ) -> [TaktCapturedSound] {
+        var merged = live
+        for event in scanned {
+            let already = merged.contains { existing in
+                existing.kind == event.kind && abs(existing.startedAt - event.startedAt) < 0.9
+            }
+            if !already {
+                merged.append(event)
+            }
+        }
+        return merged.sorted { $0.startedAt < $1.startedAt }
     }
 }
 

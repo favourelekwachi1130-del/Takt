@@ -105,6 +105,39 @@ final class TaktVoiceAnalyzerTests: XCTestCase {
         XCTAssertEqual(Set(labeled.compactMap(\.speakerIndex)).count, 2)
     }
 
+    func testLaughterBurstsAreHeardAsLaughter() {
+        let count = Int(TaktVoiceAnalyzer.sampleRate * 1.2)
+        let samples = (0..<count).map { index -> Float in
+            let t = Double(index) / TaktVoiceAnalyzer.sampleRate
+            let burst = max(0, sin(2 * Double.pi * 6 * t))
+            return Float(burst * sin(2 * Double.pi * 280 * t)) * 0.28
+        }
+        XCTAssertEqual(TaktVoiceAnalyzer.reading(from: samples), .laughter)
+        let events = TaktMeetingSoundScan.events(in: samples)
+        XCTAssertTrue(events.contains { $0.kind == .laughter })
+    }
+
+    func testTwoSimultaneousPitchesCountAsOverlap() {
+        let first = speechLikeTone(frequency: 145, seconds: 0.8, amplitude: 0.2)
+        let second = speechLikeTone(frequency: 250, seconds: 0.8, amplitude: 0.2)
+        let mixed = zip(first, second).map { max(-1, min(1, $0 + $1)) }
+        XCTAssertTrue(TaktOverlapSense.isOverlap(mixed))
+        XCTAssertFalse(TaktOverlapSense.spans(in: mixed).isEmpty)
+        XCTAssertFalse(TaktOverlapSense.isOverlap(first))
+    }
+
+    func testSoundScanKeepsALiveLaughAndAddsAMissedOne() {
+        let live = [
+            TaktCapturedSound(kind: .laughter, startedAt: 1.0, duration: 0.6, confidence: 0.8)
+        ]
+        let scanned = [
+            TaktCapturedSound(kind: .laughter, startedAt: 1.1, duration: 0.5, confidence: 0.7),
+            TaktCapturedSound(kind: .cough, startedAt: 4.0, duration: 0.3, confidence: 0.7)
+        ]
+        let merged = TaktMeetingSoundScan.merge(live, scanned)
+        XCTAssertEqual(merged.map(\.kind), [.laughter, .cough])
+    }
+
     func testSoundIdentifierMapKeepsMeetingEvents() {
         XCTAssertEqual(TaktSoundIdentifierMap.sound(for: "speech"), .voice)
         XCTAssertEqual(TaktSoundIdentifierMap.sound(for: "music"), .music)

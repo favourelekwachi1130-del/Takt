@@ -28,7 +28,11 @@ final class TaktListenerStressTests: XCTestCase {
         XCTAssertEqual(byName["scream"]?.soundHitRate ?? 0, 1, accuracy: 0.001)
         XCTAssertEqual(byName["music"]?.soundHitRate ?? 0, 1, accuracy: 0.001)
         XCTAssertEqual(byName["noisy-voice"]?.soundHitRate ?? 0, 1, accuracy: 0.001)
+        XCTAssertEqual(byName["laughter"]?.soundHitRate ?? 0, 1, accuracy: 0.001)
         XCTAssertGreaterThanOrEqual(byName["one-voice"]?.speakerStability ?? 0, 0.99)
+        let overlap = TaktListenerStress.dspScenarios().first { $0.name == "overlap" }
+        XCTAssertNotNil(overlap)
+        XCTAssertFalse(TaktOverlapSense.spans(in: overlap?.samples ?? []).isEmpty)
     }
 
     func testSynthesizedSpeechStressIfVoicesExist() async throws {

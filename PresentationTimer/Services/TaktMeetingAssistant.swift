@@ -829,7 +829,14 @@ final class TaktMeetingAssistant: ObservableObject {
         let sensed = await sensedTurns(for: recovered, liveLines: recovered.lines)
         recovered.lines = TaktMeetingChat.restoreSpeakerLabels(from: previousLines, onto: sensed.lines)
         recovered.speakerSense = sensed.sense
-        recovered.soundEvents = capturedSounds.isEmpty ? recovered.soundEvents : capturedSounds
+        if let samples = recordingSamples(for: recovered), !samples.isEmpty {
+            let scanned = TaktMeetingSoundScan.events(in: samples)
+            let merged = TaktMeetingSoundScan.merge(capturedSounds, scanned)
+            recovered.soundEvents = merged
+            capturedSounds = merged
+        } else {
+            recovered.soundEvents = capturedSounds.isEmpty ? recovered.soundEvents : capturedSounds
+        }
         return (recovered, lastStopWarning)
     }
 
@@ -1004,12 +1011,15 @@ final class TaktMeetingAssistant: ObservableObject {
                 }
             }
         }
+        let samples = recordingSamples(for: meeting) ?? []
+        let overlapSpans = samples.isEmpty ? [] : TaktOverlapSense.spans(in: samples)
+        let timed = markOverlap(liveLines, meetingStartedAt: meeting.startedAt, spans: overlapSpans)
         var lines = TaktTranscriptTurns.assign(
-            liveLines,
+            timed,
             meetingStartedAt: meeting.startedAt,
             segments: sense == .diarization ? segments : []
         )
-        if sense != .diarization, let samples = recordingSamples(for: meeting), !samples.isEmpty {
+        if sense != .diarization, !samples.isEmpty {
             let voiced = TaktVoiceIdentity.assignSpeakers(
                 lines,
                 samples: samples,
@@ -1021,6 +1031,24 @@ final class TaktMeetingAssistant: ObservableObject {
             )
         }
         return (lines, sense)
+    }
+
+    private func markOverlap(
+        _ lines: [TaktTranscriptLine],
+        meetingStartedAt: Date,
+        spans: [(start: TimeInterval, end: TimeInterval)]
+    ) -> [TaktTranscriptLine] {
+        guard !spans.isEmpty else { return lines }
+        return lines.map { line in
+            var next = line
+            let start = max(0, line.spokenAt.timeIntervalSince(meetingStartedAt))
+            let end = max(start, (line.spokenUntil ?? line.spokenAt).timeIntervalSince(meetingStartedAt))
+            if TaktOverlapSense.covers(start: start, end: end, spans: spans) {
+                next.overlap = true
+                next.speakerIndex = nil
+            }
+            return next
+        }
     }
 
     private func recordingSamples(for meeting: TaktMeetingRecord) -> [Float]? {
@@ -1248,18 +1276,34 @@ final class TaktMeetingAssistant: ObservableObject {
         }
         if chunk.isFinal {
             let spokenAt: Date
+            let spokenUntil: Date
             if let offset = chunk.audioOffset, let startedAt {
+                let words = max(1, text.split { $0.isWhitespace || $0.isNewline }.count)
                 spokenAt = startedAt.addingTimeInterval(max(0, offset))
+                spokenUntil = spokenAt.addingTimeInterval(max(0.45, Double(words) * 0.32))
+            } else if let startedAt {
+                // Engines that omit audio offsets still need recording time, or
+                // speaker turns and overlap marks drift onto the wall clock.
+                let captured = TaktMeetingSampleStore.shared.capturedDuration
+                let words = max(1, text.split { $0.isWhitespace || $0.isNewline }.count)
+                let span = min(max(0.45, Double(words) * 0.32), max(captured, 0.45))
+                spokenUntil = startedAt.addingTimeInterval(max(captured, span))
+                spokenAt = startedAt.addingTimeInterval(max(0, captured - span))
             } else {
                 spokenAt = now()
+                spokenUntil = spokenAt
             }
             var line = TaktTranscriptLine(
                 spokenAt: spokenAt,
                 text: text,
                 isFinal: true,
                 language: chunk.language,
-                spokenUntil: spokenAt
+                spokenUntil: spokenUntil
             )
+            let recent = TaktMeetingSampleStore.shared.snapshotSuffix(seconds: 0.45)
+            if recent.samples.count >= 1_000, TaktOverlapSense.isOverlap(recent.samples) {
+                line.overlap = true
+            }
             var lines = liveLines
             lines.append(line)
             lines = TaktMeetingChat.restoreSpeakerLabels(

@@ -195,14 +195,16 @@ enum TaktSpeakerTurns {
             let interjection = isInterjection(line.text)
             if index > 0 {
                 let gap = previous.map { line.spokenAt.timeIntervalSince($0) } ?? 0
-                if interjection || previousWasInterjection || gap > pause {
+                if interjection || previousWasInterjection || gap > pause || line.overlap {
                     turn += 1
                 }
             }
             line.turnIndex = turn
             // A pause is a new turn, not a new person. Voice clustering or
             // diarization assigns Speaker N when the recording can support it.
-            if line.speakerIndex == nil {
+            if line.overlap {
+                line.speakerIndex = nil
+            } else if line.speakerIndex == nil {
                 line.speakerIndex = 1
             }
             result.append(line)

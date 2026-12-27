@@ -232,6 +232,25 @@ final class TaktSpeakerTurnsTests: XCTestCase {
         XCTAssertTrue(grouped[0].overlap)
         XCTAssertNil(grouped[0].speakerIndex)
         XCTAssertEqual(TaktSpeakerTurns.displayName(for: grouped[0]), "Overlap")
+        XCTAssertEqual(grouped[0].text, "Both talking")
+    }
+
+    func testPauseOverlapKeepsTheWordsAndDoesNotInventASpeaker() {
+        let start = Date(timeIntervalSince1970: 520)
+        let lines = [
+            TaktTranscriptLine(
+                spokenAt: start,
+                text: "Both talking at once",
+                isFinal: true,
+                spokenUntil: start.addingTimeInterval(1.1),
+                overlap: true
+            )
+        ]
+        let grouped = TaktSpeakerTurns.assign(lines)
+        XCTAssertTrue(grouped[0].overlap)
+        XCTAssertNil(grouped[0].speakerIndex)
+        XCTAssertEqual(grouped[0].text, "Both talking at once")
+        XCTAssertEqual(TaktSpeakerTurns.displayName(for: grouped[0]), "Overlap")
     }
 
     func testSpeakerChangeInsideALineSplitsTheWords() {
