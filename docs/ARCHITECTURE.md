@@ -103,7 +103,7 @@ Dependencies point DOWN only. Domain never imports SwiftUI or talks to the syste
    and laughter, coughs, screams, and similar sounds are stored on the meeting. Interjections stay their own short turns. The meeting listener
    and the stage coach cannot hold the microphone at the same time. Stop and Interpret
    persists the meeting before the recap opens. The rooted interpreter is the default.
-   A later local child model may use the same tools; ungrounded notes are rejected.
+   The Foundation Models interpreter may use the same tools; ungrounded notes are rejected.
 
 ## The pitch agent seam
 
@@ -187,7 +187,9 @@ TaktMagSafeListener (fail closed)  or  iPhone microphone
 TaktRoutedSpeechTranscriber (on-device local models, Apple fallback)
         │
         ▼
-TaktMeetingRecord.lines  ──►  TaktMeetingTools  ──►  TaktRootedMeetingInterpreter
+TaktMeetingRecord.lines  ──►  TaktMeetingTools  ──►  TaktMeetingInterpreterSlot
+                                                      ├─ Foundation Model, when available
+                                                      └─ TaktRootedMeetingInterpreter
         ▲                              │
         │                              ▼
 TaktMeetingStore.knowledge  ◄──  TaktKnowledgeLearner
@@ -314,10 +316,11 @@ Why this grows the app and stays in niche:
 3. **Productivity math a user can feel.** Building a run-of-show by hand is 30–45 minutes
   per talk; the composer drafts one in seconds and the human edits minutes. The recap
   then proves the value (planned vs actual) in the app's own Gantt export.
-4. **Growth vectors that compound the niche** (in rough order): slide-file import
-  (PDF/PPTX → `TaktPitchBrief`), pace-fingerprint analytics on rehearsal recaps, tone-
-  specific pacing curves, shareable rehearsal reports (Gantt PNG exists), Siri/Shortcuts
-  start (exists), Live Activity (exists).
+4. **Growth vectors that compound the niche** (in rough order): pace-fingerprint
+  analytics on rehearsal recaps, tone-specific pacing curves, shareable rehearsal
+  reports (Gantt PNG exists), Siri/Shortcuts start (exists), Live Activity (exists).
+  Slide-file import now ships: a presentation becomes a pitch, and that pitch can
+  be rehearsed.
 5. **Explicit non-goals** (scope discipline): slide design/authoring, video teleprompting,
   social/sharing networks, anything requiring an account to function.
 

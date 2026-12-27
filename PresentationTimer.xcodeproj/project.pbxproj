@@ -139,6 +139,9 @@ objects = {
 		A100000000000000000000C7 /* TaktPresentationAnalyzer.swift in Sources */ = {isa = PBXBuildFile; fileRef = B100000000000000000000C7 /* TaktPresentationAnalyzer.swift */; };
 		A100000000000000000000C8 /* TaktOnDevicePitchWriter.swift in Sources */ = {isa = PBXBuildFile; fileRef = B100000000000000000000C8 /* TaktOnDevicePitchWriter.swift */; };
 		A100000000000000000000C9 /* TaktPresentationPitchTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B100000000000000000000C9 /* TaktPresentationPitchTests.swift */; };
+		A100000000000000000000CA /* TaktAssignedTasks.swift in Sources */ = {isa = PBXBuildFile; fileRef = B100000000000000000000CA /* TaktAssignedTasks.swift */; };
+		A100000000000000000000CB /* TaktFoundationMeetingInterpreter.swift in Sources */ = {isa = PBXBuildFile; fileRef = B100000000000000000000CB /* TaktFoundationMeetingInterpreter.swift */; };
+		A100000000000000000000CC /* TaktOfficeCompanionTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B100000000000000000000CC /* TaktOfficeCompanionTests.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -272,6 +275,9 @@ objects = {
 		B100000000000000000000C7 /* TaktPresentationAnalyzer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TaktPresentationAnalyzer.swift; sourceTree = "<group>"; };
 		B100000000000000000000C8 /* TaktOnDevicePitchWriter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TaktOnDevicePitchWriter.swift; sourceTree = "<group>"; };
 		B100000000000000000000C9 /* TaktPresentationPitchTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TaktPresentationPitchTests.swift; sourceTree = "<group>"; };
+		B100000000000000000000CA /* TaktAssignedTasks.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TaktAssignedTasks.swift; sourceTree = "<group>"; };
+		B100000000000000000000CB /* TaktFoundationMeetingInterpreter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TaktFoundationMeetingInterpreter.swift; sourceTree = "<group>"; };
+		B100000000000000000000CC /* TaktOfficeCompanionTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TaktOfficeCompanionTests.swift; sourceTree = "<group>"; };
 		C10000000000000000000004 /* PresentationTimerUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = PresentationTimerUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
@@ -402,6 +408,8 @@ objects = {
 				B100000000000000000000C2 /* TaktWindowLayout.swift */,
 				B10000000000000000000085 /* TaktCoachDeck.swift */,
 				B100000000000000000000C8 /* TaktOnDevicePitchWriter.swift */,
+				B100000000000000000000CA /* TaktAssignedTasks.swift */,
+				B100000000000000000000CB /* TaktFoundationMeetingInterpreter.swift */,
 			);
 			path = Engine;
 			sourceTree = "<group>";
@@ -528,6 +536,7 @@ objects = {
 				B100000000000000000000C1 /* TaktListenerStressTests.swift */,
 				B100000000000000000000C5 /* TaktWindowLayoutTests.swift */,
 				B100000000000000000000C9 /* TaktPresentationPitchTests.swift */,
+				B100000000000000000000CC /* TaktOfficeCompanionTests.swift */,
 			);
 			path = PresentationTimerTests;
 			sourceTree = "<group>";
@@ -805,6 +814,8 @@ objects = {
 				A10000000000000000000086 /* TaktPitchBriefView.swift in Sources */,
 				A100000000000000000000C7 /* TaktPresentationAnalyzer.swift in Sources */,
 				A100000000000000000000C8 /* TaktOnDevicePitchWriter.swift in Sources */,
+				A100000000000000000000CA /* TaktAssignedTasks.swift in Sources */,
+				A100000000000000000000CB /* TaktFoundationMeetingInterpreter.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -834,6 +845,7 @@ objects = {
 				A100000000000000000000C1 /* TaktListenerStressTests.swift in Sources */,
 				A100000000000000000000C5 /* TaktWindowLayoutTests.swift in Sources */,
 				A100000000000000000000C9 /* TaktPresentationPitchTests.swift in Sources */,
+				A100000000000000000000CC /* TaktOfficeCompanionTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

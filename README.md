@@ -57,7 +57,8 @@ stay on the iPhone and read back as Messages.
   the stored verbatim transcript.
 - **Vocal coach** — optional on the live talk. It listens on-device and nudges when time
   and coverage disagree. It will not start while a meeting is recording.
-- **Pitch draft** — from Talks or Plans, choose a presentation. Takt reads the slides on this iPhone and composes a timed plan with hooks and talking points from that text.
+- **Pitch draft** — from Talks or Plans, upload a presentation. Takt reads the slides on this iPhone, composes a timed pitch, and can start a rehearsal on that pitch with the vocal coach.
+- **Your tasks** — set the name you go by in Settings. After a meeting is interpreted, Talks and Meetings list the actions assigned to that name. Takt does not identify people from voice.
 - **Navigation** — Talks, Plans, and Meetings are tabs. Settings opens from the toolbar gear.
 
 ## Requirements
@@ -89,7 +90,8 @@ a slide image, or a text deck — and writes a timed pitch from the slide text.
 Model when it is available, otherwise a content-aware writer grounded in the same
 slide text. `TaktPitchDeckComposer` fuses both into a rehearse-ready deck.
 `Preset(pitchDeck:)` turns a deck into a runnable preset with each slide's
-hook as the live speaker note.
+hook as the live speaker note. Rehearse this pitch starts that plan with the
+vocal coach on.
 
 **Vocal coach:** the live talk can start `TaktRehearsalCoach`. Coverage comes from saved
 talking points, or from the speaker note and title when a plan has no talking points.
@@ -110,18 +112,13 @@ The EVT-0 factory prototype pack is in
 Settings can pick the listening engine. First use may download model weights; meeting
 audio is never uploaded. Open-source notices are in [`docs/ThirdPartyNotices.md`](docs/ThirdPartyNotices.md).
 
-**Local child-model slot (not installed):** `TaktMeetingInterpreterSlot` keeps the
-deterministic rooted interpreter as the default and fallback. A later on-device child
-model can plug in through `TaktLocalChildMeetingInterpreting`. It receives the meeting
-record, prior knowledge cards, and `TaktMeetingTools`, and it can list and invoke those
-tools by name through `TaktMeetingToolDispatcher` (verbatim lines, turns, speakers,
-search, surrounding context, languages, quotes, prior knowledge). Model notes are kept
-only when every decision, action, and question cites a captured line and speaker label;
-otherwise the rooted interpreter runs. After a successful interpretation, knowledge
-cards are written only from grounded notes. A future model may propose extra cards;
-they are accepted only when the note is in the transcript or matches a card already
-stored on this iPhone. No child model ships in this build. Meeting audio never leaves
-the iPhone.
+**On-device meeting model:** `TaktMeetingInterpreterSlot` keeps the deterministic
+rooted interpreter as the fallback. When the Foundation Model is available,
+`TaktFoundationMeetingInterpreter` reads the verbatim transcript on this iPhone and
+cites captured lines. Model notes are kept only when every decision, action, and
+question cites a captured line and speaker label; otherwise the rooted interpreter
+runs. After a successful interpretation, knowledge cards are written only from
+grounded notes. Meeting audio never leaves the iPhone.
 
 ## Public site
 

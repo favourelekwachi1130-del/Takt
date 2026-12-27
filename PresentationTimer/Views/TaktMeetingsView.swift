@@ -4,6 +4,7 @@ import UIKit
 struct TaktMeetingsView: View {
     @EnvironmentObject private var store: TaktMeetingStore
     @EnvironmentObject private var assistant: TaktMeetingAssistant
+    @AppStorage(TaktUserSettings.displayNameKey) private var displayName = ""
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.taktOpenSettings) private var openSettings
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -99,6 +100,7 @@ struct TaktMeetingsView: View {
                 }
             }
             if includeHistory {
+                assignedTasksSection
                 if !store.knowledge.isEmpty {
                     knowledgeSection
                 }
@@ -172,6 +174,41 @@ struct TaktMeetingsView: View {
         } footer: {
             if includeActions {
                 Text("Audio stays on this iPhone. Start after the room knows you are listening. Stop and Interpret opens the recap.")
+            }
+        }
+    }
+
+    @ViewBuilder
+    private var assignedTasksSection: some View {
+        let name = displayName.trimmingCharacters(in: .whitespacesAndNewlines)
+        let tasks = TaktAssignedTaskFinder.tasks(in: store.meetings, yourName: name)
+        Section("Your tasks") {
+            if name.isEmpty {
+                Text("Set your name in Settings. Tasks assigned to that name are listed from the meeting transcript.")
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+            } else if tasks.isEmpty {
+                Text("No captured action is assigned to \(name).")
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+            } else {
+                ForEach(tasks) { task in
+                    Button {
+                        selected = store.meetings.first { $0.id == task.meetingID }
+                    } label: {
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text(task.text)
+                                .font(.subheadline)
+                                .foregroundStyle(.primary)
+                            Text("\(task.meetingTitle) · \(task.sourceLabel)")
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                            Text(task.assignedBecause)
+                                .font(.caption2)
+                                .foregroundStyle(.secondary)
+                        }
+                    }
+                }
             }
         }
     }

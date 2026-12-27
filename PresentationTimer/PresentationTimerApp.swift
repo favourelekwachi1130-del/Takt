@@ -18,7 +18,13 @@ struct PresentationTimerApp: App {
         _timerEngine = StateObject(wrappedValue: engine)
         _meetingStore = StateObject(wrappedValue: store)
         _microphoneGate = StateObject(wrappedValue: gate)
-        _meetingAssistant = StateObject(wrappedValue: TaktMeetingAssistant(store: store, microphoneGate: gate))
+        _meetingAssistant = StateObject(
+            wrappedValue: TaktMeetingAssistant(
+                store: store,
+                interpreterSlot: TaktMeetingInterpreterSlot(child: TaktFoundationMeetingInterpreter()),
+                microphoneGate: gate
+            )
+        )
         let coach = TaktRehearsalCoach(
             engine: engine,
             transcriber: TaktSpeechEngines.makeDefault(),

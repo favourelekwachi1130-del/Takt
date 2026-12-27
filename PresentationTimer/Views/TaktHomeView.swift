@@ -5,6 +5,8 @@ struct TaktHomeView: View {
     @EnvironmentObject private var presetStore: PresetStore
     @EnvironmentObject private var timerEngine: TimerEngine
     @EnvironmentObject private var sessionStats: SessionStats
+    @EnvironmentObject private var meetingStore: TaktMeetingStore
+    @AppStorage(TaktUserSettings.displayNameKey) private var displayName = ""
     @Environment(\.taktLaunchPresentation) private var launchPresentation
     @Environment(\.taktOpenTimerFullScreen) private var openTimerFullScreen
     @Environment(\.taktSelectTab) private var selectTab
@@ -61,9 +63,7 @@ struct TaktHomeView: View {
                 statInfoSheetContent(sheet)
             }
             .sheet(isPresented: $showPitchBrief) {
-                TaktPitchBriefView { preset in
-                    path.append(preset.id)
-                }
+                TaktPitchBriefView()
             }
             .onReceive(Timer.publish(every: 1, on: .main, in: .common).autoconnect()) { _ in
                 if hasActiveSession {
@@ -95,12 +95,13 @@ struct TaktHomeView: View {
                 }
 
                 recentTalksSection
+                assignedTasksSection
 
                 Section {
                     Button("Listen in a Meeting") {
                         selectTab?(2)
                     }
-                    Button("Draft a Pitch") {
+                    Button("Upload a Presentation") {
                         showPitchBrief = true
                     }
                 }
@@ -211,6 +212,12 @@ struct TaktHomeView: View {
 
                 if includeActions {
                     startTalkButton(preset)
+                    if !preset.segments.allSatisfy(\.talkingPoints.isEmpty) {
+                        Button("Rehearse this pitch") {
+                            TaktUserSettings.beginGeneratedPitchRehearsal()
+                            launchPresentation?(preset)
+                        }
+                    }
                     Button("Edit Plan") {
                         path.append(preset.id)
                     }
@@ -284,6 +291,36 @@ struct TaktHomeView: View {
     private func recapLine(_ recap: TaktTalkRecapRecord) -> String {
         let when = recap.finishedAt.formatted(date: .abbreviated, time: .shortened)
         return "\(when) · \(TaktTimeDisplay.elapsedClock(recap.wallSeconds)) · planned \(TaktTimeDisplay.elapsedClock(recap.plannedSeconds))"
+    }
+
+    @ViewBuilder
+    private var assignedTasksSection: some View {
+        let name = displayName.trimmingCharacters(in: .whitespacesAndNewlines)
+        let tasks = TaktAssignedTaskFinder.tasks(in: meetingStore.meetings, yourName: name)
+        Section("Your tasks") {
+            if name.isEmpty {
+                Text("Set your name in Settings. Takt then lists meeting tasks assigned to that name.")
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+            } else if tasks.isEmpty {
+                Text("No meeting task is assigned to \(name) yet.")
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+            } else {
+                ForEach(tasks.prefix(5)) { task in
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(task.text)
+                            .font(.subheadline)
+                        Text("\(task.meetingTitle) · \(task.assignedBecause)")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
+                }
+                Button("Open Meetings") {
+                    selectTab?(2)
+                }
+            }
+        }
     }
 
     private var otherPlansSection: some View {

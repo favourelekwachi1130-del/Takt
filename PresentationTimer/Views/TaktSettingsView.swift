@@ -13,6 +13,7 @@ struct TaktSettingsView: View {
     @AppStorage(TaktUserSettings.startCountdownRitualKey) private var countdownBeforeStart = true
     @AppStorage("askAboutFocusBeforeTalk") private var askAboutFocusBeforeTalk = false
     @AppStorage(TaktUserSettings.speechEngineKey) private var speechEngineRaw = TaktSpeechEngineKind.automatic.rawValue
+    @AppStorage(TaktUserSettings.displayNameKey) private var displayName = ""
 
     @AppStorage(TaktUserSettings.hapticIntensityKey) private var hapticRaw = TaktUserSettings.HapticIntensity.medium.rawValue
     @AppStorage(TaktUserSettings.cueSoundsEnabledKey) private var cueSounds = false
@@ -138,6 +139,15 @@ struct TaktSettingsView: View {
     var body: some View {
         NavigationStack {
             Form {
+                Section {
+                    TextField("Your name", text: $displayName)
+                        .textContentType(.name)
+                } header: {
+                    Text("You")
+                } footer: {
+                    Text("Meeting tasks use this name. Name a speaker in the transcript with the same name so lines you spoke can be matched. Takt does not identify people from voice.")
+                }
+
                 Section {
                     Toggle("Countdown before start", isOn: $countdownBeforeStart)
                         .tint(TaktTheme.accent)

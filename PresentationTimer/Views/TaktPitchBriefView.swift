@@ -4,6 +4,7 @@ import UniformTypeIdentifiers
 struct TaktPitchBriefView: View {
     @EnvironmentObject private var presetStore: PresetStore
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.taktLaunchPresentation) private var launchPresentation
 
     @State private var topic = ""
     @State private var audience = ""
@@ -15,12 +16,17 @@ struct TaktPitchBriefView: View {
     @State private var isImporting = false
     @State private var errorMessage: String?
     @State private var presentation: TaktAnalyzedPresentation?
+    @State private var composedPreset: Preset?
+    @State private var composedDeck: TaktPitchDeck?
 
     var onCreated: ((Preset) -> Void)? = nil
 
     var body: some View {
         NavigationStack {
             Form {
+                if let composedPreset, let composedDeck {
+                    composedSection(preset: composedPreset, deck: composedDeck)
+                }
                 Section("Presentation") {
                     Button(presentation == nil ? "Choose Presentation" : "Replace Presentation") {
                         isImporting = true
@@ -77,7 +83,7 @@ struct TaktPitchBriefView: View {
                     Button("Cancel", systemImage: "xmark") { dismiss() }
                 }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Compose", systemImage: "text.badge.plus") {
+                    Button(composedPreset == nil ? "Compose" : "Compose Again", systemImage: "text.badge.plus") {
                         Task { await compose() }
                     }
                     .disabled(!canCompose)
@@ -147,10 +153,42 @@ struct TaktPitchBriefView: View {
             let deck = try await TaktPitchDeckComposer(writer: TaktOnDevicePitchWriter()).composeDeck(for: brief)
             let preset = Preset(pitchDeck: deck, name: topic)
             presetStore.upsert(preset)
+            composedDeck = deck
+            composedPreset = preset
             onCreated?(preset)
-            dismiss()
         } catch {
             errorMessage = "The pitch could not be composed. Try a longer talk or fewer slides."
+        }
+    }
+
+    @ViewBuilder
+    private func composedSection(preset: Preset, deck: TaktPitchDeck) -> some View {
+        Section("Generated pitch") {
+            Text("\(preset.segments.count) slides · \(TaktTimeDisplay.elapsedClock(preset.plannedDuration))")
+                .foregroundStyle(.secondary)
+            ForEach(deck.slides, id: \.index) { pitch in
+                let seconds = deck.pacing.allocations.first(where: { $0.index == pitch.index })?.seconds ?? 0
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(pitch.title)
+                        .font(.headline)
+                    Text("Target ~\(TaktTimeDisplay.elapsedClock(TimeInterval(seconds)))")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                    Text(pitch.hook)
+                        .font(.subheadline)
+                    ForEach(pitch.talkingPoints, id: \.self) { point in
+                        Text(point)
+                            .font(.footnote)
+                            .foregroundStyle(.secondary)
+                    }
+                }
+            }
+            Button("Rehearse this pitch") {
+                TaktUserSettings.beginGeneratedPitchRehearsal()
+                dismiss()
+                launchPresentation?(preset)
+            }
+            .buttonStyle(.borderedProminent)
         }
     }
 }
