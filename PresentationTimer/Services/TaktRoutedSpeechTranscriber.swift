@@ -73,18 +73,36 @@ final class TaktRoutedSpeechTranscriber: TaktSpeechTranscribing, @unchecked Send
         progress: (@Sendable (Double) -> Void)?
     ) async throws -> [TaktTranscriptChunk] {
         let engines = try await enginesForFileReread()
+        let roles = TaktSpeechEngineQualityBar.roles(
+            availability: availabilityProvider(),
+            measurements: measurementsProvider()
+        )
         var lastError: Error?
+        var byKind: [TaktSpeechEngineKind: [TaktTranscriptChunk]] = [:]
         for engine in engines {
             do {
                 try await prepareIfNeeded(engine.preparing)
-                cache.store(engine.transcriber, kind: engine.kind, preference: preferenceProvider())
                 let lines = try await engine.transcriber.transcribeRecordingLines(at: url, progress: progress)
                 if !lines.isEmpty {
-                    return lines
+                    byKind[engine.kind] = lines
                 }
             } catch {
                 lastError = error
             }
+        }
+        let combined = TaktTranscriptAssembly.combine(
+            words: byKind[roles.words] ?? [],
+            timing: byKind[roles.timing] ?? [],
+            speakerTiming: byKind[roles.speakerTiming] ?? []
+        )
+        if !combined.isEmpty {
+            if let wordEngine = engines.first(where: { $0.kind == roles.words }) {
+                cache.store(wordEngine.transcriber, kind: roles.words, preference: preferenceProvider())
+            }
+            return combined
+        }
+        if let first = byKind.first {
+            return first.value
         }
         if let lastError, engines.isEmpty == false {
             // Empty reread keeps the live transcript. A hard failure on the

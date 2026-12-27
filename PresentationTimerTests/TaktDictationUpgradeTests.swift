@@ -119,6 +119,33 @@ final class TaktDictationUpgradeTests: XCTestCase {
         )
     }
 
+    func testWordEngineKeepsItsTextAndBorrowsSpeakerTimes() {
+        let words = [
+            TaktTranscriptChunk(
+                text: "Kickoff is Monday morning.",
+                isFinal: true,
+                audioOffset: 0.2,
+                audioEnd: 1.4
+            )
+        ]
+        let speakers = [
+            TaktTranscriptChunk(
+                text: "different words stay unused",
+                isFinal: true,
+                audioOffset: 0.1,
+                audioEnd: 1.6
+            )
+        ]
+        let combined = TaktTranscriptAssembly.combine(
+            words: words,
+            timing: [],
+            speakerTiming: speakers
+        )
+        XCTAssertEqual(combined.map(\.text), ["Kickoff is Monday morning."])
+        XCTAssertEqual(combined[0].audioOffset ?? -1, 0.1, accuracy: 0.0001)
+        XCTAssertEqual(combined[0].audioEnd ?? -1, 1.6, accuracy: 0.0001)
+    }
+
     private func speechLike(frequency: Double, seconds: Double) -> [Float] {
         let rate = TaktVoiceAnalyzer.sampleRate
         let count = Int(rate * seconds)

@@ -249,33 +249,72 @@ enum TaktSpeechEngineMeasurements {
     }
 }
 
-/// Quality bar for automatic order and fallbacks.
-enum TaktSpeechEngineQualityBar {
-    /// A fallback may stay only when its WER is within this of the strongest loaded engine.
-    static let wordErrorSlack = 0.08
+/// Engines that each won one listening measure. They work together.
+/// A weaker word score does not remove an engine that won timing or speakers.
+struct TaktSpeechEngineRoles: Equatable, Sendable {
+    var words: TaktSpeechEngineKind
+    var timing: TaktSpeechEngineKind
+    var speakerTiming: TaktSpeechEngineKind
 
-    static func meetsTiming(_ kind: TaktSpeechEngineKind, measurement: TaktSpeechEngineMeasurement?) -> Bool {
-        if let measurement {
-            return measurement.timedLineCoverage > 0
+    var uniqueEngines: [TaktSpeechEngineKind] {
+        var seen: [TaktSpeechEngineKind] = []
+        for kind in [words, timing, speakerTiming] where !seen.contains(kind) {
+            seen.append(kind)
         }
-        return kind.emitsTimedLines
+        return seen
+    }
+}
+
+/// Picks the engine for each measure. No single ranking drops the others.
+enum TaktSpeechEngineQualityBar {
+    static func roles(
+        availability: TaktSpeechEngineAvailability,
+        measurements: [TaktSpeechEngineMeasurement]
+    ) -> TaktSpeechEngineRoles {
+        let eligible = TaktSpeechEngineSelector.provisionalOrder(availability: availability)
+        let loaded = measurements.filter { $0.loaded && eligible.contains($0.kind) }
+        let words = winner(
+            loaded,
+            eligible: eligible,
+            provisional: eligible.first ?? .whisperKit
+        ) { lhs, rhs in
+            if lhs.wordErrorRate != rhs.wordErrorRate {
+                return lhs.wordErrorRate < rhs.wordErrorRate
+            }
+            return lhs.timedLineCoverage > rhs.timedLineCoverage
+        }
+        let timingDefault = eligible.contains(.speechAnalyzer) ? TaktSpeechEngineKind.speechAnalyzer : (eligible.first ?? .whisperKit)
+        let timing = winner(
+            loaded.filter { $0.timedLineCoverage > 0 },
+            eligible: eligible,
+            provisional: timingDefault
+        ) { lhs, rhs in
+            if lhs.timedLineCoverage != rhs.timedLineCoverage {
+                return lhs.timedLineCoverage > rhs.timedLineCoverage
+            }
+            return lhs.wordErrorRate < rhs.wordErrorRate
+        }
+        let speakerTiming = winner(
+            loaded,
+            eligible: eligible,
+            provisional: timing
+        ) { lhs, rhs in
+            if lhs.speakerStability != rhs.speakerStability {
+                return lhs.speakerStability > rhs.speakerStability
+            }
+            return lhs.timedLineCoverage > rhs.timedLineCoverage
+        }
+        return TaktSpeechEngineRoles(words: words, timing: timing, speakerTiming: speakerTiming)
     }
 
-    static func fallbackAllowed(
-        _ kind: TaktSpeechEngineKind,
-        strongest: TaktSpeechEngineMeasurement?,
-        measurement: TaktSpeechEngineMeasurement?
-    ) -> Bool {
-        guard meetsTiming(kind, measurement: measurement) else { return false }
-        guard let strongest else {
-            // No measured WER yet: keep a timed engine, never invent a score.
-            return kind.emitsTimedLines
-        }
-        // Once a Mac stress run has scores, an unmeasured engine has not
-        // matched that quality and cannot stay in the fallback chain.
-        guard let measurement else { return false }
-        return measurement.timedLineCoverage > 0
-            && measurement.wordErrorRate <= strongest.wordErrorRate + wordErrorSlack
+    private static func winner(
+        _ loaded: [TaktSpeechEngineMeasurement],
+        eligible: [TaktSpeechEngineKind],
+        provisional: TaktSpeechEngineKind,
+        better: (TaktSpeechEngineMeasurement, TaktSpeechEngineMeasurement) -> Bool
+    ) -> TaktSpeechEngineKind {
+        guard let best = loaded.min(by: better) else { return provisional }
+        return eligible.contains(best.kind) ? best.kind : provisional
     }
 }
 
@@ -297,31 +336,9 @@ enum TaktSpeechEngineSelector {
         return order
     }
 
-    /// Strongest measured engine first when scores exist. Otherwise the provisional order.
-    static func rankedOrder(
-        availability: TaktSpeechEngineAvailability,
-        measurements: [TaktSpeechEngineMeasurement] = TaktSpeechEngineMeasurements.recorded
-    ) -> [TaktSpeechEngineKind] {
-        let loaded = measurements.filter(\.loaded)
-        guard !loaded.isEmpty else {
-            return provisionalOrder(availability: availability)
-        }
-        let ranked = loaded.sorted { lhs, rhs in
-            if lhs.wordErrorRate != rhs.wordErrorRate {
-                return lhs.wordErrorRate < rhs.wordErrorRate
-            }
-            return lhs.timedLineCoverage > rhs.timedLineCoverage
-        }
-        var order = ranked.map(\.kind)
-        for kind in provisionalOrder(availability: availability) where !order.contains(kind) {
-            order.append(kind)
-        }
-        return order
-    }
-
-    /// Candidate engines in try-order for `preference`. Automatic and explicit
-    /// local picks still keep a quality-bar fallback so a missing model download
-    /// does not strand listening.
+    /// Live start order. The word-measure engine listens first. Other engines
+    /// stay available when that model cannot load. They are not dropped for a
+    /// weaker word score, because timing and speakers are separate measures.
     static func candidateOrder(
         for preference: TaktSpeechEngineKind,
         availability: TaktSpeechEngineAvailability = .current(),
@@ -329,50 +346,28 @@ enum TaktSpeechEngineSelector {
     ) -> [TaktSpeechEngineKind] {
         switch preference.pickerValue {
         case .automatic, .fluidAudio, .whisperKit, .speechAnalyzer:
-            return qualityFiltered(
-                rankedOrder(availability: availability, measurements: measurements),
+            let roles = TaktSpeechEngineQualityBar.roles(
                 availability: availability,
                 measurements: measurements
             )
+            var order = roles.uniqueEngines
+            for kind in provisionalOrder(availability: availability) where !order.contains(kind) {
+                order.append(kind)
+            }
+            return order.filter { kind in
+                if kind == .appleOnDevice,
+                   availability.osMajorVersion >= 26,
+                   availability.speechAnalyzerAvailable {
+                    return false
+                }
+                return true
+            }
         case .appleOnDevice:
             if availability.osMajorVersion >= 26, availability.speechAnalyzerAvailable {
                 return [.speechAnalyzer]
             }
             return [.appleOnDevice]
         }
-    }
-
-    /// Strongest engine, then later engines that still meet the quality bar.
-    static func qualityFiltered(
-        _ order: [TaktSpeechEngineKind],
-        availability: TaktSpeechEngineAvailability,
-        measurements: [TaktSpeechEngineMeasurement]
-    ) -> [TaktSpeechEngineKind] {
-        let loadedMeasurements = measurements.filter(\.loaded)
-        let strongest = loadedMeasurements.min(by: { $0.wordErrorRate < $1.wordErrorRate })
-        var kept: [TaktSpeechEngineKind] = []
-        for kind in order {
-            if kind == .appleOnDevice,
-               availability.osMajorVersion >= 26,
-               availability.speechAnalyzerAvailable {
-                continue
-            }
-            let measurement = loadedMeasurements.first { $0.kind == kind }
-            if kept.isEmpty {
-                if TaktSpeechEngineQualityBar.meetsTiming(kind, measurement: measurement) {
-                    kept.append(kind)
-                }
-                continue
-            }
-            if TaktSpeechEngineQualityBar.fallbackAllowed(
-                kind,
-                strongest: strongest,
-                measurement: measurement
-            ) {
-                kept.append(kind)
-            }
-        }
-        return kept
     }
 
     /// Engines that can even be attempted given linkage and Apple availability.
@@ -434,8 +429,9 @@ enum TaktSpeechEngineSelector {
         return Array(linked.suffix(from: linked.index(after: index)))
     }
 
-    /// Stop-time reread: the engine that listened, then any stronger engine.
-    /// A weaker engine is never asked for the first non-empty result.
+    /// Stop-time reread runs every engine that won a measure, plus the engine
+    /// that listened. The transcripts are combined. A later engine does not
+    /// replace the word engine's text just because it returned words.
     static func rereadOrder(
         listened: TaktSpeechEngineKind?,
         preference: TaktSpeechEngineKind,
@@ -447,10 +443,18 @@ enum TaktSpeechEngineSelector {
             availability: availability,
             measurements: measurements
         )
-        guard let listened, let index = linked.firstIndex(of: listened) else {
-            return linked
+        let roles = TaktSpeechEngineQualityBar.roles(
+            availability: availability,
+            measurements: measurements
+        )
+        var order = roles.uniqueEngines.filter { linked.contains($0) }
+        if let listened, linked.contains(listened), !order.contains(listened) {
+            order.insert(listened, at: 0)
         }
-        return Array(linked.prefix(through: index))
+        for kind in linked where !order.contains(kind) {
+            order.append(kind)
+        }
+        return order
     }
 }
 

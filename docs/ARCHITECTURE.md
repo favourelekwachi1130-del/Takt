@@ -88,21 +88,21 @@ Dependencies point DOWN only. Domain never imports SwiftUI or talks to the syste
    that the opening was kept.
    The MagSafe source runs only when the Takt listener is the current audio input; a
    missing accessory fails closed and never falls back to the phone mic. The transcript is verbatim speech in the language
-   that was spoken. Automatic listening prefers the stronger measured local
-   engine when the device can load it. Production ranking is the measured order
-   from the listener stress harness: word error rate, timed-line coverage, and
-   speaker stability. Unit tests and the stress harness run on a Mac with Xcode.
-   `scripts/stress_listener.sh` scores each engine and records those scores.
-   Until that Mac run records scores, the shipped order is provisional:
-   WhisperKit, then SpeechAnalyzer on iOS 26 when that path can run, then
-   FluidAudio, then Apple on-device speech on iOS 17 through 25. A fallback
-   stays only when its measured word error rate is within 0.08 of the strongest
-   engine that loaded and its lines carry audio times. On iOS 26, SFSpeechRecognizer
-   is not a fallback when SpeechAnalyzer is available. It remains the Apple path
-   on a locale where neither SpeechTranscriber nor DictationTranscriber can run. If the stronger engine
-   already produced speech, a later failure does not replace that transcript.
-   Stop-time CAF reread uses the same engine that listened, or a stronger one.
-   If no engine meets the bar, listening fails closed. Meeting audio never leaves
+   that was spoken. Engines work together by measure, from the listener stress
+   harness: the lowest word error rate supplies the words, the highest timed-line
+   coverage supplies line times, and the highest speaker stability supplies the
+   spans used to place speakers. A weaker word score does not remove an engine
+   that won timing or speakers. Unit tests and the stress harness run on a Mac
+   with Xcode. `scripts/stress_listener.sh` scores each engine and records those
+   scores. Until that Mac run records scores, WhisperKit supplies the words,
+   SpeechAnalyzer supplies times on iOS 26 when that path can run, and FluidAudio
+   stays available. Apple on-device speech is used on iOS 17 through 25, and on
+   an iOS 26 locale that neither SpeechTranscriber nor DictationTranscriber can
+   cover. On iOS 26, SFSpeechRecognizer is not used when SpeechAnalyzer is
+   available. If the listening engine already produced speech, a later failure
+   does not replace that transcript. Stop-time CAF reread runs each engine that
+   won a measure and combines them. Line text stays from the word engine.
+   If no local engine can load, listening fails closed. Meeting audio never leaves
    the iPhone. Engines that detect language tag each line. When an engine does not,
    on-device text detection may name the language of that line. Unknown stays
    unknown rather than translating. One locale lane runs at a time, chosen by

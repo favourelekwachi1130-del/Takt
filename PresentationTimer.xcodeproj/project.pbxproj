@@ -139,6 +139,7 @@ objects = {
 		A100000000000000000000C7 /* TaktSpeechAnalyzerTranscriber.swift in Sources */ = {isa = PBXBuildFile; fileRef = B100000000000000000000C7 /* TaktSpeechAnalyzerTranscriber.swift */; };
 		A100000000000000000000C8 /* TaktLocaleLane.swift in Sources */ = {isa = PBXBuildFile; fileRef = B100000000000000000000C8 /* TaktLocaleLane.swift */; };
 		A100000000000000000000C9 /* TaktDictationUpgradeTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B100000000000000000000C9 /* TaktDictationUpgradeTests.swift */; };
+		A100000000000000000000CA /* TaktTranscriptAssembly.swift in Sources */ = {isa = PBXBuildFile; fileRef = B100000000000000000000CA /* TaktTranscriptAssembly.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -272,6 +273,7 @@ objects = {
 		B100000000000000000000C7 /* TaktSpeechAnalyzerTranscriber.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TaktSpeechAnalyzerTranscriber.swift; sourceTree = "<group>"; };
 		B100000000000000000000C8 /* TaktLocaleLane.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TaktLocaleLane.swift; sourceTree = "<group>"; };
 		B100000000000000000000C9 /* TaktDictationUpgradeTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TaktDictationUpgradeTests.swift; sourceTree = "<group>"; };
+		B100000000000000000000CA /* TaktTranscriptAssembly.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TaktTranscriptAssembly.swift; sourceTree = "<group>"; };
 		C10000000000000000000004 /* PresentationTimerUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = PresentationTimerUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
@@ -400,6 +402,7 @@ objects = {
 				B100000000000000000000BB /* TaktVoiceAnalyzer.swift */,
 				B100000000000000000000BE /* TaktListenerStress.swift */,
 				B100000000000000000000C8 /* TaktLocaleLane.swift */,
+				B100000000000000000000CA /* TaktTranscriptAssembly.swift */,
 				B100000000000000000000C2 /* TaktWindowLayout.swift */,
 				B10000000000000000000085 /* TaktCoachDeck.swift */,
 			);
@@ -792,6 +795,7 @@ objects = {
 				A100000000000000000000BB /* TaktVoiceAnalyzer.swift in Sources */,
 				A100000000000000000000BE /* TaktListenerStress.swift in Sources */,
 				A100000000000000000000C8 /* TaktLocaleLane.swift in Sources */,
+				A100000000000000000000CA /* TaktTranscriptAssembly.swift in Sources */,
 				A100000000000000000000C2 /* TaktWindowLayout.swift in Sources */,
 				A100000000000000000000B6 /* TaktLiveTalkStore.swift in Sources */,
 				A100000000000000000000B9 /* TaktLiveListenStore.swift in Sources */,

@@ -59,34 +59,41 @@ final class TaktSpeechEngineTests: XCTestCase {
         )
     }
 
-    func testFallbackBelowTheQualityBarIsNotSelected() {
+    func testEnginesWinDifferentMeasuresAndStayTogether() {
         let measurements = [
-            TaktSpeechEngineMeasurement(kind: .whisperKit, wordErrorRate: 0.10, timedLineCoverage: 1, speakerStability: 0.9, loaded: true),
-            TaktSpeechEngineMeasurement(kind: .fluidAudio, wordErrorRate: 0.22, timedLineCoverage: 1, speakerStability: 0.8, loaded: true),
-            TaktSpeechEngineMeasurement(kind: .speechAnalyzer, wordErrorRate: 0.12, timedLineCoverage: 0, speakerStability: 0.9, loaded: true)
+            TaktSpeechEngineMeasurement(kind: .whisperKit, wordErrorRate: 0.10, timedLineCoverage: 0.4, speakerStability: 0.7, loaded: true),
+            TaktSpeechEngineMeasurement(kind: .fluidAudio, wordErrorRate: 0.22, timedLineCoverage: 0.6, speakerStability: 0.95, loaded: true),
+            TaktSpeechEngineMeasurement(kind: .speechAnalyzer, wordErrorRate: 0.18, timedLineCoverage: 1, speakerStability: 0.8, loaded: true)
         ]
+        let roles = TaktSpeechEngineQualityBar.roles(
+            availability: ios26Analyzer,
+            measurements: measurements
+        )
+        XCTAssertEqual(roles.words, .whisperKit)
+        XCTAssertEqual(roles.timing, .speechAnalyzer)
+        XCTAssertEqual(roles.speakerTiming, .fluidAudio)
         let order = TaktSpeechEngineSelector.candidateOrder(
             for: .automatic,
             availability: ios26Analyzer,
             measurements: measurements
         )
         XCTAssertEqual(order.first, .whisperKit)
-        XCTAssertFalse(order.contains(.fluidAudio), "WER more than 0.08 worse than the strongest engine")
-        XCTAssertFalse(order.contains(.speechAnalyzer), "Untimed lines miss the quality bar")
+        XCTAssertTrue(order.contains(.fluidAudio))
+        XCTAssertTrue(order.contains(.speechAnalyzer))
     }
 
-    func testUnmeasuredFallbackIsDroppedOnceMacScoresExist() {
+    func testUnmeasuredEngineStillJoinsForAMeasureItCanSupply() {
         let measurements = [
-            TaktSpeechEngineMeasurement(kind: .whisperKit, wordErrorRate: 0.10, timedLineCoverage: 1, speakerStability: 0.9, loaded: true),
-            TaktSpeechEngineMeasurement(kind: .speechAnalyzer, wordErrorRate: 0.12, timedLineCoverage: 1, speakerStability: 0.9, loaded: true)
+            TaktSpeechEngineMeasurement(kind: .whisperKit, wordErrorRate: 0.10, timedLineCoverage: 1, speakerStability: 0.9, loaded: true)
         ]
         let order = TaktSpeechEngineSelector.candidateOrder(
             for: .automatic,
             availability: ios26Analyzer,
             measurements: measurements
         )
-        XCTAssertEqual(order, [.whisperKit, .speechAnalyzer])
-        XCTAssertFalse(order.contains(.fluidAudio), "An engine with no Mac score has not matched the quality bar")
+        XCTAssertTrue(order.contains(.whisperKit))
+        XCTAssertTrue(order.contains(.speechAnalyzer))
+        XCTAssertTrue(order.contains(.fluidAudio))
     }
 
     func testSFSpeechRecognizerAbsentFromIOS26ChainWhenAnalyzerIsAvailable() {
