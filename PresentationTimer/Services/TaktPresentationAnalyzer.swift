@@ -179,13 +179,11 @@ enum TaktPresentationAnalyzer {
             return ""
         }
         let range = NSRange(xml.startIndex..<xml.endIndex, in: xml)
-        return regex.matches(in: xml, options: [], range: range).compactMap { match in
+        let pieces: [String] = regex.matches(in: xml, options: [], range: range).compactMap { match in
             guard let inner = Range(match.range(at: 1), in: xml) else { return nil }
-            return decodeXML(String(xml[inner]))
+            return decodeXML(String(xml[inner])).trimmingCharacters(in: .whitespacesAndNewlines)
         }
-        .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
-        .filter { !$0.isEmpty }
-        .joined(separator: "\n")
+        return pieces.filter { !$0.isEmpty }.joined(separator: "\n")
     }
 
     private static func decodeXML(_ text: String) -> String {
