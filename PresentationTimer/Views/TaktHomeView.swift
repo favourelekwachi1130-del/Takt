@@ -421,6 +421,11 @@ struct TaktHomeView: View {
     }
 
     private func refreshOfficeBriefing() {
+        officeModel.reindex(
+            meetings: meetingStore.meetings,
+            knowledge: meetingStore.knowledge,
+            presets: presetStore.presets
+        )
         officeModel.refresh(
             meetings: meetingStore.meetings,
             presets: presetStore.presets,

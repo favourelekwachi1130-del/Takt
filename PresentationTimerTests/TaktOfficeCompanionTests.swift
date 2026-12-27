@@ -127,6 +127,90 @@ final class TaktOfficeCompanionTests: XCTestCase {
         XCTAssertEqual(TaktOfficeModel.shared.briefing.nextAction, .openMeetings)
     }
 
+    func testGroundingRejectsAnInventedNumber() {
+        let slide = TaktPitchSlide(index: 0, title: "Retention", text: "Week-two return is 41%.")
+        let dirty = TaktSlidePitch(
+            index: 0,
+            title: "Retention",
+            role: .core,
+            hook: "Land this: week-two return is 87%.",
+            talkingPoints: ["Week-two return is 41%.", "Churn fell to 12%."],
+            transition: ""
+        )
+        let grounded = TaktOfficeGrounding.ground(dirty, slide: slide)
+        XCTAssertFalse(grounded.hook.contains("87%"))
+        XCTAssertTrue(grounded.hook.contains("41%"))
+        XCTAssertEqual(grounded.talkingPoints.filter { $0.contains("12%") }, [])
+        XCTAssertTrue(grounded.talkingPoints.contains { $0.contains("41%") })
+    }
+
+    func testPitchKeepsARememberedLineOnlyWhenTheSlideOverlaps() async throws {
+        var index = TaktOfficeIndex()
+        index.ingest(
+            knowledge: [
+                TaktKnowledgeCard(
+                    id: UUID(),
+                    topic: "Launch review",
+                    note: "Fund one rehearsal coach.",
+                    meetingID: UUID(),
+                    learnedAt: Date(timeIntervalSince1970: 1_700_000_000),
+                    hitCount: 1
+                ),
+                TaktKnowledgeCard(
+                    id: UUID(),
+                    topic: "Facilities",
+                    note: "Jordan will book the room.",
+                    meetingID: UUID(),
+                    learnedAt: Date(timeIntervalSince1970: 1_700_000_000),
+                    hitCount: 1
+                ),
+            ]
+        )
+        let brief = TaktPitchBrief(
+            topic: "Takt",
+            slides: [
+                TaktPitchSlide(index: 0, title: "The ask", text: "Fund one rehearsal coach."),
+            ],
+            totalSeconds: 60
+        )
+        let pitches = try await TaktOfficeRuntime.writePitch(for: brief, index: index)
+        XCTAssertTrue(pitches[0].talkingPoints.contains { $0.contains("rehearsal coach") })
+        XCTAssertFalse(pitches[0].talkingPoints.contains { $0.contains("Jordan") })
+        XCTAssertFalse(pitches[0].hook.contains("87%"))
+    }
+
+    func testOfficeInterpreterReadsMeetingToolsAndStaysGrounded() {
+        let meeting = meeting(
+            lines: [
+                ("We decided to ship the listener in March.", "Priya"),
+                ("Alex will send the legal note by Friday.", "Priya"),
+            ]
+        )
+        let request = TaktMeetingInterpretationRequest(meeting: meeting, knowledge: [])
+        let interpretation = TaktOfficeRuntime.interpret(request: request, yourName: "Alex")
+        XCTAssertEqual(interpretation.actions.map(\.text), ["Alex will send the legal note by Friday."])
+        XCTAssertTrue(interpretation.summary.contains("Assigned to Alex:"))
+        XCTAssertTrue(interpretation.decisions.allSatisfy {
+            TaktMeetingInterpretationGate.isGroundedNote($0, in: meeting)
+        })
+        XCTAssertTrue(interpretation.actions.allSatisfy {
+            TaktMeetingInterpretationGate.isGroundedNote($0, in: meeting)
+        })
+    }
+
+    func testNearbyNameAssignsTheNextAction() {
+        let meeting = meeting(
+            lines: [
+                ("Alex, the legal note is still open.", "Priya"),
+                ("I will send the legal note by Friday.", "Priya"),
+            ]
+        )
+        let request = TaktMeetingInterpretationRequest(meeting: meeting, knowledge: [])
+        let interpretation = TaktOfficeRuntime.interpret(request: request, yourName: "Alex")
+        XCTAssertTrue(interpretation.summary.contains("Assigned to Alex:"))
+        XCTAssertTrue(interpretation.summary.contains("I will send the legal note by Friday."))
+    }
+
     func testOfficeMeetingInterpreterRunsAndKeepsCitedActions() async {
         let meeting = meeting(
             lines: [

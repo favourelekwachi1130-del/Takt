@@ -11,7 +11,7 @@ the territory. When they disagree, fix one of them.
 │  — renders state, owns *local* 1 Hz beats, no persistence, no I/O│
 ├──────────────────────────────────────────────────────────────────┤
 │ Application (orchestration, @MainActor)                          │
-│  PresetStore  SessionStats  TaktWidgetSyncService                │
+│  PresetStore  SessionStats  TaktWidgetSyncService  TaktOfficeModel│
 │  NotificationCueScheduler  TaktICloudSyncService                 │
 │  TaktRehearsalCoach (conductor: ears → judgment → mouth)         │
 │  TaktMeetingAssistant  TaktMeetingStore  TaktMagSafeListener     │
@@ -23,7 +23,7 @@ the territory. When they disagree, fix one of them.
 │  TaktCoverageTracker  TaktCoachPolicy  TaktCoachPhrases          │
 │  TaktRAGStore  TaktRAGEmbedder  TaktTextTokens                   │
 │  TaktRootedMeetingInterpreter  TaktKnowledgeLearner              │
-│  TaktOfficeReasoner  TaktOfficeModel                             │
+│  TaktOfficeReasoner  TaktOfficeRuntime  TaktOfficeGrounding      │
 │  TaktMeetingInterpreterSlot  TaktMeetingToolDispatcher           │
 │  TaktMeetingTools  TaktMeetingChat  TaktTranscriptLanguage       │
 │  TaktSpeakerTurns  TaktVoiceAnalyzer  TaktListenerStress         │
@@ -124,10 +124,13 @@ protocol TaktPitchWriterEngine: Sendable {   // WHAT to say on each slide
   or text deck on this iPhone. PDF text comes from PDFKit; a page with almost no text
   is rendered and read with Vision OCR. The extracted title and body land in
   `TaktPitchSlide`. `TaktHeuristicPitchPacingEngine` still assigns the seconds.
-  `TaktOfficeModel` reads each slide for the claim, proof, numbers, ask, and
-  risk, then writes the hook and talking points from that slide text.
+  `TaktOfficeRuntime` indexes slides, meeting lines, and knowledge, writes
+  the pitch, then `TaktOfficeGrounding` drops any hook or point that invents
+  a number or leaves the slide text. A remembered line is kept only when it
+  overlaps that slide. `TaktOfficeModel` is the main-actor facade.
   The office model loads on this iPhone and runs on every supported OS.
-  `TaktAnalyzedPitchWriter` is the writer inside that model.
+  Meeting interpretation reads `TaktMeetingTools` through the dispatcher,
+  then the existing citation gate.
   After launch, the office model interprets a finished meeting that still has
   no recap and writes a Now briefing: what is unfinished, what you own, and
   which pitch has not been rehearsed.

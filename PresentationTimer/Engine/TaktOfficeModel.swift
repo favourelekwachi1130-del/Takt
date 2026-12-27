@@ -1,10 +1,9 @@
 import Combine
 import Foundation
 
-/// Takt's on-device office model. It reads presentations, writes pitches,
-/// interprets meetings, finds tasks assigned to your name, and briefs you
-/// without waiting to be asked. It runs on this iPhone on every supported OS.
-/// Apple's Foundation Model is not required.
+/// Application facade for Takt's office model. Published status and briefing
+/// stay on the main actor. Indexing, writing, interpretation, and grounding
+/// run in `TaktOfficeRuntime`.
 @MainActor
 final class TaktOfficeModel: ObservableObject {
     static let shared = TaktOfficeModel()
@@ -17,6 +16,7 @@ final class TaktOfficeModel: ObservableObject {
 
     @Published private(set) var status: Status = .idle
     @Published private(set) var briefing: TaktOfficeBriefing = .empty
+    private(set) var index = TaktOfficeIndex()
 
     var isReady: Bool { status == .ready }
 
@@ -31,14 +31,13 @@ final class TaktOfficeModel: ObservableObject {
     func prepare() async {
         guard status != .ready else { return }
         status = .preparing
-        // The office model is local code and on-device analyzers. Loading it
-        // does not wait for Apple Intelligence or a network model download.
+        TaktOfficeRuntime.warm()
         status = .ready
     }
 
     func writePitch(for brief: TaktPitchBrief) async throws -> [TaktSlidePitch] {
         await prepare()
-        return try await TaktOfficePitchWriter().writePitch(for: brief)
+        return try await TaktOfficeRuntime.writePitch(for: brief, index: index)
     }
 
     func readDeck(_ slides: [TaktPitchSlide]) -> TaktOfficeDeckRead {
@@ -65,6 +64,7 @@ final class TaktOfficeModel: ObservableObject {
     ) async {
         await prepare()
         let name = yourName.trimmingCharacters(in: .whitespacesAndNewlines)
+        reindex(meetings: store.meetings, knowledge: store.knowledge, presets: presets)
         for meeting in store.meetings where !meeting.isUnfinished && meeting.interpretation == nil && !meeting.lines.isEmpty {
             var interpreted = meeting
             interpreted.interpretation = interpret(
@@ -74,6 +74,7 @@ final class TaktOfficeModel: ObservableObject {
             )
             store.updateInterpretation(interpreted)
         }
+        reindex(meetings: store.meetings, knowledge: store.knowledge, presets: presets)
         refresh(
             meetings: store.meetings,
             presets: presets,
@@ -98,21 +99,39 @@ final class TaktOfficeModel: ObservableObject {
             unfinishedMeetingIDs: unfinishedMeetingIDs
         )
     }
-}
 
-/// Pitch writer that always runs. It reads each slide, then writes a spoken
-/// hook, proof, and handoff from that slide text.
-struct TaktOfficePitchWriter: TaktPitchWriterEngine {
-    var analyzed = TaktAnalyzedPitchWriter()
-
-    func writePitch(for brief: TaktPitchBrief) async throws -> [TaktSlidePitch] {
-        try await analyzed.writePitch(for: brief)
+    func reindex(
+        meetings: [TaktMeetingRecord],
+        knowledge: [TaktKnowledgeCard],
+        presets: [Preset]
+    ) {
+        var next = TaktOfficeIndex()
+        let slides = presets.flatMap { preset in
+            preset.segments.enumerated().map { index, segment in
+                TaktPitchSlide(
+                    index: index,
+                    title: segment.title,
+                    text: ([segment.speakerNote] + segment.talkingPoints).joined(separator: "\n")
+                )
+            }
+        }
+        next.ingest(slides: slides, meetings: meetings, knowledge: knowledge)
+        index = next
     }
 }
 
-/// Meeting interpreter that always runs. Cited notes stay rooted in the
-/// transcript. The summary then names what you own, what is still open,
-/// and a follow-up copied from those cited lines.
+/// Pitch writer that always runs. It reads each slide, retrieves overlapping
+/// office memory, then grounds every line against the slide text.
+struct TaktOfficePitchWriter: TaktPitchWriterEngine {
+    var index = TaktOfficeIndex()
+
+    func writePitch(for brief: TaktPitchBrief) async throws -> [TaktSlidePitch] {
+        try await TaktOfficeRuntime.writePitch(for: brief, index: index)
+    }
+}
+
+/// Meeting interpreter that always runs. It reads the meeting tools, keeps
+/// cited notes rooted in the transcript, and names tasks assigned to your name.
 struct TaktOfficeMeetingInterpreter: TaktMeetingInterpreting, TaktLocalChildMeetingInterpreting {
     var yourName: String?
     var rooted = TaktRootedMeetingInterpreter()
@@ -127,42 +146,45 @@ struct TaktOfficeMeetingInterpreter: TaktMeetingInterpreting, TaktLocalChildMeet
         meeting: TaktMeetingRecord,
         knowledge: [TaktKnowledgeCard]
     ) -> TaktMeetingInterpretation {
-        var interpretation = rooted.interpret(meeting: meeting, knowledge: knowledge)
-        let name = (yourName ?? TaktUserSettings.displayName)
-            .trimmingCharacters(in: .whitespacesAndNewlines)
-        var working = meeting
-        working.interpretation = interpretation
-        let tasks = TaktAssignedTaskFinder.tasks(in: working, yourName: name)
-        var extra: [String] = []
-        if !tasks.isEmpty {
-            extra.append(contentsOf: tasks.map { task in
-                if let due = TaktOfficeReasoner.duePhrase(in: task.text) {
-                    return "Assigned to \(name): \(task.text) (\(due))"
-                }
-                return "Assigned to \(name): \(task.text)"
-            })
-        }
-        if let followUp = TaktOfficeReasoner.followUp(for: working, yourName: name) {
-            extra.append(followUp)
-        }
-        if let prep = TaktOfficeReasoner.meetingPrep(from: working, yourName: name) {
-            extra.append(prep)
-        }
-        guard !extra.isEmpty else { return interpretation }
-        interpretation.summary = ([interpretation.summary] + extra).joined(separator: "\n")
-        return interpretation
+        interpret(
+            request: TaktMeetingInterpretationRequest(meeting: meeting, knowledge: knowledge),
+            yourName: resolvedName
+        )
     }
 
     func interpret(request: TaktMeetingInterpretationRequest) async throws -> TaktMeetingModelOutput {
         TaktMeetingModelOutput(
-            interpretation: interpret(meeting: request.meeting, knowledge: request.knowledge)
+            interpretation: interpret(request: request, yourName: resolvedName)
         )
+    }
+
+    private var resolvedName: String {
+        (yourName ?? TaktUserSettings.displayName)
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    private func interpret(
+        request: TaktMeetingInterpretationRequest,
+        yourName: String
+    ) -> TaktMeetingInterpretation {
+        TaktOfficeRuntime.interpret(request: request, yourName: yourName)
     }
 }
 
 /// Composer that always uses Takt's office model.
 enum TaktOfficeComposer {
     static func composeDeck(for brief: TaktPitchBrief) async throws -> TaktPitchDeck {
-        try await TaktPitchDeckComposer(writer: TaktOfficePitchWriter()).composeDeck(for: brief)
+        try await composeDeck(for: brief, index: TaktOfficeIndex())
+    }
+
+    @MainActor
+    static func composeDeck(for brief: TaktPitchBrief, using model: TaktOfficeModel) async throws -> TaktPitchDeck {
+        try await composeDeck(for: brief, index: model.index)
+    }
+
+    static func composeDeck(for brief: TaktPitchBrief, index: TaktOfficeIndex) async throws -> TaktPitchDeck {
+        var working = index
+        working.ingest(slides: brief.slides)
+        return try await TaktPitchDeckComposer(writer: TaktOfficePitchWriter(index: working)).composeDeck(for: brief)
     }
 }

@@ -285,6 +285,11 @@ struct ContentView: View {
     /// Interprets finished meetings that still have no recap, then writes the Now briefing.
     private func catchUpOfficeModel() async {
         guard !meetingAssistant.isCapturingMeeting, !meetingAssistant.isFinishing else {
+            TaktOfficeModel.shared.reindex(
+                meetings: meetingStore.meetings,
+                knowledge: meetingStore.knowledge,
+                presets: presetStore.presets
+            )
             TaktOfficeModel.shared.refresh(
                 meetings: meetingStore.meetings,
                 presets: presetStore.presets,
