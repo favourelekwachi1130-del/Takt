@@ -57,6 +57,7 @@ OPEN_PATHS = {
     "/mark/takt-mark-light.png",
     "/mark/takt-mark-dark.png",
     "/taktdock/",
+    "/privacy/",
 }
 
 

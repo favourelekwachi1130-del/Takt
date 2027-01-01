@@ -23,6 +23,9 @@ struct TaktSettingsView: View {
 
     @Environment(\.dismiss) private var dismiss
     @State private var iCloudStatusLabel = "…"
+    @ObservedObject private var cloudSync = TaktMeetingCloudSync.shared
+    @EnvironmentObject private var meetingStore: TaktMeetingStore
+    @State private var cloudSyncToggle = UserDefaults.standard.bool(forKey: TaktUserSettings.cloudSyncEnabledKey)
 
     @available(iOS 16.2, *)
     private var liveActivityAuthorizationRow: some View {
@@ -190,6 +193,24 @@ struct TaktSettingsView: View {
                 }
 
                 Section {
+                    Toggle("Cloud meeting sync", isOn: $cloudSyncToggle)
+                        .tint(TaktTheme.accent)
+                        .onChange(of: cloudSyncToggle) { _, enabled in
+                            Task { await cloudSync.setEnabled(enabled, store: meetingStore) }
+                        }
+                    LabeledContent("Cloud status", value: cloudSync.statusLabel)
+                    if let lastError = cloudSync.lastError {
+                        Text(lastError)
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
+                } header: {
+                    Text("Meetings")
+                } footer: {
+                    Text("Meetings stay on this iPhone unless you turn this on. Cloud sync uses Sign in with Apple. There is no Takt password. Turning it off stops new uploads.")
+                }
+
+                Section {
                     Picker("Accent color", selection: accentPaletteBinding) {
                         ForEach(TaktAccentPalette.allCases) { palette in
                             Text(palette.displayName).tag(palette)
@@ -296,7 +317,7 @@ struct TaktSettingsView: View {
                 }
 
                 Section {
-                    Text("On-device listening uses open-source speech packages and model weights. Required license notices are in the app bundle. WhisperKit is MIT-licensed. FluidAudio is Apache-2.0. Parakeet Ultra weights are CC-BY-4.0 (NVIDIA / moondream / FluidInference). OpenAI Whisper weights are MIT. Meeting audio is never uploaded; only model weights may download on first use.")
+                    Text("On-device listening uses open-source speech packages and model weights. Required license notices are in the app bundle. WhisperKit is MIT-licensed. FluidAudio is Apache-2.0. Parakeet Ultra weights are CC-BY-4.0 (NVIDIA / moondream / FluidInference). OpenAI Whisper weights are MIT. Meeting audio stays on this iPhone unless you turn on cloud meeting sync. First use may download model weights.")
                         .font(.footnote)
                         .foregroundStyle(.secondary)
                 } header: {
@@ -323,6 +344,11 @@ struct TaktSettingsView: View {
             }
             .task {
                 iCloudStatusLabel = await TaktICloudPresetsSync.iCloudStatusLabel()
+                cloudSyncToggle = cloudSync.isEnabled
+                await cloudSync.refreshStatus()
+            }
+            .onChange(of: cloudSync.statusLabel) { _, _ in
+                cloudSyncToggle = cloudSync.isEnabled
             }
         }
     }
@@ -330,4 +356,5 @@ struct TaktSettingsView: View {
 
 #Preview {
     TaktSettingsView()
+        .environmentObject(TaktMeetingStore())
 }

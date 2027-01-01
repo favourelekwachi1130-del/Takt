@@ -67,6 +67,10 @@ final class TaktMeetingStore: ObservableObject {
             meetings.insert(meeting, at: 0)
         }
         saveMeetings()
+        if meeting.endedAt != nil {
+            let audio = audioURL(for: meeting)
+            Task { await TaktMeetingCloudSync.shared.syncMeeting(meeting, audioURL: audio) }
+        }
     }
 
     func learn(
@@ -96,6 +100,7 @@ final class TaktMeetingStore: ObservableObject {
         knowledge.removeAll { $0.meetingID == id && !$0.userEntered }
         saveMeetings()
         saveKnowledge()
+        Task { await TaktMeetingCloudSync.shared.deleteRemote(meetingID: id) }
     }
 
     func upsertKnowledge(_ card: TaktKnowledgeCard) {

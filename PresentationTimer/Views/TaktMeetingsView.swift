@@ -171,7 +171,7 @@ struct TaktMeetingsView: View {
             Text("Listen")
         } footer: {
             if includeActions {
-                Text("Audio stays on this iPhone. Start after the room knows you are listening. Stop and Interpret opens the recap.")
+                Text("Audio stays on this iPhone unless cloud meeting sync is on. Start after the room knows you are listening. Stop and Interpret opens the recap.")
             }
         }
     }
@@ -597,7 +597,7 @@ struct TaktMeetingRecapView: View {
         } header: {
             Text("Interpretation")
         } footer: {
-            Text("On-device interpretation from the words that were spoken. Cited lines stay verbatim. Audio stays on this iPhone.")
+            Text("On-device interpretation from the words that were spoken. Cited lines stay verbatim. Audio stays on this iPhone unless cloud meeting sync is on.")
         }
     }
 

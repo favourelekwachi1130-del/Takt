@@ -205,7 +205,8 @@
   }
 
   var magSafePublic = !!document.getElementById("magsafeStage");
-  var visitGate = magSafePublic ? null : ensureVisitGate();
+  var privacyPublic = document.body && document.body.getAttribute("data-privacy-public") === "true";
+  var visitGate = magSafePublic || privacyPublic ? null : ensureVisitGate();
   var turnstileSlot = document.getElementById("turnstileWidget");
   var turnstileStatus = document.getElementById("turnstileStatus");
 

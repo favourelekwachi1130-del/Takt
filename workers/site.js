@@ -18,6 +18,7 @@ const OPEN_PATHS = new Set([
   "/challenge.html",
   "/taktdock/",
   "/magsafe/",
+  "/privacy/",
 ]);
 const FALLBACK_CHALLENGE = `<!DOCTYPE html>
 <html lang="en" data-appearance="light">
@@ -398,10 +399,10 @@ function privateResponse(response) {
 function openAssetResponse(request, response) {
   const url = new URL(request.url);
   const extra = {};
-  if (url.pathname === "/taktdock/" || url.pathname === AASA_PATH) {
-    extra["Cache-Control"] = url.pathname === "/taktdock/" ? "no-store" : "public, max-age=3600";
+  if (url.pathname === "/taktdock/" || url.pathname === "/privacy/" || url.pathname === AASA_PATH) {
+    extra["Cache-Control"] = url.pathname === AASA_PATH ? "public, max-age=3600" : "no-store";
   }
-  if (url.pathname === "/taktdock/" || url.pathname.endsWith(".html") || url.pathname.endsWith("/")) {
+  if (url.pathname === "/taktdock/" || url.pathname === "/privacy/" || url.pathname.endsWith(".html") || url.pathname.endsWith("/")) {
     extra["Content-Type"] = "text/html; charset=utf-8";
   }
   if (url.pathname === AASA_PATH) {
@@ -456,6 +457,9 @@ async function serveSite(request, env) {
   }
   if (url.pathname === "/taktdock") {
     return withSiteHeaders(Response.redirect(new URL("/taktdock/", request.url), 308));
+  }
+  if (url.pathname === "/privacy") {
+    return withSiteHeaders(Response.redirect(new URL("/privacy/", request.url), 308));
   }
   if (url.pathname === "/magsafe" || url.pathname === "/magsafe/") {
     return withSiteHeaders(Response.redirect(new URL("/taktdock/", request.url), 308));

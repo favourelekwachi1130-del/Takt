@@ -19,5 +19,9 @@
 	<array>
 		<string>group.com.presentationtimer.shared</string>
 	</array>
+	<key>com.apple.developer.applesignin</key>
+	<array>
+		<string>Default</string>
+	</array>
 </dict>
 </plist>

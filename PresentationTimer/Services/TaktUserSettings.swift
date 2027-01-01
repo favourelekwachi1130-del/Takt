@@ -12,6 +12,8 @@ enum TaktUserSettings {
     static let startCountdownRitualKey = "taktStartCountdownRitual"
     static let displayNameKey = "taktDisplayName"
     static let profileSetupDoneKey = "taktProfileSetupDone"
+    /// Optional meeting cloud sync. Off until the person turns it on.
+    static let cloudSyncEnabledKey = "taktCloudSyncEnabled"
 
     /// Fraction of segment length (0–1) where the first pacing cue fires.
     static let firstCueFractionKey = "taktFirstCueFraction"

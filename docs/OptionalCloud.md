@@ -1,17 +1,19 @@
-# Optional cloud services (deferred)
+# Optional cloud services
 
-The app is **local-first**: timers, presets, and haptics do not require a network. When you are ready to add optional capabilities, use this as a checklist.
+The app is **local-first**: timers, presets, and haptics do not require a network. Meeting cloud sync is implemented as an opt-in path. See [`CloudAPI.md`](CloudAPI.md).
 
 ## Sign in with Apple
 
-- Use for identity only; store opaque user id server-side.
+- Use for identity only; store the opaque Apple subject server-side.
 - Keep **presentation presets** exportable as JSON without an account.
+- There is no Takt password.
 
-## Preset sync API (BFF)
+## Meeting sync API
 
-- Small REST or GraphQL API; JWT from Apple.
-- Payload: preset metadata + version; optional encrypted blob for large content.
-- Conflict policy: last-write-wins or simple version integers.
+- Worker `takt-api` on `https://api.takt-it.com`.
+- D1 database `takt-meetings` stores meetings, speakers, transcript lines, recap notes, and ownership.
+- R2 bucket `takt-meeting-audio` stores meeting audio after the API authorizes the upload or download.
+- Cloud sync stays off until the person turns it on.
 
 ## StoreKit 2 and App Store Server API
 

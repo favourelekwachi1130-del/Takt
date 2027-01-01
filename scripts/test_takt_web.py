@@ -222,22 +222,29 @@ class TaktWebTests(unittest.TestCase):
             conn.close()
 
     def test_privacy_and_import_pages_exist(self) -> None:
-        privacy_status, _, privacy = self.fetch_granted("/privacy/")
+        privacy_status, privacy_headers, privacy = self.fetch("/privacy/")
         import_status, _, imported = self.fetch_granted("/import/")
         self.assertEqual(privacy_status, 200)
         self.assertEqual(import_status, 200)
         privacy_text = privacy.decode("utf-8")
-        self.assertIn("The meeting stays on the iPhone.", privacy_text)
-        self.assertIn("does not upload meeting audio", privacy_text)
+        self.assertIn("The meeting stays on the iPhone unless you turn on cloud sync.", privacy_text)
+        self.assertIn("Cloud meeting sync is optional and stays off until you turn it on.", privacy_text)
+        self.assertIn("Sign in with Apple", privacy_text)
+        self.assertIn("There is no Takt password.", privacy_text)
         self.assertIn("Cloudflare Turnstile", privacy_text)
-        self.assertIn("The main Takt pages use Cloudflare Turnstile. TaktDock does not.", privacy_text)
-        self.assertIn('id="visitGate"', privacy_text)
+        self.assertIn("The main Takt pages use Cloudflare Turnstile. Privacy and TaktDock do not.", privacy_text)
+        self.assertNotIn('id="visitGate"', privacy_text)
+        self.assertNotIn('id="turnstileWidget"', privacy_text)
+        self.assertNotIn("Confirm this visit", privacy_text)
         self.assertIn("does not claim that model is installed", privacy_text)
         self.assertIn('class="group"', privacy_text)
         self.assertIn('data-appearance="light"', privacy_text)
+        self.assertIn('data-privacy-public="true"', privacy_text)
         self.assertIn('src="/mark/takt-mark-light.png"', privacy_text)
         self.assertIn('src="/site.js"', privacy_text)
         self.assertNotIn("<script>", privacy_text)
+        self.assertIn("no-store", privacy_headers.get("cache-control", ""))
+        self.assertNotIn("private", privacy_headers.get("cache-control", ""))
         imported_text = imported.decode("utf-8")
         self.assertIn('id="visitGate"', imported_text)
         self.assertIn("This link opens in Takt.", imported_text)
@@ -626,7 +633,6 @@ class TaktWebTests(unittest.TestCase):
         self.assertLess(script.index("if (!verified) prepareTurnstile();"), script.index('if (!clock || !start) return;'))
         for relative in (
             "index.html",
-            "privacy/index.html",
             "import/index.html",
             "404.html",
             "challenge.html",
@@ -634,6 +640,10 @@ class TaktWebTests(unittest.TestCase):
             page = (SITE_ROOT / relative).read_text(encoding="utf-8")
             self.assertIn('id="visitGate"', page, relative)
             self.assertIn('id="turnstileWidget"', page, relative)
+        privacy_page = (SITE_ROOT / "privacy" / "index.html").read_text(encoding="utf-8")
+        self.assertNotIn('id="visitGate"', privacy_page)
+        self.assertNotIn('id="turnstileWidget"', privacy_page)
+        self.assertIn('data-privacy-public="true"', privacy_page)
         worker = (SITE_ROOT.parent / "workers" / "site.js").read_text(encoding="utf-8")
         self.assertIn("START_RATE_LIMIT", worker)
         self.assertIn("idleTtlSeconds", worker)
@@ -649,6 +659,7 @@ class TaktWebTests(unittest.TestCase):
         self.assertIn("lockedAssetResponse", worker)
         self.assertIn('"/taktdock/"', worker)
         self.assertIn('"/magsafe/"', worker)
+        self.assertIn('"/privacy/"', worker)
         self.assertIn("withSiteHeaders", worker)
         self.assertIn("Content-Security-Policy", worker)
         self.assertIn("openAssetResponse", worker)
@@ -711,7 +722,24 @@ class TaktWebTests(unittest.TestCase):
         self.assertNotIn('id="turnstileWidget"', magsafe_text)
         self.assertIn("no-store", magsafe_headers.get("cache-control", ""))
 
-        for path in ("/", "/privacy/", "/import/", "/missing-page"):
+        privacy_status, privacy_headers, privacy_body = self.fetch("/privacy/")
+        privacy_text = privacy_body.decode("utf-8")
+        self.assertEqual(privacy_status, 200)
+        self.assertIn("text/html", privacy_headers.get("content-type", ""))
+        self.assertIn("no-store", privacy_headers.get("cache-control", ""))
+        self.assertIn("The meeting stays on the iPhone unless you turn on cloud sync.", privacy_text)
+        self.assertNotIn("Confirm this visit", privacy_text)
+        self.assertNotIn('id="turnstileWidget"', privacy_text)
+        self.assertNotIn('data-visit-challenge="true"', privacy_text)
+
+        conn = HTTPConnection("127.0.0.1", self.port, timeout=5)
+        conn.request("GET", "/privacy")
+        response = conn.getresponse()
+        self.assertEqual(response.status, 308)
+        self.assertEqual(response.getheader("Location"), "/privacy/")
+        conn.close()
+
+        for path in ("/", "/import/", "/missing-page"):
             status, headers, body = self.fetch(path)
             text = body.decode("utf-8")
             self.assertEqual(status, 200, path)
@@ -722,7 +750,7 @@ class TaktWebTests(unittest.TestCase):
             self.assertIn('id="turnstileWidget"', text)
             self.assertNotIn("Keep the time. Hear the room.", text)
             self.assertNotIn("Coming soon for iPhone. We're still waiting to hold the hardware.", text)
-            self.assertNotIn("The meeting stays on the iPhone.", text)
+            self.assertNotIn("The meeting stays on the iPhone unless you turn on cloud sync.", text)
             self.assertNotIn("This link opens in Takt.", text)
 
         locked_status, locked_headers, locked = self.fetch("/screens/talks-light.png")

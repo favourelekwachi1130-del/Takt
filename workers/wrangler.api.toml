@@ -1,0 +1,29 @@
+name = "takt-api"
+main = "api.js"
+compatibility_date = "2026-12-25"
+workers_dev = true
+
+[vars]
+APPLE_CLIENT_ID = "com.presentationtimer.PresentationTimer"
+
+[[d1_databases]]
+binding = "MEETINGS"
+database_name = "takt-meetings"
+database_id = "f5dbd07c-59a5-4d8a-8293-9eedfd8ecef1"
+migrations_dir = "api/migrations"
+
+[[r2_buckets]]
+binding = "AUDIO"
+bucket_name = "takt-meeting-audio"
+
+[[unsafe.bindings]]
+name = "AUTH_LIMITER"
+type = "ratelimit"
+namespace_id = "1103"
+simple = { limit = 20, period = 60 }
+
+[[unsafe.bindings]]
+name = "API_LIMITER"
+type = "ratelimit"
+namespace_id = "1104"
+simple = { limit = 120, period = 60 }

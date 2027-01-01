@@ -67,6 +67,8 @@ Dependencies point DOWN only. Domain never imports SwiftUI or talks to the syste
    when it doesn't — server fallback is an explicit constructor opt-out, never a silent
    default. First use may download model weights; the pitch audio itself is not uploaded.
    An unreleased pitch is confidential; a coach that uploads it is a liability, not a feature.
+   Meeting audio follows the same default. Optional cloud meeting sync can copy a finished
+   meeting only after the person turns that setting on.
 7. **One recorded timing sample.** `TimerEngine.recordTiming` / `tick` freezes a
    `TaktTimingRecord` (sampled-at, remaining, end dates, display seconds, actuals).
    The live clock, mini bar, widgets, Live Activity, notifications, coach, and recap
@@ -237,8 +239,12 @@ TaktMeetingStore.knowledge  ◄──  TaktKnowledgeLearner
 - **Learner** (`TaktKnowledgeLearner`): the same topic and note raise `hitCount`
   instead of duplicating the card.
 - **Store** (`TaktMeetingStore`): meetings, profile knowledge, and audio persist under
-  Application Support. Nothing is uploaded. Unfinished meetings can be interpreted or
-  discarded. Delete removes the transcript, extracted cards, and the audio file.
+  Application Support. Local files stay the default working store, including offline.
+  Optional cloud meeting sync stays off until the person turns it on in Settings.
+  When it is on, finished meetings can copy to the Takt API after Sign in with Apple.
+  Unfinished meetings can be interpreted or discarded. Delete removes the transcript,
+  extracted cards, and the audio file, and asks the cloud store to delete that copy
+  when sync is on.
 - **Coach on the live talk:** `RunSessionView` starts `TaktRehearsalCoach` against
   `TaktCoachDeckBuilder.deck(from:)`. Talking points saved on the preset win; otherwise
   the speaker note or title is the coverage target.
@@ -323,7 +329,7 @@ Why this grows the app and stays in niche:
   specific pacing curves, shareable rehearsal reports (Gantt PNG exists), Siri/Shortcuts
   start (exists), Live Activity (exists).
 5. **Explicit non-goals** (scope discipline): slide design/authoring, video teleprompting,
-  social/sharing networks, anything requiring an account to function.
+  social/sharing networks, anything requiring an account to use the timer or listener.
 
 ## Performance budget (per session, before → after)
 

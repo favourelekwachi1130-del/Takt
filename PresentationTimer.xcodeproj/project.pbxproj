@@ -136,6 +136,9 @@ objects = {
 		A100000000000000000000C4 /* TaktDuoChrome.swift in Sources */ = {isa = PBXBuildFile; fileRef = B100000000000000000000C4 /* TaktDuoChrome.swift */; };
 		A100000000000000000000C5 /* TaktWindowLayoutTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B100000000000000000000C5 /* TaktWindowLayoutTests.swift */; };
 		A100000000000000000000C6 /* DuoHomeScreenCaptureTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B100000000000000000000C6 /* DuoHomeScreenCaptureTests.swift */; };
+		A100000000000000000000C7 /* TaktCloudAPI.swift in Sources */ = {isa = PBXBuildFile; fileRef = B100000000000000000000C7 /* TaktCloudAPI.swift */; };
+		A100000000000000000000C8 /* TaktCloudAuth.swift in Sources */ = {isa = PBXBuildFile; fileRef = B100000000000000000000C8 /* TaktCloudAuth.swift */; };
+		A100000000000000000000C9 /* TaktMeetingCloudSync.swift in Sources */ = {isa = PBXBuildFile; fileRef = B100000000000000000000C9 /* TaktMeetingCloudSync.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -266,6 +269,9 @@ objects = {
 		B100000000000000000000B8 /* TaktShiftPolicy.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TaktShiftPolicy.swift; sourceTree = "<group>"; };
 		B100000000000000000000B9 /* TaktLiveListenStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TaktLiveListenStore.swift; sourceTree = "<group>"; };
 		B100000000000000000000C6 /* DuoHomeScreenCaptureTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DuoHomeScreenCaptureTests.swift; sourceTree = "<group>"; };
+		B100000000000000000000C7 /* TaktCloudAPI.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TaktCloudAPI.swift; sourceTree = "<group>"; };
+		B100000000000000000000C8 /* TaktCloudAuth.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TaktCloudAuth.swift; sourceTree = "<group>"; };
+		B100000000000000000000C9 /* TaktMeetingCloudSync.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TaktMeetingCloudSync.swift; sourceTree = "<group>"; };
 		C10000000000000000000004 /* PresentationTimerUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = PresentationTimerUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
@@ -428,6 +434,9 @@ objects = {
 				B10000000000000000000058 /* TaktRehearsalCoach.swift */,
 				B10000000000000000000077 /* TaktMagSafeListener.swift */,
 				B10000000000000000000079 /* TaktMeetingStore.swift */,
+				B100000000000000000000C7 /* TaktCloudAPI.swift */,
+				B100000000000000000000C8 /* TaktCloudAuth.swift */,
+				B100000000000000000000C9 /* TaktMeetingCloudSync.swift */,
 				B1000000000000000000007B /* TaktMeetingAssistant.swift */,
 				B1000000000000000000009E /* TaktMeetingDiarizer.swift */,
 				B1000000000000000000009F /* TaktMeetingSampleStore.swift */,
@@ -769,6 +778,9 @@ objects = {
 				A10000000000000000000074 /* TaktMeetingMind.swift in Sources */,
 				A10000000000000000000076 /* TaktMagSafeListener.swift in Sources */,
 				A10000000000000000000078 /* TaktMeetingStore.swift in Sources */,
+				A100000000000000000000C7 /* TaktCloudAPI.swift in Sources */,
+				A100000000000000000000C8 /* TaktCloudAuth.swift in Sources */,
+				A100000000000000000000C9 /* TaktMeetingCloudSync.swift in Sources */,
 				A1000000000000000000007A /* TaktMeetingAssistant.swift in Sources */,
 				A1000000000000000000007C /* TaktMeetingsView.swift in Sources */,
 				A1000000000000000000009D /* TaktSpeakerTurns.swift in Sources */,

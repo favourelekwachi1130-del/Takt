@@ -3,7 +3,8 @@
 Takt (bundle name **PresentationTimer**) is a local-first iPhone timer for talks and a
 meeting listener. Build a preset of timed segments, run it, and get two pacing cues per
 segment so you always know whether you are on pace — without watching a clock. Meetings
-stay on the iPhone and read back as Messages.
+stay on the iPhone and read back as Messages. Optional cloud meeting sync stays off
+until you turn it on.
 
 ## Features
 
@@ -30,7 +31,8 @@ stay on the iPhone and read back as Messages.
 - **Siri / Shortcuts** — App Intents for opening the app and starting presets.
 - **Personalization** — accent palettes, alternate app icons, haptic intensity, launch splash.
 - **Meeting listener** — start a consented, on-device recording from the Meetings tab.
-  Audio stays on the iPhone until you delete the meeting. The live transcript is saved
+  Audio stays on the iPhone until you delete the meeting, unless you turn on cloud
+  meeting sync. The live transcript is saved
   as you speak, so an interrupted recording can be resumed, interpreted, or discarded.
   A phone call or other audio interruption pauses listening, then resumes the same
   meeting when the original microphone is still available. If iOS kills the app,
@@ -107,7 +109,8 @@ fail-closed. See [`docs/MagSafeListener.md`](docs/MagSafeListener.md).
 The EVT-0 factory prototype pack is in
 [`hardware/MagSafeListener/`](hardware/MagSafeListener/README.md).
 Settings can pick the listening engine. First use may download model weights; meeting
-audio is never uploaded. Open-source notices are in [`docs/ThirdPartyNotices.md`](docs/ThirdPartyNotices.md).
+audio stays on the iPhone unless cloud meeting sync is on. Open-source notices are in [`docs/ThirdPartyNotices.md`](docs/ThirdPartyNotices.md).
+The app API, D1 meeting store, and optional R2 audio path are in [`docs/CloudAPI.md`](docs/CloudAPI.md).
 
 **Local child-model slot (not installed):** `TaktMeetingInterpreterSlot` keeps the
 deterministic rooted interpreter as the default and fallback. A later on-device child
@@ -137,9 +140,9 @@ We're still waiting to hold the hardware. Run it locally:
 python3 scripts/serve_takt_web.py
 ```
 
-Then open [http://127.0.0.1:8080/](http://127.0.0.1:8080/). Home, privacy,
-shared plans, and the site APIs ask for a visible Cloudflare Turnstile check.
-TaktDock stays open. The server withholds the main pages and the site APIs
+Then open [http://127.0.0.1:8080/](http://127.0.0.1:8080/). Home, shared plans,
+and the site APIs ask for a visible Cloudflare Turnstile check. Privacy and
+TaktDock stay open. The server withholds the main pages and the site APIs
 until that check passes, then issues a short HttpOnly grant.
 There is no IP, region, or client exemption. A successful check lasts five
 minutes; idle time, an expired token, rapid retries, or repeated failed
@@ -220,9 +223,11 @@ already configured in `PresentationTimer/PresentationTimer.entitlements`. See
 | --- | --- |
 | `scripts/check_mac_checkout.py` | Check the open Mac checkout, Debug personal entitlements, Release entitlements, and AASA Team ID |
 | `scripts/serve_takt_web.py` | Serve `WebHostingTemplate/` locally on port 8080, including the Turnstile demo gate |
-| `scripts/test_takt_web.py` | Check the public site pages, AASA content type, import redirect, and Turnstile gate |
+| `scripts/test_takt_web.py` | Check the public site pages, AASA content type, import redirect, privacy without Turnstile, and Turnstile gate |
+| `scripts/test_takt_api.py` | Check the app API contract, D1 schema, auth gate, ownership, and optional audio store |
 | `scripts/turnstile_gate.py` | Local Turnstile verification for the timed demo |
 | `workers/site.js` | Cloudflare Worker that serves the site and verifies Turnstile on the server |
+| `workers/api.js` | Cloudflare Worker for the Takt app API |
 | `scripts/test_check_mac_checkout.py` | Check the Mac checkout doctor |
 | `scripts/configure_web_template.py` | Fill `TEAM_ID` / `APPSTORE_NUMERIC_ID` placeholders and package the web template for upload |
 | `scripts/build_alternate_app_icons.py` | Regenerate alternate app icon PNGs from the master `AppIcon.png` |
@@ -231,6 +236,6 @@ already configured in `PresentationTimer/PresentationTimer.entitlements`. See
 
 ## Privacy & architecture
 
-Local-first: timers, presets, and haptics need no network. Optional cloud ideas
-(Sign in with Apple, sync API, StoreKit, analytics) are captured in
-[`docs/OptionalCloud.md`](docs/OptionalCloud.md).
+Local-first: timers, presets, and haptics need no network. Optional cloud meeting
+sync is documented in [`docs/CloudAPI.md`](docs/CloudAPI.md). Other deferred ideas
+are in [`docs/OptionalCloud.md`](docs/OptionalCloud.md).
