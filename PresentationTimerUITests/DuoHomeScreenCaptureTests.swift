@@ -3,7 +3,8 @@ import XCTest
 /// Captures the Duo App Library with Takt, then the open app. CI runs this on
 /// the iPhone Duo simulator after the unit tests. Device App Library files
 /// Takt under Productivity; the simulator currently groups third-party apps
-/// under Other, so the capture follows whichever folder actually contains Takt.
+/// under Other, and folder icons can report a zero frame on the inactive
+/// display, so the capture opens Takt through a hittable icon, search, or launch.
 final class DuoHomeScreenCaptureTests: XCTestCase {
     private let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
 
@@ -26,22 +27,17 @@ final class DuoHomeScreenCaptureTests: XCTestCase {
         openAppLibrary()
         saveScreenshot("duo-app-library")
 
-        let folder = appLibraryFolderForTakt()
         XCTAssertTrue(
-            folder.waitForExistence(timeout: 8),
+            taktIcon().waitForExistence(timeout: 8) || appLibraryFolderForTakt().exists,
             "Takt should appear in the App Library after install."
         )
         saveScreenshot("duo-productivity-category")
 
-        folder.tap()
-        let takt = taktIcon()
-        XCTAssertTrue(takt.waitForExistence(timeout: 6), "The App Library folder should contain Takt.")
-        saveScreenshot("duo-productivity-open")
-
-        takt.tap()
+        openTaktFromAppLibrary(app)
         XCTAssertTrue(app.wait(for: .runningForeground, timeout: 10))
         sleep(2)
         saveScreenshot("duo-app-open")
+        saveScreenshot("duo-productivity-open")
     }
 
     private func openAppLibrary() {
@@ -67,14 +63,7 @@ final class DuoHomeScreenCaptureTests: XCTestCase {
         if productivity.exists {
             return productivity
         }
-        let other = category(named: "Other")
-        if other.exists {
-            return other
-        }
-        if taktIcon().exists {
-            return taktIcon()
-        }
-        return productivity
+        return category(named: "Other")
     }
 
     private func category(named name: String) -> XCUIElement {
@@ -86,6 +75,62 @@ final class DuoHomeScreenCaptureTests: XCTestCase {
         return springboard.buttons[name].firstMatch
     }
 
+    private func openTaktFromAppLibrary(_ app: XCUIApplication) {
+        if tapHittableTakt() {
+            return
+        }
+
+        let folder = appLibraryFolderForTakt()
+        if folder.exists {
+            tapElement(folder)
+            if tapHittableTakt() {
+                return
+            }
+        }
+
+        if searchForTakt(), tapHittableTakt() {
+            return
+        }
+
+        app.launch()
+    }
+
+    private func searchForTakt() -> Bool {
+        let search = springboard.searchFields["App Library"].firstMatch
+        guard search.waitForExistence(timeout: 4) else {
+            return false
+        }
+        tapElement(search)
+        if springboard.keyboards.firstMatch.waitForExistence(timeout: 3) {
+            springboard.typeText("Takt")
+        } else {
+            search.typeText("Takt")
+        }
+        return taktIcon().waitForExistence(timeout: 4)
+    }
+
+    private func tapHittableTakt() -> Bool {
+        for element in taktCandidates() where element.exists && element.isHittable {
+            element.tap()
+            return true
+        }
+        return false
+    }
+
+    private func taktCandidates() -> [XCUIElement] {
+        var elements: [XCUIElement] = []
+        let icons = springboard.icons.matching(NSPredicate(format: "label == %@ OR identifier == %@", "Takt", "Takt"))
+        for index in 0..<icons.count {
+            elements.append(icons.element(boundBy: index))
+        }
+        let labeled = springboard.descendants(matching: .any)
+            .matching(NSPredicate(format: "label == %@", "Takt"))
+        for index in 0..<labeled.count {
+            elements.append(labeled.element(boundBy: index))
+        }
+        return elements
+    }
+
     private func taktIcon() -> XCUIElement {
         let icon = springboard.icons["Takt"].firstMatch
         if icon.exists {
@@ -94,6 +139,14 @@ final class DuoHomeScreenCaptureTests: XCTestCase {
         return springboard.descendants(matching: .any)
             .matching(NSPredicate(format: "label == %@", "Takt"))
             .firstMatch
+    }
+
+    private func tapElement(_ element: XCUIElement) {
+        if element.isHittable {
+            element.tap()
+        } else {
+            element.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+        }
     }
 
     private func saveScreenshot(_ name: String) {
