@@ -1,7 +1,9 @@
 import XCTest
 
-/// Captures the Duo App Library with Takt filed under Productivity, then the
-/// open app. CI runs this on the iPhone Duo simulator after the unit tests.
+/// Captures the Duo App Library with Takt, then the open app. CI runs this on
+/// the iPhone Duo simulator after the unit tests. Device App Library files
+/// Takt under Productivity; the simulator currently groups third-party apps
+/// under Other, so the capture follows whichever folder actually contains Takt.
 final class DuoHomeScreenCaptureTests: XCTestCase {
     private let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
 
@@ -24,16 +26,16 @@ final class DuoHomeScreenCaptureTests: XCTestCase {
         openAppLibrary()
         saveScreenshot("duo-app-library")
 
-        let productivity = productivityCategory()
+        let folder = appLibraryFolderForTakt()
         XCTAssertTrue(
-            productivity.waitForExistence(timeout: 8),
-            "Takt should appear in the Productivity category after the app category is set."
+            folder.waitForExistence(timeout: 8),
+            "Takt should appear in the App Library after install."
         )
         saveScreenshot("duo-productivity-category")
 
-        productivity.tap()
-        let takt = springboard.icons["Takt"].firstMatch
-        XCTAssertTrue(takt.waitForExistence(timeout: 6), "The Productivity folder should contain Takt.")
+        folder.tap()
+        let takt = taktIcon()
+        XCTAssertTrue(takt.waitForExistence(timeout: 6), "The App Library folder should contain Takt.")
         saveScreenshot("duo-productivity-open")
 
         takt.tap()
@@ -60,13 +62,38 @@ final class DuoHomeScreenCaptureTests: XCTestCase {
             || springboard.otherElements["App Library"].exists
     }
 
-    private func productivityCategory() -> XCUIElement {
-        let predicate = NSPredicate(format: "label CONTAINS[c] %@", "Productivity")
+    private func appLibraryFolderForTakt() -> XCUIElement {
+        let productivity = category(named: "Productivity")
+        if productivity.exists {
+            return productivity
+        }
+        let other = category(named: "Other")
+        if other.exists {
+            return other
+        }
+        if taktIcon().exists {
+            return taktIcon()
+        }
+        return productivity
+    }
+
+    private func category(named name: String) -> XCUIElement {
+        let predicate = NSPredicate(format: "label CONTAINS[c] %@", name)
         let matches = springboard.descendants(matching: .any).matching(predicate)
         if matches.firstMatch.exists {
             return matches.firstMatch
         }
-        return springboard.buttons["Productivity"].firstMatch
+        return springboard.buttons[name].firstMatch
+    }
+
+    private func taktIcon() -> XCUIElement {
+        let icon = springboard.icons["Takt"].firstMatch
+        if icon.exists {
+            return icon
+        }
+        return springboard.descendants(matching: .any)
+            .matching(NSPredicate(format: "label == %@", "Takt"))
+            .firstMatch
     }
 
     private func saveScreenshot(_ name: String) {

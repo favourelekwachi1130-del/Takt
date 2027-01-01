@@ -13,6 +13,11 @@ final class TaktFirstTalkTests: XCTestCase {
         XCTAssertEqual(talk.segments.map(\.title), ["Opening", "The point", "Close"])
     }
 
+    func testAppDeclaresProductivityCategory() {
+        let category = Bundle.main.object(forInfoDictionaryKey: "LSApplicationCategoryType") as? String
+        XCTAssertEqual(category, "public.app-category.productivity")
+    }
+
     func testFocusReminderStaysOffUntilAsked() {
         let defaults = UserDefaults.standard
         let key = "askAboutFocusBeforeTalk"

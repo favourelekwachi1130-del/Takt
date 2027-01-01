@@ -96,6 +96,13 @@ if [[ ! -d "$APP" ]]; then
   exit 1
 fi
 
+category="$(/usr/libexec/PlistBuddy -c 'Print :LSApplicationCategoryType' "$APP/Info.plist" 2>/dev/null || true)"
+echo "Built LSApplicationCategoryType=${category:-missing}"
+if [[ "$category" != "public.app-category.productivity" ]]; then
+  echo "Takt must declare the Productivity app category in Info.plist." >&2
+  exit 1
+fi
+
 echo "Using iPhone Duo simulator ${duo_udid}"
 echo "$duo_udid" > "$OUT/duo-udid.txt"
 xcrun simctl boot "$duo_udid" >/dev/null 2>&1 || true
@@ -108,7 +115,7 @@ if ! xcrun simctl list devices booted | grep -q "$duo_udid"; then
   exit 1
 fi
 
-# Reinstall so SpringBoard files Takt under the Productivity category.
+# Reinstall so SpringBoard picks up the Productivity category on the built app.
 xcrun simctl uninstall "$duo_udid" "$BUNDLE_ID" >/dev/null 2>&1 || true
 xcrun simctl install "$duo_udid" "$APP"
 xcrun simctl launch "$duo_udid" "$BUNDLE_ID"
@@ -127,7 +134,7 @@ capture_display primary "$OUT/takt-duo-outer.png"
 capture_display primary-1 "$OUT/takt-duo-inner.png"
 cp "$OUT/takt-duo-outer.png" "$OUT/takt-duo-launch.png"
 
-echo "Capturing the Duo App Library Productivity folder"
+echo "Capturing the Duo App Library with Takt"
 xcrun simctl terminate "$duo_udid" "$BUNDLE_ID" >/dev/null 2>&1 || true
 set +e
 xcodebuild \
@@ -147,11 +154,15 @@ if [[ -n "$runner_data" && -d "$runner_data/Documents" ]]; then
 fi
 
 if [[ "$capture_status" -ne 0 ]]; then
-  echo "Duo Productivity capture failed with status ${capture_status}." >&2
+  echo "Duo App Library capture failed with status ${capture_status}." >&2
   exit "$capture_status"
 fi
-if [[ ! -f "$OUT/duo-productivity-category.png" && ! -f "$OUT/duo-productivity-open.png" ]]; then
-  echo "Duo Productivity screenshots were not saved." >&2
+if [[ ! -f "$OUT/duo-app-library.png" ]]; then
+  echo "Duo App Library screenshot was not saved." >&2
+  exit 1
+fi
+if [[ ! -f "$OUT/duo-app-open.png" && ! -f "$OUT/duo-productivity-open.png" ]]; then
+  echo "Duo App Library open-app screenshot was not saved." >&2
   exit 1
 fi
 
