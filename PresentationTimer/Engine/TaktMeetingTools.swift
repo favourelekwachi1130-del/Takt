@@ -76,7 +76,7 @@ struct TaktMeetingTools: Sendable {
         var labels: [Int: String] = [:]
         var named: [Int: Bool] = [:]
         for line in messages() {
-            let index = line.speakerIndex ?? max(line.turnIndex, 0) + 1
+            let index = line.speakerIndex ?? 1
             if counts[index] == nil { order.append(index) }
             counts[index, default: 0] += 1
             labels[index] = TaktSpeakerTurns.displayName(for: line)

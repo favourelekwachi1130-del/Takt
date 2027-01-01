@@ -126,8 +126,32 @@ struct TaktVoicePrint: Equatable, Sendable {
 
     func matches(_ other: TaktVoicePrint, threshold: Double = TaktVoiceIdentity.matchThreshold) -> Bool {
         guard isUsable, other.isUsable else { return false }
-        if abs(f0 - other.f0) > 55 { return false }
-        return distance(to: other) <= threshold
+        if pitchLooksLikeSameVoice(other) {
+            return distance(to: other) <= threshold + 0.06
+        }
+        return false
+    }
+
+    /// Same person, even after a pitch jump or an octave error in tracking.
+    /// A real second speaker still has to clear both pitch and spectrum.
+    func pitchLooksLikeSameVoice(_ other: TaktVoicePrint) -> Bool {
+        let raw = abs(f0 - other.f0)
+        if raw <= 52 { return true }
+        let ratio = max(f0, other.f0) / max(min(f0, other.f0), 1)
+        let octave = abs(ratio - 2) < 0.14
+        guard octave else { return false }
+        return abs(centroid - other.centroid) <= 420
+            && abs(lowBand - other.lowBand) <= 0.18
+            && abs(highBand - other.highBand) <= 0.18
+    }
+
+    /// True only when this print is far enough from `other` to be a new person.
+    func isClearlyDifferent(from other: TaktVoicePrint) -> Bool {
+        guard isUsable, other.isUsable else { return false }
+        if matches(other) { return false }
+        if pitchLooksLikeSameVoice(other), distance(to: other) <= 0.34 { return false }
+        let raw = abs(f0 - other.f0)
+        return raw > 55 || distance(to: other) > 0.28
     }
 }
 
@@ -194,6 +218,7 @@ enum TaktVoiceAnalyzer {
         if looksLikeScream(voiced) { return .scream }
         if looksLikeCough(frames) { return .cough }
         if looksLikeLaughter(frames) { return .laughter }
+        if looksLikeOverlap(frames) { return .voice }
         if looksLikeMusic(voiced) { return .music }
         if looksLikeWhisper(voiced) { return .whisper }
         if looksLikeVoice(voiced) { return .voice }
@@ -273,6 +298,67 @@ enum TaktVoiceAnalyzer {
         let harmonicity = min(max(bestCorr / energy, 0), 1)
         guard bestLag > 0, harmonicity >= 0.28 else { return (nil, harmonicity) }
         return (sampleRate / Double(bestLag), harmonicity)
+    }
+
+    /// Strong autocorrelation peaks in the speaking range. A second peak that is
+    /// not a harmonic of the first is evidence that two voices are talking together.
+    static func pitchPeaks(_ samples: [Float], limit: Int = 2) -> [(f0: Double, strength: Double)] {
+        let minLag = Int(sampleRate / 500)
+        let maxLag = min(samples.count / 2, Int(sampleRate / 70))
+        guard maxLag > minLag + 2, limit > 0 else { return [] }
+
+        var energy = 0.0
+        for sample in samples {
+            energy += Double(sample) * Double(sample)
+        }
+        guard energy > 1e-8 else { return [] }
+
+        var correlations = Array(repeating: 0.0, count: maxLag + 1)
+        for lag in minLag...maxLag {
+            var corr = 0.0
+            let span = samples.count - lag
+            for index in 0..<span {
+                corr += Double(samples[index]) * Double(samples[index + lag])
+            }
+            correlations[lag] = corr / energy
+        }
+
+        var candidates: [(lag: Int, strength: Double)] = []
+        for lag in (minLag + 1)..<maxLag {
+            let strength = correlations[lag]
+            if strength >= 0.22,
+               strength >= correlations[lag - 1],
+               strength >= correlations[lag + 1] {
+                candidates.append((lag, strength))
+            }
+        }
+        candidates.sort { $0.strength > $1.strength }
+
+        var peaks: [(f0: Double, strength: Double)] = []
+        for candidate in candidates {
+            let f0 = sampleRate / Double(candidate.lag)
+            let harmonic = peaks.contains { peak in
+                let ratio = max(f0, peak.f0) / max(min(f0, peak.f0), 1)
+                return abs(ratio - ratio.rounded()) < 0.12
+            }
+            if harmonic { continue }
+            peaks.append((f0, candidate.strength))
+            if peaks.count == limit { break }
+        }
+        return peaks
+    }
+
+    static func looksLikeOverlap(_ frames: [TaktVoiceFrame]) -> Bool {
+        let voiced = frames.filter { $0.rms >= voiceRMS }
+        guard voiced.count >= 4 else { return false }
+        // Frame-level pitchPeaks needs the original samples; callers that only
+        // have frames use the stored f0 spread as a coarse cue, then confirm
+        // with `TaktOverlapSense` on the recording.
+        let f0s = voiced.compactMap(\.f0)
+        guard f0s.count >= 4, let mid = median(f0s) else { return false }
+        let low = f0s.filter { $0 < mid - 28 }.count
+        let high = f0s.filter { $0 > mid + 28 }.count
+        return low >= 2 && high >= 2
     }
 
     /// Magnitude-weighted frequency centroid. Speech sits lower than a scream.
@@ -355,7 +441,12 @@ enum TaktVoiceAnalyzer {
         guard peaks >= 3 else { return false }
         let meanZCR = mean(frames.map(\.zeroCrossing))
         let harmonic = mean(frames.map(\.harmonicity))
-        return meanZCR > 0.08 && harmonic > 0.18 && harmonic < 0.62
+        let modulation = coefficientOfVariation(frames.map(\.rms))
+        // Real laughter is pulsed. A clean laugh tone can have a low zero-crossing
+        // rate, so modulation carries the decision when ZCR is modest.
+        let pulsed = modulation >= 0.28
+        let noisy = meanZCR > 0.06
+        return (pulsed || noisy) && harmonic > 0.15 && harmonic < 0.72
     }
 
     private static func looksLikeCough(_ frames: [TaktVoiceFrame]) -> Bool {
@@ -429,6 +520,94 @@ enum TaktVoiceAnalyzer {
     }
 }
 
+/// Stable anonymous speakers for one meeting. A returning voice keeps its
+/// Speaker N label instead of becoming Speaker 3 or Speaker 4.
+struct TaktSpeakerGallery: Equatable, Sendable {
+    private var prints: [Int: TaktVoicePrint] = [:]
+    private var nextIndex = 1
+
+    var speakerCount: Int { prints.count }
+
+    var maxIndex: Int { prints.keys.max() ?? 0 }
+
+    mutating func reset() {
+        prints = [:]
+        nextIndex = 1
+    }
+
+    /// Best gallery speaker for this print, without minting a new person.
+    func match(_ print: TaktVoicePrint) -> Int? {
+        guard print.isUsable else { return nil }
+        var bestIndex: Int?
+        var bestDistance = Double.greatestFiniteMagnitude
+        for (index, known) in prints {
+            let distance = print.distance(to: known)
+            if print.matches(known), distance < bestDistance {
+                bestDistance = distance
+                bestIndex = index
+            }
+        }
+        return bestIndex
+    }
+
+    /// Closest gallery speaker, even when the print drifted.
+    func nearest(_ print: TaktVoicePrint) -> (index: Int, distance: Double)? {
+        guard print.isUsable else { return nil }
+        var best: (index: Int, distance: Double)?
+        for (index, known) in prints {
+            let distance = print.distance(to: known)
+            if best == nil || distance < best!.distance {
+                best = (index, distance)
+            }
+        }
+        return best
+    }
+
+    mutating func identify(_ print: TaktVoicePrint) -> Int? {
+        guard print.isUsable else { return nil }
+        if let bestIndex = match(print) {
+            prints[bestIndex] = blend(prints[bestIndex] ?? print, with: print)
+            return bestIndex
+        }
+        // A drifted print of someone who already spoke is not a new person.
+        if let nearest = nearest(print),
+           let known = prints[nearest.index],
+           !print.isClearlyDifferent(from: known) {
+            prints[nearest.index] = blend(known, with: print)
+            return nearest.index
+        }
+        let assigned = nextIndex
+        prints[assigned] = print
+        nextIndex += 1
+        return assigned
+    }
+
+    /// Keep a Speaker N that diarization already chose, and store its print.
+    mutating func adopt(_ print: TaktVoicePrint, as index: Int) {
+        guard index > 0, print.isUsable else { return }
+        if let current = prints[index] {
+            prints[index] = blend(current, with: print)
+        } else {
+            prints[index] = print
+        }
+        nextIndex = max(nextIndex, index + 1)
+    }
+
+    private func blend(_ current: TaktVoicePrint, with incoming: TaktVoicePrint) -> TaktVoicePrint {
+        TaktVoicePrint(
+            f0: (current.f0 * 0.7) + (incoming.f0 * 0.3),
+            f0Spread: max(current.f0Spread, incoming.f0Spread),
+            centroid: (current.centroid * 0.7) + (incoming.centroid * 0.3),
+            harmonicity: (current.harmonicity * 0.7) + (incoming.harmonicity * 0.3),
+            energy: (current.energy * 0.7) + (incoming.energy * 0.3),
+            lowBand: (current.lowBand * 0.7) + (incoming.lowBand * 0.3),
+            midBand: (current.midBand * 0.7) + (incoming.midBand * 0.3),
+            highBand: (current.highBand * 0.7) + (incoming.highBand * 0.3),
+            zeroCrossing: (current.zeroCrossing * 0.7) + (incoming.zeroCrossing * 0.3)
+        )
+    }
+}
+
 /// Merges diarization clusters that belong to the same voice, even when the
 /// windows did not overlap. Prints stay on this iPhone and never become names.
 enum TaktVoiceIdentity {
@@ -484,6 +663,273 @@ enum TaktVoiceIdentity {
         }
     }
 
+    /// Labels pause-mode lines from the recording. Same voice stays one speaker.
+    static func assignSpeakers(
+        _ lines: [TaktTranscriptLine],
+        samples: [Float],
+        sampleRate: Double = TaktVoiceAnalyzer.sampleRate,
+        meetingStartedAt: Date
+    ) -> [TaktTranscriptLine] {
+        guard !lines.isEmpty, !samples.isEmpty, sampleRate > 0 else { return lines }
+        var prints: [UUID: TaktVoicePrint] = [:]
+        for line in lines where !line.overlap {
+            let clip = clip(for: line, samples: samples, sampleRate: sampleRate, meetingStartedAt: meetingStartedAt)
+            if let print = TaktVoiceAnalyzer.print(from: clip), print.isUsable {
+                prints[line.id] = print
+            }
+        }
+        guard prints.count >= 2 else { return lines }
+
+        var parent: [UUID: UUID] = [:]
+        for id in prints.keys { parent[id] = id }
+
+        func root(_ id: UUID) -> UUID {
+            var current = id
+            while let next = parent[current], next != current {
+                current = next
+            }
+            return current
+        }
+
+        let ids = Array(prints.keys)
+        for i in 0..<ids.count {
+            for j in (i + 1)..<ids.count {
+                guard let left = prints[ids[i]], let right = prints[ids[j]] else { continue }
+                if left.matches(right) {
+                    let a = root(ids[i])
+                    let b = root(ids[j])
+                    if a != b { parent[b] = a }
+                }
+            }
+        }
+
+        var indexByRoot: [UUID: Int] = [:]
+        var nextIndex = 1
+        var labeled = lines
+        for index in labeled.indices {
+            guard prints[labeled[index].id] != nil else { continue }
+            let rootID = root(labeled[index].id)
+            if indexByRoot[rootID] == nil {
+                indexByRoot[rootID] = nextIndex
+                nextIndex += 1
+            }
+            labeled[index].speakerIndex = indexByRoot[rootID]
+        }
+        for index in labeled.indices where prints[labeled[index].id] == nil && !labeled[index].overlap {
+            if let neighbor = nearestSpeaker(around: index, in: labeled) {
+                labeled[index].speakerIndex = neighbor
+            }
+        }
+        return labeled
+    }
+
+    /// Clusters every usable line print, then maps those voices onto Speaker N.
+    /// Back-and-forth turns from the same person stay one speaker.
+    static func stabilize(
+        _ lines: [TaktTranscriptLine],
+        samples: [Float],
+        sampleRate: Double = TaktVoiceAnalyzer.sampleRate,
+        sampleStart: TimeInterval = 0,
+        meetingStartedAt: Date,
+        gallery: inout TaktSpeakerGallery
+    ) -> [TaktTranscriptLine] {
+        guard !samples.isEmpty else { return lines }
+        var prints: [UUID: TaktVoicePrint] = [:]
+        for line in lines where !line.overlap {
+            let lineStart = max(0, line.spokenAt.timeIntervalSince(meetingStartedAt))
+            if sampleStart > 0, lineStart + 0.2 < sampleStart { continue }
+            let clip = clip(
+                for: line,
+                samples: samples,
+                sampleRate: sampleRate,
+                meetingStartedAt: meetingStartedAt,
+                sampleStart: sampleStart
+            )
+            if let print = TaktVoiceAnalyzer.print(from: clip), print.isUsable {
+                prints[line.id] = print
+            }
+        }
+
+        var parent: [UUID: UUID] = [:]
+        for id in prints.keys { parent[id] = id }
+        func root(_ id: UUID) -> UUID {
+            var current = id
+            while let next = parent[current], next != current {
+                current = next
+            }
+            return current
+        }
+        let ids = Array(prints.keys)
+        for i in 0..<ids.count {
+            for j in (i + 1)..<ids.count {
+                guard let left = prints[ids[i]], let right = prints[ids[j]] else { continue }
+                if left.matches(right) {
+                    let a = root(ids[i])
+                    let b = root(ids[j])
+                    if a != b { parent[b] = a }
+                }
+            }
+        }
+
+        var members: [UUID: [TaktVoicePrint]] = [:]
+        var firstSeen: [UUID: Int] = [:]
+        for (order, line) in lines.enumerated() {
+            guard prints[line.id] != nil else { continue }
+            let rootID = root(line.id)
+            members[rootID, default: []].append(prints[line.id]!)
+            if firstSeen[rootID] == nil { firstSeen[rootID] = order }
+        }
+        let orderedRoots = firstSeen.keys.sorted { (firstSeen[$0] ?? 0) < (firstSeen[$1] ?? 0) }
+        var speakerByRoot: [UUID: Int] = [:]
+        for rootID in orderedRoots {
+            guard let centroid = centroid(of: members[rootID] ?? []) else { continue }
+            if let matched = gallery.match(centroid) {
+                gallery.adopt(centroid, as: matched)
+                speakerByRoot[rootID] = matched
+            } else if let speaker = gallery.identify(centroid) {
+                speakerByRoot[rootID] = speaker
+            }
+        }
+
+        var lastSpeaker = lines.first(where: { $0.speakerIndex != nil && !$0.overlap })?.speakerIndex
+        return lines.map { line in
+            var next = line
+            if next.overlap { return next }
+            if let speaker = speakerByRoot[root(line.id)], prints[line.id] != nil {
+                next.speakerIndex = speaker
+                lastSpeaker = speaker
+                return next
+            }
+            let lineStart = max(0, next.spokenAt.timeIntervalSince(meetingStartedAt))
+            let inWindow = sampleStart == 0 || lineStart + 0.2 >= sampleStart
+            if !inWindow {
+                if next.speakerIndex == nil {
+                    next.speakerIndex = lastSpeaker ?? 1
+                } else {
+                    lastSpeaker = next.speakerIndex
+                }
+                return next
+            }
+            if next.speakerIndex == nil {
+                next.speakerIndex = lastSpeaker ?? 1
+            } else if gallery.speakerCount >= 2,
+                      let speaker = next.speakerIndex,
+                      speaker > max(gallery.maxIndex, 2) {
+                next.speakerIndex = lastSpeaker ?? 1
+            } else {
+                lastSpeaker = next.speakerIndex
+            }
+            return next
+        }
+    }
+
+    private static func centroid(of prints: [TaktVoicePrint]) -> TaktVoicePrint? {
+        guard let first = prints.first else { return nil }
+        guard prints.count > 1 else { return first }
+        let count = Double(prints.count)
+        return TaktVoicePrint(
+            f0: prints.map(\.f0).reduce(0, +) / count,
+            f0Spread: prints.map(\.f0Spread).max() ?? first.f0Spread,
+            centroid: prints.map(\.centroid).reduce(0, +) / count,
+            harmonicity: prints.map(\.harmonicity).reduce(0, +) / count,
+            energy: prints.map(\.energy).reduce(0, +) / count,
+            lowBand: prints.map(\.lowBand).reduce(0, +) / count,
+            midBand: prints.map(\.midBand).reduce(0, +) / count,
+            highBand: prints.map(\.highBand).reduce(0, +) / count,
+            zeroCrossing: prints.map(\.zeroCrossing).reduce(0, +) / count
+        )
+    }
+
+    /// Remaps diarization clusters onto the meeting gallery so a later window
+    /// cannot mint Speaker 3 for a voice that already spoke.
+    static func remapClusters(
+        _ spans: [TaktTimedSpeaker],
+        samples: [Float],
+        sampleRate: Double = TaktVoiceAnalyzer.sampleRate,
+        sampleStart: TimeInterval = 0,
+        gallery: inout TaktSpeakerGallery
+    ) -> [TaktTimedSpeaker] {
+        let unified = unify(spans, samples: samples, sampleRate: sampleRate, sampleStart: sampleStart)
+        var firstStart: [String: TimeInterval] = [:]
+        for span in unified {
+            if firstStart[span.clusterID] == nil {
+                firstStart[span.clusterID] = span.start
+            }
+        }
+        let clusters = firstStart.keys.sorted { lhs, rhs in
+            let left = firstStart[lhs] ?? 0
+            let right = firstStart[rhs] ?? 0
+            if left != right { return left < right }
+            return lhs < rhs
+        }
+        var clusterToSpeaker: [String: String] = [:]
+        for cluster in clusters {
+            let clip = clip(for: cluster, spans: unified, samples: samples, sampleRate: sampleRate, sampleStart: sampleStart)
+            let print = TaktVoiceAnalyzer.print(from: clip)
+            if let stable = TaktSpeakerTurns.stableSpeakerIndex(from: cluster) {
+                if let print, let matched = gallery.match(print) {
+                    gallery.adopt(print, as: matched)
+                    clusterToSpeaker[cluster] = "speaker-\(matched)"
+                } else if let print, gallery.speakerCount == 0 || stable <= gallery.maxIndex {
+                    gallery.adopt(print, as: stable)
+                    clusterToSpeaker[cluster] = "speaker-\(stable)"
+                } else if let print, let speaker = gallery.identify(print) {
+                    clusterToSpeaker[cluster] = "speaker-\(speaker)"
+                } else if stable <= max(gallery.maxIndex, 0) {
+                    clusterToSpeaker[cluster] = "speaker-\(stable)"
+                } else if gallery.speakerCount >= 2 {
+                    clusterToSpeaker[cluster] = "speaker-\(max(gallery.maxIndex, 1))"
+                }
+            } else if let print, let speaker = gallery.identify(print) {
+                clusterToSpeaker[cluster] = "speaker-\(speaker)"
+            } else if gallery.speakerCount >= 2 {
+                // No usable print: keep the last known gallery speaker rather
+                // than minting Speaker 3 or Speaker 4 for a two-person talk.
+                clusterToSpeaker[cluster] = "speaker-\(max(gallery.maxIndex, 1))"
+            }
+        }
+        return unified.map { span in
+            var next = span
+            if let mapped = clusterToSpeaker[span.clusterID] {
+                next.clusterID = mapped
+            }
+            return next
+        }
+    }
+
+    private static func nearestSpeaker(around index: Int, in lines: [TaktTranscriptLine]) -> Int? {
+        var distance = 1
+        while index - distance >= 0 || index + distance < lines.count {
+            if index - distance >= 0, let speaker = lines[index - distance].speakerIndex, !lines[index - distance].overlap {
+                return speaker
+            }
+            if index + distance < lines.count, let speaker = lines[index + distance].speakerIndex, !lines[index + distance].overlap {
+                return speaker
+            }
+            distance += 1
+        }
+        return lines.first(where: { $0.speakerIndex != nil })?.speakerIndex
+    }
+
+    private static func clip(
+        for line: TaktTranscriptLine,
+        samples: [Float],
+        sampleRate: Double,
+        meetingStartedAt: Date,
+        sampleStart: TimeInterval = 0
+    ) -> [Float] {
+        let startTime = max(0, line.spokenAt.timeIntervalSince(meetingStartedAt)) - sampleStart
+        var endTime = max(startTime, (line.spokenUntil ?? line.spokenAt).timeIntervalSince(meetingStartedAt) - sampleStart)
+        if endTime - startTime < 0.35 {
+            let words = max(1, line.text.split { $0.isWhitespace || $0.isNewline }.count)
+            endTime = startTime + max(0.45, Double(words) * 0.28)
+        }
+        let start = max(0, Int((startTime * sampleRate).rounded(.down)))
+        let end = min(samples.count, Int((endTime * sampleRate).rounded(.up)))
+        guard start < end, start < samples.count else { return [] }
+        return Array(samples[start..<end])
+    }
+
     private static func clip(
         for cluster: String,
         spans: [TaktTimedSpeaker],
@@ -504,6 +950,108 @@ enum TaktVoiceIdentity {
             if collected.count >= Int(sampleRate * 3) { break }
         }
         return collected
+    }
+}
+
+/// Finds moments where two voices occupy the same audio.
+enum TaktOverlapSense {
+    static func spans(
+        in samples: [Float],
+        sampleRate: Double = TaktVoiceAnalyzer.sampleRate
+    ) -> [(start: TimeInterval, end: TimeInterval)] {
+        let window = Int(sampleRate * 0.36)
+        let hop = Int(sampleRate * 0.18)
+        guard samples.count >= window else { return [] }
+        var spans: [(start: TimeInterval, end: TimeInterval)] = []
+        var start = 0
+        while start + window <= samples.count {
+            let slice = Array(samples[start..<(start + window)])
+            if isOverlap(slice) {
+                let from = Double(start) / sampleRate
+                let to = Double(start + window) / sampleRate
+                if let last = spans.last, from <= last.end + 0.08 {
+                    spans[spans.count - 1].end = to
+                } else {
+                    spans.append((from, to))
+                }
+            }
+            start += hop
+        }
+        return spans
+    }
+
+    static func isOverlap(_ samples: [Float]) -> Bool {
+        let peaks = TaktVoiceAnalyzer.pitchPeaks(samples, limit: 2)
+        guard peaks.count >= 2 else { return false }
+        let gap = abs(peaks[0].f0 - peaks[1].f0)
+        return gap >= 35 && peaks[1].strength >= 0.24
+    }
+
+    static func covers(
+        start: TimeInterval,
+        end: TimeInterval,
+        spans: [(start: TimeInterval, end: TimeInterval)]
+    ) -> Bool {
+        let probeStart = start
+        let probeEnd = max(end, start + 0.2)
+        return spans.contains { span in
+            min(probeEnd, span.end) - max(probeStart, span.start) >= 0.12
+        }
+    }
+}
+
+/// Re-reads a finished recording for laughter, coughs, and other reactions.
+/// Live sense can miss a short burst; Stop still stores it on the meeting.
+enum TaktMeetingSoundScan {
+    static func events(
+        in samples: [Float],
+        sampleRate: Double = TaktVoiceAnalyzer.sampleRate
+    ) -> [TaktCapturedSound] {
+        let window = Int(sampleRate * 0.7)
+        let hop = Int(sampleRate * 0.28)
+        guard samples.count >= TaktVoiceAnalyzer.frameLength else { return [] }
+        var events: [TaktCapturedSound] = []
+        var start = 0
+        while start + TaktVoiceAnalyzer.frameLength <= samples.count {
+            let end = min(samples.count, start + window)
+            let slice = Array(samples[start..<end])
+            if let kind = TaktVoiceAnalyzer.reading(from: slice), kind != .voice {
+                let startedAt = Double(start) / sampleRate
+                let duration = Double(end - start) / sampleRate
+                if let last = events.last, last.kind == kind, startedAt <= last.startedAt + last.duration + 0.45 {
+                    events[events.count - 1].duration = max(last.duration, startedAt + duration - last.startedAt)
+                    events[events.count - 1].confidence = max(last.confidence, 0.7)
+                } else {
+                    events.append(
+                        TaktCapturedSound(
+                            kind: kind,
+                            startedAt: startedAt,
+                            duration: duration,
+                            confidence: 0.7
+                        )
+                    )
+                }
+            }
+            if end == samples.count { break }
+            start += hop
+        }
+        return events
+    }
+
+    static func merge(
+        _ live: [TaktCapturedSound],
+        _ scanned: [TaktCapturedSound]
+    ) -> [TaktCapturedSound] {
+        var merged = live
+        for event in scanned {
+            let already = merged.contains { existing in
+                existing.kind == event.kind && abs(existing.startedAt - event.startedAt) < 0.9
+            }
+            if !already {
+                merged.append(event)
+            }
+        }
+        return merged.sorted { $0.startedAt < $1.startedAt }
     }
 }
 

@@ -13,6 +13,14 @@ protocol TaktMeetingDiarizing: Sendable {
     /// True when a local diarization model loaded. False means pause-based turns.
     func prepare() async -> Bool
     func diarize(samples: [Float]) async -> [TaktTimedSpeaker]
+    /// Full-recording pass used at Stop. Defaults to the live diarizer.
+    func diarizeRecording(samples: [Float]) async -> [TaktTimedSpeaker]
+}
+
+extension TaktMeetingDiarizing {
+    func diarizeRecording(samples: [Float]) async -> [TaktTimedSpeaker] {
+        await diarize(samples: samples)
+    }
 }
 
 struct TaktNoOpMeetingDiarizer: TaktMeetingDiarizing {
@@ -35,6 +43,7 @@ final class TaktOnDeviceMeetingDiarizer: TaktMeetingDiarizing, @unchecked Sendab
     func prepare() async -> Bool {
         if await prepareFluidAudio() {
             setBackend(.fluidAudio)
+            Task { await self.prepareOfflineFluidAudio() }
             return true
         }
         if await prepareSpeakerKit() {
@@ -55,6 +64,16 @@ final class TaktOnDeviceMeetingDiarizer: TaktMeetingDiarizing, @unchecked Sendab
         case .none:
             return []
         }
+    }
+
+    func diarizeRecording(samples: [Float]) async -> [TaktTimedSpeaker] {
+        guard samples.count >= Int(TaktAudioResampler.whisperSampleRate * 0.4) else { return [] }
+        if currentBackend() == .fluidAudio {
+            await prepareOfflineFluidAudio()
+            let offline = await diarizeOfflineWithFluidAudio(samples)
+            if !offline.isEmpty { return offline }
+        }
+        return await diarize(samples: samples)
     }
 
     private func currentBackend() -> Backend {
@@ -84,6 +103,12 @@ final class TaktOnDeviceMeetingDiarizer: TaktMeetingDiarizing, @unchecked Sendab
         #endif
     }
 
+    private func prepareOfflineFluidAudio() async {
+        #if canImport(FluidAudio)
+        await FluidAudioDiarizerBox.shared.prepareOffline()
+        #endif
+    }
+
     private func prepareSpeakerKit() async -> Bool {
         #if canImport(SpeakerKit)
         do {
@@ -106,6 +131,14 @@ final class TaktOnDeviceMeetingDiarizer: TaktMeetingDiarizing, @unchecked Sendab
         #endif
     }
 
+    private func diarizeOfflineWithFluidAudio(_ samples: [Float]) async -> [TaktTimedSpeaker] {
+        #if canImport(FluidAudio)
+        return await FluidAudioDiarizerBox.shared.diarizeOffline(samples)
+        #else
+        return []
+        #endif
+    }
+
     private func diarizeWithSpeakerKit(_ samples: [Float]) async -> [TaktTimedSpeaker] {
         #if canImport(SpeakerKit)
         return await SpeakerKitDiarizerBox.shared.diarize(samples)
@@ -116,56 +149,101 @@ final class TaktOnDeviceMeetingDiarizer: TaktMeetingDiarizing, @unchecked Sendab
 }
 
 #if canImport(FluidAudio)
-/// Holds the streaming diarizer for one meeting so cluster ids stay stable.
+/// Holds diarizer models. Each complete pass gets a fresh manager so a long
+/// meeting cannot accumulate leftover clusters from earlier windows.
 private final class FluidAudioDiarizerBox: @unchecked Sendable {
     static let shared = FluidAudioDiarizerBox()
     private let lock = NSLock()
-    private var diarizer: DiarizerManager?
+    private var models: DiarizerModels?
+    private var offline: OfflineDiarizerManager?
+
+    /// Lower clustering thresholds invent extra speakers. 0.84 keeps a
+    /// two-person conversation together without requiring known voices.
+    private let config = DiarizerConfig(
+        clusteringThreshold: 0.84,
+        minSpeechDuration: 0.25,
+        minEmbeddingUpdateDuration: 1.0,
+        minSilenceGap: 0.45,
+        numClusters: -1,
+        minActiveFramesCount: 10,
+        debugMode: false,
+        chunkDuration: 10.0,
+        chunkOverlap: 1.0
+    )
 
     var isReady: Bool {
         lock.lock()
         defer { lock.unlock() }
-        return diarizer?.isAvailable == true
+        return models != nil
     }
 
     func install(models: DiarizerModels) {
-        // Short min duration keeps interjections such as "wait" from being dropped.
-        let config = DiarizerConfig(
-            clusteringThreshold: 0.62,
-            minSpeechDuration: 0.25,
-            minEmbeddingUpdateDuration: 1.0,
-            minSilenceGap: 0.35,
-            numClusters: -1,
-            minActiveFramesCount: 8,
-            debugMode: false,
-            chunkDuration: 5.0,
-            chunkOverlap: 0.5
-        )
-        let manager = DiarizerManager(config: config)
-        manager.initialize(models: models)
         lock.lock()
-        diarizer = manager
+        self.models = models
         lock.unlock()
+    }
+
+    func prepareOffline() async {
+        lock.lock()
+        let alreadyReady = offline != nil
+        lock.unlock()
+        guard !alreadyReady else { return }
+        do {
+            let manager = OfflineDiarizerManager()
+            try await manager.prepareModels()
+            lock.lock()
+            offline = manager
+            lock.unlock()
+        } catch {
+            lock.lock()
+            if offline == nil {
+                offline = nil
+            }
+            lock.unlock()
+        }
     }
 
     func diarize(_ samples: [Float]) -> [TaktTimedSpeaker] {
         lock.lock()
-        let manager = diarizer
+        let models = self.models
+        let config = self.config
+        lock.unlock()
+        guard let models else { return [] }
+        let manager = DiarizerManager(config: config)
+        manager.initialize(models: models)
+        guard manager.isAvailable else { return [] }
+        do {
+            let result = try manager.performCompleteDiarization(samples)
+            return Self.spans(from: result.segments.map {
+                ($0.speakerId, TimeInterval($0.startTimeSeconds), TimeInterval($0.endTimeSeconds))
+            })
+        } catch {
+            return []
+        }
+    }
+
+    func diarizeOffline(_ samples: [Float]) async -> [TaktTimedSpeaker] {
+        lock.lock()
+        let manager = offline
         lock.unlock()
         guard let manager else { return [] }
         do {
-            let result = try manager.performCompleteDiarization(samples)
-            return result.segments.compactMap { segment in
-                let cluster = segment.speakerId.trimmingCharacters(in: .whitespacesAndNewlines)
-                guard !cluster.isEmpty else { return nil }
-                return TaktTimedSpeaker(
-                    clusterID: cluster,
-                    start: TimeInterval(segment.startTimeSeconds),
-                    end: TimeInterval(segment.endTimeSeconds)
-                )
-            }
+            let result = try await manager.process(audio: samples)
+            return Self.spans(from: result.segments.map {
+                ($0.speakerId, TimeInterval($0.startTimeSeconds), TimeInterval($0.endTimeSeconds))
+            })
         } catch {
             return []
+        }
+    }
+
+    private static func spans(
+        from segments: [(String, TimeInterval, TimeInterval)]
+    ) -> [TaktTimedSpeaker] {
+        segments.compactMap { cluster, start, end in
+            let id = cluster.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !id.isEmpty else { return nil }
+            return TaktTimedSpeaker(clusterID: id, start: start, end: end)
         }
     }
 }

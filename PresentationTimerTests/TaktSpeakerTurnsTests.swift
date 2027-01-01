@@ -14,11 +14,44 @@ final class TaktSpeakerTurnsTests: XCTestCase {
         let grouped = TaktSpeakerTurns.assign(lines)
 
         XCTAssertEqual(grouped.map(\.turnIndex), [0, 0, 1])
-        XCTAssertEqual(grouped.map(\.speakerIndex), [1, 1, 2])
+        XCTAssertEqual(grouped.map(\.speakerIndex), [1, 1, 1])
         XCTAssertEqual(grouped.map { TaktSpeakerTurns.displayName(for: $0) }, [
-            "Speaker 1", "Speaker 1", "Speaker 2"
+            "Speaker 1", "Speaker 1", "Speaker 1"
         ])
         XCTAssertTrue(grouped.allSatisfy { $0.speakerLabel == nil })
+    }
+
+    func testManyPausesDoNotInventACrowd() {
+        let start = Date(timeIntervalSince1970: 100)
+        let lines = (0..<10).map { index in
+            TaktTranscriptLine(
+                spokenAt: start.addingTimeInterval(Double(index) * 4),
+                text: "Line \(index) from the same conversation.",
+                isFinal: true
+            )
+        }
+
+        let grouped = TaktSpeakerTurns.assign(lines)
+
+        XCTAssertEqual(Set(grouped.compactMap(\.speakerIndex)), [1])
+        XCTAssertEqual(grouped.map(\.turnIndex), Array(0..<10))
+    }
+
+    func testUncoveredClusterLinesKeepTheLastSpeaker() {
+        let start = Date(timeIntervalSince1970: 300)
+        let lines = [
+            TaktTranscriptLine(spokenAt: start.addingTimeInterval(1), text: "Kickoff is Monday.", isFinal: true),
+            TaktTranscriptLine(spokenAt: start.addingTimeInterval(8), text: "Still the same person.", isFinal: true),
+            TaktTranscriptLine(spokenAt: start.addingTimeInterval(16), text: "And again after a gap.", isFinal: true)
+        ]
+        let segments = [
+            TaktTimedSpeaker(clusterID: "cluster-a", start: 0.5, end: 1.4)
+        ]
+
+        let grouped = TaktSpeakerTurns.assign(lines, meetingStartedAt: start, segments: segments)
+
+        XCTAssertEqual(grouped.map(\.speakerIndex), [1, 1, 1])
+        XCTAssertEqual(Set(grouped.compactMap(\.speakerIndex)).count, 1)
     }
 
     func testInterjectionsStayAsTheirOwnTurnsAndAreNotDropped() {
@@ -199,9 +232,28 @@ final class TaktSpeakerTurnsTests: XCTestCase {
         XCTAssertTrue(grouped[0].overlap)
         XCTAssertNil(grouped[0].speakerIndex)
         XCTAssertEqual(TaktSpeakerTurns.displayName(for: grouped[0]), "Overlap")
+        XCTAssertEqual(grouped[0].text, "Both talking")
     }
 
-    func testSpeakerChangeInsideALineSplitsTheWords() {
+    func testPauseOverlapKeepsTheWordsAndDoesNotInventASpeaker() {
+        let start = Date(timeIntervalSince1970: 520)
+        let lines = [
+            TaktTranscriptLine(
+                spokenAt: start,
+                text: "Both talking at once",
+                isFinal: true,
+                spokenUntil: start.addingTimeInterval(1.1),
+                overlap: true
+            )
+        ]
+        let grouped = TaktSpeakerTurns.assign(lines)
+        XCTAssertTrue(grouped[0].overlap)
+        XCTAssertNil(grouped[0].speakerIndex)
+        XCTAssertEqual(grouped[0].text, "Both talking at once")
+        XCTAssertEqual(TaktSpeakerTurns.displayName(for: grouped[0]), "Overlap")
+    }
+
+    func testSpeakerChangeInsideALineKeepsTheWordsTogether() {
         let start = Date(timeIntervalSince1970: 600)
         let lines = [
             TaktTranscriptLine(
@@ -216,9 +268,31 @@ final class TaktSpeakerTurnsTests: XCTestCase {
             TaktTimedSpeaker(clusterID: "b", start: 2, end: 4)
         ]
         let grouped = TaktSpeakerTurns.assign(lines, meetingStartedAt: start, segments: segments)
-        XCTAssertGreaterThan(grouped.count, 1)
-        XCTAssertEqual(grouped.map(\.text).joined(separator: " "), "Monday works wait no")
-        XCTAssertEqual(Set(grouped.compactMap(\.speakerIndex)).count, 2)
+        XCTAssertEqual(grouped.count, 1)
+        XCTAssertEqual(grouped[0].text, "Monday works wait no")
+        XCTAssertTrue(grouped[0].overlap)
+        XCTAssertNil(grouped[0].speakerIndex)
+    }
+
+    func testMajorityVoiceKeepsALineWithOneSpeaker() {
+        let start = Date(timeIntervalSince1970: 700)
+        let lines = [
+            TaktTranscriptLine(
+                spokenAt: start,
+                text: "Speaker one keeps this whole sentence.",
+                isFinal: true,
+                spokenUntil: start.addingTimeInterval(3)
+            )
+        ]
+        let segments = [
+            TaktTimedSpeaker(clusterID: "a", start: 0, end: 2.4),
+            TaktTimedSpeaker(clusterID: "b", start: 2.4, end: 3.2)
+        ]
+        let grouped = TaktSpeakerTurns.assign(lines, meetingStartedAt: start, segments: segments)
+        XCTAssertEqual(grouped.count, 1)
+        XCTAssertEqual(grouped[0].text, "Speaker one keeps this whole sentence.")
+        XCTAssertEqual(grouped[0].speakerIndex, 1)
+        XCTAssertFalse(grouped[0].overlap)
     }
 
     func testAnonymousMapNeverKeepsAPersonNameAsTheLabel() {
@@ -226,6 +300,9 @@ final class TaktSpeakerTurnsTests: XCTestCase {
         XCTAssertEqual(TaktSpeakerTurns.anonymousIndex(for: "Jordan", map: &map), 1)
         XCTAssertEqual(TaktSpeakerTurns.anonymousIndex(for: "Jordan", map: &map), 1)
         XCTAssertEqual(TaktSpeakerTurns.anonymousIndex(for: "Sam", map: &map), 2)
+        XCTAssertEqual(TaktSpeakerTurns.anonymousIndex(for: "speaker-2", map: &map), 2)
+        XCTAssertEqual(TaktSpeakerTurns.anonymousIndex(for: "speaker-1", map: &map), 1)
+        XCTAssertEqual(TaktSpeakerTurns.anonymousIndex(for: "later-window", map: &map), 3)
         XCTAssertEqual(
             TaktSpeakerTurns.displayName(speakerLabel: nil, speakerIndex: map["Jordan"], turnIndex: 0),
             "Speaker 1"

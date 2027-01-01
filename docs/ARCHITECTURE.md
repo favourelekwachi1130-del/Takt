@@ -96,11 +96,21 @@ Dependencies point DOWN only. Domain never imports SwiftUI or talks to the syste
    model loads; overlapping windows keep the same anonymous cluster when the same
    voice occupies the overlap. Voice prints from pitch, harmonic strength, and
    spectrum then merge clusters that belong to the same speaker, even when the
-   windows did not overlap. Otherwise turns follow pauses. Labels stay anonymous (`Speaker 1`,
+   windows did not overlap. Stop uses the offline clustering pass when that
+   model loads. Otherwise turns follow pauses, and a pause stays a new turn
+   rather than a new person. Voice prints cluster the whole recording, so
+   back-and-forth turns from the same person stay one speaker even when pitch
+   jumps. Each transcript line stays whole: a guessed word split is not used,
+   because that was putting half of one speaker's sentence into the other
+   speaker's bubble. Each voice keeps one Speaker N for the whole meeting, so a
+   later window cannot mint Speaker 3 or Speaker 4 for someone who already spoke. Labels stay anonymous (`Speaker 1`,
    `Speaker 2`) until the user types a name, and that name applies to the speaker
-   across the meeting. The same tap also runs an on-device sound analyzer: the
-   screen says Voice detected or Music detected as soon as the frames support it,
-   and laughter, coughs, screams, and similar sounds are stored on the meeting. Interjections stay their own short turns. The meeting listener
+   across the meeting. Concurrent talk is marked Overlap when two pitches occupy
+   the same audio, and the words stay in the transcript. The same tap also runs
+   an on-device sound analyzer: the screen says Voice detected or Music detected
+   as soon as the frames support it, and laughter, coughs, screams, and similar
+   sounds are stored on the meeting. Stop re-reads the recording for those
+   reactions so a short laugh is not lost if the live pass missed it. Interjections stay their own short turns. The meeting listener
    and the stage coach cannot hold the microphone at the same time. Stop and Interpret
    persists the meeting before the recap opens. The rooted interpreter is the default.
    A later local child model may use the same tools; ungrounded notes are rejected.
@@ -209,15 +219,20 @@ TaktMeetingStore.knowledge  ◄──  TaktKnowledgeLearner
   recording text, then re-apply speaker turns.
 - **Speaker turns** (`TaktSpeakerTurns`, `TaktMeetingChat`): live and recap transcripts
   group consecutive bubbles from the same speaker into a Messages-style cluster.
+  A speaker change always starts a new bubble, even when turn numbers collide.
+  A transcript line is never cut in half to chase a guessed speaker boundary.
   On-device diarization, when models load, assigns anonymous clusters. Overlapping
   windows remap a later cluster onto the earlier one when the same voice covers the
   overlap. Voice prints then merge clusters that share pitch, harmonic strength,
-  and spectrum, so the same speaker is not split across windows. Missing models
-  fall back to pause-based turns. Interjections such as "wait"
+  and spectrum, so the same speaker is not split across windows. Stop uses the
+  offline clustering pass when that model loads. Missing models fall back to
+  pause-based turns, and a pause does not invent another person. Interjections such as "wait"
   or "hold on" stay their own turns. The interpreter may cite `Speaker N` or a name
-  the user typed; it never maps a voice to a person. The live card reports voice
+  the user typed; it never maps a voice to a person. Concurrent talk stays in
+  the transcript as Overlap. The live card reports voice
   and music as soon as they are heard, and stores laughter, coughs, screams, and
-  similar sounds with the meeting. `TaktListenerStress` builds DSP and
+  similar sounds with the meeting. Stop scans the recording again for those
+  reactions. `TaktListenerStress` builds DSP and
   synthesized multi-voice fixtures, then scores word error, speaker stability,
   and sound-event hits. Run `scripts/stress_listener.sh` on a Mac.
 - **Meeting tools** (`TaktMeetingTools`): on-device APIs for the full verbatim

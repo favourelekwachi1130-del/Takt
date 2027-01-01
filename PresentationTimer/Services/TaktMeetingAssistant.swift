@@ -77,6 +77,7 @@ final class TaktMeetingAssistant: ObservableObject {
     private var startedAt: Date?
     private var activeSource: TaktListenSource?
     private var liveSegments: [TaktTimedSpeaker] = []
+    private var speakerGallery = TaktSpeakerGallery()
     private var haltInFlight = false
     private var sceneIsActive = true
     private var lastScenePhase: TaktPersistedScenePhase = .active
@@ -308,6 +309,7 @@ final class TaktMeetingAssistant: ObservableObject {
             elapsed = 0
             speakerSense = .pause
             liveSegments = []
+            speakerGallery.reset()
             soundNotice = nil
             capturedSounds = []
             voiceActive = false
@@ -664,6 +666,7 @@ final class TaktMeetingAssistant: ObservableObject {
         lastFinishedMeeting = meeting
         startedAt = nil
         liveSegments = []
+        speakerGallery.reset()
         listenStatus = nil
         liveListenStore.clear()
         stopVoiceSense()
@@ -756,7 +759,7 @@ final class TaktMeetingAssistant: ObservableObject {
                 let interval = TaktBackgroundWorkPolicy.diarizationInterval(sceneIsActive: self.sceneIsActive)
                 try? await Task.sleep(for: .seconds(interval))
                 guard !Task.isCancelled, self.isListening else { return }
-                let window = TaktMeetingSampleStore.shared.snapshotSuffix(seconds: 20)
+                let window = TaktMeetingSampleStore.shared.snapshotSuffix(seconds: 30)
                 guard window.samples.count >= Int(TaktAudioResampler.whisperSampleRate * 1.2) else { continue }
                 let spans = await diarizer.diarize(samples: window.samples)
                 let shifted = TaktSpeakerTurns.stitch(
@@ -764,25 +767,14 @@ final class TaktMeetingAssistant: ObservableObject {
                     incoming: spans,
                     windowStart: window.startOffset
                 )
-                let prior = self.liveSegments.filter { $0.end < window.startOffset }
-                let identified = TaktVoiceIdentity.unify(
-                    prior + shifted,
+                let stable = TaktVoiceIdentity.remapClusters(
+                    shifted,
                     samples: window.samples,
-                    sampleStart: window.startOffset
+                    sampleStart: window.startOffset,
+                    gallery: &self.speakerGallery
                 )
-                var remap: [String: String] = [:]
-                for (old, next) in zip(prior, identified.prefix(prior.count)) {
-                    remap[old.clusterID] = next.clusterID
-                }
-                self.liveSegments = self.liveSegments.map { span in
-                    var next = span
-                    if let mapped = remap[span.clusterID] {
-                        next.clusterID = mapped
-                    }
-                    return next
-                }
                 self.applyLiveSegments(
-                    Array(identified.suffix(shifted.count)),
+                    stable,
                     windowStart: window.startOffset
                 )
             }
@@ -793,12 +785,24 @@ final class TaktMeetingAssistant: ObservableObject {
         liveSegments.removeAll { $0.end >= windowStart }
         liveSegments.append(contentsOf: spans)
         guard let startedAt else { return }
+        let assigned = TaktTranscriptTurns.assign(
+            liveLines,
+            meetingStartedAt: startedAt,
+            segments: liveSegments
+        )
+        let window = TaktMeetingSampleStore.shared.snapshotSuffix(seconds: 30)
+        let stabilized = TaktVoiceIdentity.stabilize(
+            assigned,
+            samples: window.samples,
+            sampleStart: window.startOffset,
+            meetingStartedAt: startedAt,
+            gallery: &speakerGallery
+        )
         liveLines = TaktMeetingChat.restoreSpeakerLabels(
             from: liveLines,
             onto: TaktTranscriptTurns.assign(
-                liveLines,
-                meetingStartedAt: startedAt,
-                segments: liveSegments
+                stabilized,
+                meetingStartedAt: startedAt
             )
         )
         activeMeeting?.lines = liveLines
@@ -829,7 +833,14 @@ final class TaktMeetingAssistant: ObservableObject {
         let sensed = await sensedTurns(for: recovered, liveLines: recovered.lines)
         recovered.lines = TaktMeetingChat.restoreSpeakerLabels(from: previousLines, onto: sensed.lines)
         recovered.speakerSense = sensed.sense
-        recovered.soundEvents = capturedSounds.isEmpty ? recovered.soundEvents : capturedSounds
+        if let samples = recordingSamples(for: recovered), !samples.isEmpty {
+            let scanned = TaktMeetingSoundScan.events(in: samples)
+            let merged = TaktMeetingSoundScan.merge(capturedSounds, scanned)
+            recovered.soundEvents = merged
+            capturedSounds = merged
+        } else {
+            recovered.soundEvents = capturedSounds.isEmpty ? recovered.soundEvents : capturedSounds
+        }
         return (recovered, lastStopWarning)
     }
 
@@ -988,7 +999,7 @@ final class TaktMeetingAssistant: ObservableObject {
                     let full = await diarizer.diarize(samples: liveWindow)
                     if !full.isEmpty {
                         let offset = max(0, TaktMeetingSampleStore.shared.capturedDuration - Double(liveWindow.count) / TaktAudioResampler.whisperSampleRate)
-                        segments = TaktVoiceIdentity.unify(
+                        segments = TaktVoiceIdentity.remapClusters(
                             full.map {
                                 TaktTimedSpeaker(
                                     clusterID: $0.clusterID,
@@ -997,19 +1008,61 @@ final class TaktMeetingAssistant: ObservableObject {
                                 )
                             },
                             samples: liveWindow,
-                            sampleStart: offset
+                            sampleStart: offset,
+                            gallery: &speakerGallery
                         )
                         sense = .diarization
                     }
                 }
             }
         }
-        let lines = TaktTranscriptTurns.assign(
-            liveLines,
+        let samples = recordingSamples(for: meeting) ?? []
+        let overlapSpans = samples.isEmpty ? [] : TaktOverlapSense.spans(in: samples)
+        let timed = markOverlap(liveLines, meetingStartedAt: meeting.startedAt, spans: overlapSpans)
+        var lines = TaktTranscriptTurns.assign(
+            timed,
             meetingStartedAt: meeting.startedAt,
             segments: sense == .diarization ? segments : []
         )
+        if !samples.isEmpty {
+            lines = TaktVoiceIdentity.stabilize(
+                lines,
+                samples: samples,
+                meetingStartedAt: meeting.startedAt,
+                gallery: &speakerGallery
+            )
+            lines = TaktTranscriptTurns.assign(
+                lines,
+                meetingStartedAt: meeting.startedAt
+            )
+        }
         return (lines, sense)
+    }
+
+    private func markOverlap(
+        _ lines: [TaktTranscriptLine],
+        meetingStartedAt: Date,
+        spans: [(start: TimeInterval, end: TimeInterval)]
+    ) -> [TaktTranscriptLine] {
+        guard !spans.isEmpty else { return lines }
+        return lines.map { line in
+            var next = line
+            let start = max(0, line.spokenAt.timeIntervalSince(meetingStartedAt))
+            let end = max(start, (line.spokenUntil ?? line.spokenAt).timeIntervalSince(meetingStartedAt))
+            if TaktOverlapSense.covers(start: start, end: end, spans: spans) {
+                next.overlap = true
+                next.speakerIndex = nil
+            }
+            return next
+        }
+    }
+
+    private func recordingSamples(for meeting: TaktMeetingRecord) -> [Float]? {
+        guard let name = meeting.audioFileName else { return nil }
+        let url = store.audioFileURL(named: name)
+        guard FileManager.default.fileExists(atPath: url.path) else { return nil }
+        let samples = TaktMeetingAudioLoader.mono16kSamples(from: url)
+        return samples.isEmpty ? nil : samples
     }
 
     private func failListening(_ error: Error) {
@@ -1039,6 +1092,7 @@ final class TaktMeetingAssistant: ObservableObject {
         }
         startedAt = nil
         liveSegments = []
+        speakerGallery.reset()
         if let id = activeMeeting?.id {
             store.deleteMeeting(id: id)
         }
@@ -1062,8 +1116,12 @@ final class TaktMeetingAssistant: ObservableObject {
         if total <= TaktMeetingAudioLoader.fullDiarizationSeconds {
             let samples = TaktMeetingAudioLoader.mono16kSamples(from: url)
             if !samples.isEmpty {
-                let spans = await diarizer.diarize(samples: samples)
-                return TaktVoiceIdentity.unify(spans, samples: samples)
+                let spans = await diarizer.diarizeRecording(samples: samples)
+                return TaktVoiceIdentity.remapClusters(
+                    spans,
+                    samples: samples,
+                    gallery: &speakerGallery
+                )
             }
         }
         return await diarizeRecordingWindows(meeting: meeting)
@@ -1082,16 +1140,17 @@ final class TaktMeetingAssistant: ObservableObject {
         while start < total {
             let samples = TaktMeetingAudioLoader.mono16kSamples(from: url, start: start, duration: window)
             if samples.isEmpty { break }
-            let local = await diarizer.diarize(samples: samples)
+            let local = await diarizer.diarizeRecording(samples: samples)
             let stitched = TaktSpeakerTurns.stitch(
                 existing: spans,
                 incoming: local,
                 windowStart: start
             )
-            spans.append(contentsOf: TaktVoiceIdentity.unify(
+            spans.append(contentsOf: TaktVoiceIdentity.remapClusters(
                 stitched,
                 samples: samples,
-                sampleStart: start
+                sampleStart: start,
+                gallery: &speakerGallery
             ))
             if start + window >= total { break }
             start += hop
@@ -1229,26 +1288,54 @@ final class TaktMeetingAssistant: ObservableObject {
         }
         if chunk.isFinal {
             let spokenAt: Date
+            let spokenUntil: Date
             if let offset = chunk.audioOffset, let startedAt {
+                let words = max(1, text.split { $0.isWhitespace || $0.isNewline }.count)
                 spokenAt = startedAt.addingTimeInterval(max(0, offset))
+                spokenUntil = spokenAt.addingTimeInterval(max(0.45, Double(words) * 0.32))
+            } else if let startedAt {
+                // Engines that omit audio offsets still need recording time, or
+                // speaker turns and overlap marks drift onto the wall clock.
+                let captured = TaktMeetingSampleStore.shared.capturedDuration
+                let words = max(1, text.split { $0.isWhitespace || $0.isNewline }.count)
+                let span = min(max(0.45, Double(words) * 0.32), max(captured, 0.45))
+                spokenUntil = startedAt.addingTimeInterval(max(captured, span))
+                spokenAt = startedAt.addingTimeInterval(max(0, captured - span))
             } else {
                 spokenAt = now()
+                spokenUntil = spokenAt
             }
             var line = TaktTranscriptLine(
                 spokenAt: spokenAt,
                 text: text,
                 isFinal: true,
                 language: chunk.language,
-                spokenUntil: spokenAt
+                spokenUntil: spokenUntil
             )
+            let recent = TaktMeetingSampleStore.shared.snapshotSuffix(seconds: 0.45)
+            if recent.samples.count >= 1_000, TaktOverlapSense.isOverlap(recent.samples) {
+                line.overlap = true
+            }
             var lines = liveLines
             lines.append(line)
+            let assigned = TaktTranscriptTurns.assign(
+                lines,
+                meetingStartedAt: startedAt,
+                segments: liveSegments
+            )
+            let window = TaktMeetingSampleStore.shared.snapshotSuffix(seconds: 8)
+            let stabilized = TaktVoiceIdentity.stabilize(
+                assigned,
+                samples: window.samples,
+                sampleStart: window.startOffset,
+                meetingStartedAt: startedAt ?? Date(),
+                gallery: &speakerGallery
+            )
             lines = TaktMeetingChat.restoreSpeakerLabels(
                 from: lines,
                 onto: TaktTranscriptTurns.assign(
-                    lines,
-                    meetingStartedAt: startedAt,
-                    segments: liveSegments
+                    stabilized,
+                    meetingStartedAt: startedAt
                 )
             )
             line = lines.last ?? line
